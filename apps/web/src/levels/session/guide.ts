@@ -74,11 +74,11 @@ export interface SessionGuideNow {
   readonly solution: SolutionSpec | null;
   /** 现在的运行上限。评测认“是不是现在的方案做的”，方案和它一起看（第五关任务 6）。 */
   readonly limits?: LimitSpec;
-  /** 这个任务里打开过的地方（模块进去过、出来过也记在一起），和跳过的步骤。 */
-  readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
+  /** 这个任务里打开过的地方（模块进去过、出来过也记在一起）。 */
+  readonly looked: readonly SessionSeen[];
   /** 这个任务里预演过的几件，写法见 previewKey。 */
   readonly tried?: readonly string[];
-  /** 先照现在的样子跑过（或者跳过）的那几次，按记在谁名下。见 ../guide/trials.ts。 */
+  /** 先照现在的样子跑过的那几次，按记在谁名下。见 ../guide/trials.ts。 */
   readonly trials: Readonly<Record<string, Trial>>;
   /** 作品评测通过过，这一次或者以前。 */
   readonly passed: boolean;
@@ -136,15 +136,11 @@ export interface SessionGuideStep {
   /** 接线的一步：效果接出来就打勾，用的是哪一张卡不管（./wiring-help.ts）。 */
   readonly connect?: SessionConnect;
   /**
-   * 先照现在的样子跑一次：不核对，跑出什么都算做到，可以跳过，跑过或跳过就打勾，记下来留给后面对照。
+   * 先照现在的样子跑一次：不核对，她做成什么样都算做到（见 trialCounts），不给跳过，记下来留给后面对照。
    * key 是记在谁名下；letter 是这次“示例文字”填的那封，不写就是后端这一轮给的；topic 是要在哪个主题的会话上跑（第五关的 A），不写哪个都行。
-   * only 写了 overflow 的，只认因为超出窗口停下的那次，正常跑完不算，也不能跳过（第六关任务 2：要先看见放不下）。
+   * only 写了 overflow 的，只认因为超出窗口停下的那次，正常跑完不算（第六关任务 2：要先看见放不下）。
    */
   readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string; readonly only?: 'overflow' };
-  /** 别的可以跳过的步骤。 */
-  readonly skippable?: true;
-  /** 这一步看的就是先跑那次跑出了什么：写那次记在谁名下。那次跳过了就没有可看的，这一步跟着跳过。 */
-  readonly ofTrial?: string;
   /**
    * 看的一步，看过才打勾。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。
    * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、写死检查），打开过，关上才算；
@@ -173,13 +169,13 @@ export interface SessionGuideStep {
   /** 怎样算做到。不写的步骤只写字，任务的条件到了一起打勾。 */
   done?(now: SessionGuideNow): boolean;
 }
+/** 之前那次的记录找不到了，“对照”左栏写的话。先跑的那次不给跳过，找不到只会是会话删了，或者是以前跳过的旧进度。 */
+export const RECORD_GONE = '那次的记录没有了';
 /** 步骤上“对照”按钮弹出的两次运行，并排放发给模型的消息（细案第三节第 4 条）。 */
 export interface SessionCompare {
   /** 两栏的栏头，例如“导入那次”“这次”。 */
   readonly before: string; readonly after: string;
-  /** 之前那次是先跑的哪一次（记在谁名下）。那次跳过了就没有可比的：“比一比”那步跟着跳过，“对照”也不给。 */
-  readonly trial?: string;
-  /** 之前那次的记录没有了，左栏写的话。不写就是“没试”。 */
+  /** 之前那次的记录没有了（会话删了），左栏写的话。不写就是 RECORD_GONE。 */
   readonly missing?: string;
   /** 之前那次不是一次运行，是页面给的一个窗口（第十关任务 4 的冲突回放）：左栏放它。 */
   readonly beforeView?: SessionSight;
@@ -191,14 +187,14 @@ export interface SessionGuideTask {
   readonly title: string;
   /** 收尾盖的章。 */
   readonly stamp: string;
-  /** 任务开头的话，换行就是分段；有先跑一次的任务，跑过或跳过以后换成 after。 */
+  /** 任务开头的话，换行就是分段；有先跑一次的任务，跑过以后换成 after。 */
   readonly teach: string; readonly after?: string;
-  /** 先跑的那次跑完，引导先说一句一定成立的事：这次递给她的消息里有什么、没有什么。跳过了不说。 */
+  /** 先跑的那次跑完，引导先说一句一定成立的事：这次递给她的消息里有什么、没有什么。 */
   readonly seen?: string;
   /** 先跑的那次跑完要照记录写的那句（第九关）：算得出来就换掉 seen。 */
   seenNow?(now: SessionGuideNow): string | null;
-  /** 这是一关开头的导入：先听听她怎么做。不核对、不算分，可以跳过，这里是跳过按钮上的字。只能放在第一个。 */
-  readonly intro?: { readonly skip: string };
+  /** 这是一关开头的导入：先听听她怎么做。不核对、不算分，也不给跳过。只能放在第一个。 */
+  readonly intro?: true;
   readonly compare?: SessionCompare;
   /** 收尾写的“学到了”。最后一个任务收尾是来信和大章，不写。 */
   readonly learned?: string;
@@ -250,12 +246,12 @@ export const moduleSight = ({ groups = [], looked }: Pick<SessionGuideNow, 'grou
  * { id: 'collect', text: '把回信以后的几样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'answer' }) }。
  */
 export const moduleStep = (help: ModuleHelp): Pick<SessionGuideStep, 'go' | 'help' | 'done'> => ({ go: 'kernel', help, done: now => moduleDone(help, moduleSight(now)) });
-/** 记在这个名下的一次跑过或者跳过了。 */
+/** 记在这个名下的一次跑过了。 */
 export const tried = (now: Pick<SessionGuideNow, 'trials'>, key: string): boolean => key in now.trials;
-/** 记在这个名下跑的那次在哪个会话里。跳过了、没跑过、会话删了都是 null。 */
+/** 记在这个名下跑的那次在哪个会话里。没跑过、会话删了都是 null。 */
 export function trialRun(now: Pick<SessionGuideNow, 'trials' | 'archives'>, key: string): SessionRunRef | null {
   const trial = now.trials[key];
-  if (!trial || !('runId' in trial)) return null;
+  if (!trial) return null;
   const archive = now.archives.find(item => item.reports.some(report => report.runId === trial.runId));
   return archive ? { agentSessionId: archive.session.agentSessionId, runId: trial.runId } : null;
 }
@@ -292,7 +288,7 @@ export const sessionTaskCount = (level: SessionGuidedLevel): number => level.tas
 export interface SessionGuideProgress {
   /** 第几个任务，从 1 数，导入也算。 */
   readonly task: number;
-  readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
+  readonly looked: readonly SessionSeen[];
   /** 这个任务里预演过的几件。 */
   readonly tried?: readonly string[];
   /** 这个任务做完过了。做完就记下来：以后再动一根线、切到别的会话，都不退回。 */
@@ -303,20 +299,43 @@ const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'per
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
-  const fresh: SessionGuideProgress = { task: floor, looked: [], skipped: [], finished: false };
+  const fresh: SessionGuideProgress = { task: floor, looked: [], finished: false };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fresh;
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), floor), level.tasks.length) : floor;
   if (task !== value.task) return { ...fresh, task };
   const looked = Array.isArray(value.looked) ? value.looked.filter((item): item is SessionSeen => typeof item === 'string' && (SIGHTS.includes(item) || isModuleMark(item))) : [];
-  const skipped = Array.isArray(value.skipped) ? value.skipped.filter((item): item is string => typeof item === 'string') : [];
   const tried = Array.isArray(value.tried) ? value.tried.filter((item): item is string => typeof item === 'string') : [];
-  return { task, looked, skipped, ...tried.length ? { tried } : {}, ...value.did === true ? { did: true as const } : {}, finished: value.finished === true };
+  return { task, looked, ...tried.length ? { tried } : {}, ...value.did === true ? { did: true as const } : {}, finished: value.finished === true };
 }
-export const withSessionGuide = (state: JsonObject, guide: SessionGuideProgress): JsonObject => ({ ...state, sessionGuide: { task: guide.task, looked: [...guide.looked], skipped: [...guide.skipped], ...guide.tried?.length ? { tried: [...guide.tried] } : {}, ...guide.did ? { did: true } : {}, finished: guide.finished } });
+export const withSessionGuide = (state: JsonObject, guide: SessionGuideProgress): JsonObject => ({ ...state, sessionGuide: { task: guide.task, looked: [...guide.looked], ...guide.tried?.length ? { tried: [...guide.tried] } : {}, ...guide.did ? { did: true } : {}, finished: guide.finished } });
 /** 方案已经放上了第几轮的新组件（fieldValues.sessionAdvanced）。没记过的旧草稿：做到第几轮就算放到第几轮，第一轮算还没放。 */
 export const advancedRound = (fields: JsonObject, round: number): number => typeof fields.sessionAdvanced === 'number' ? fields.sessionAdvanced : round > 1 ? round : 0;
+/** 引擎叫停的几种：次数用完了、写到一半到上限了、放不下了。她一直在做，只是没做完，也是她的样子。 */
+const RAN_OUT: readonly string[] = ['CONTEXT_WINDOW_EXCEEDED', 'CONTEXT_LIMIT', 'MODEL_CALL_LIMIT', 'TOOL_CALL_LIMIT', 'TOOL_REQUEST_LIMIT', 'MODEL_OUTPUT_LENGTH', 'DURATION_LIMIT'];
 /**
- * 这个任务的新组件现在该放上了：任务有新组件、还没放，而且开头要先照旧跑的那一次已经跑过或者跳过。
+ * 先跑的那次算不算跑过。不给跳过，就不能把人卡死：她做成什么样都算，没做完被叫停的也算。
+ * 连不上、跑到一半断了、自己点了停止、线接错了跑不下去的不算，再跑一次（trialMissed 说）。only 见 SessionGuideStep.trial。
+ */
+export function trialCounts(report: Pick<SessionArchive['reports'][number], 'status' | 'diagnostics'>, only?: 'overflow'): boolean {
+  const stopped = (codes: readonly string[]) => report.diagnostics.some(item => codes.includes(item.code));
+  return only ? stopped(['CONTEXT_WINDOW_EXCEEDED']) : report.status === 'completed' || stopped(RAN_OUT);
+}
+/** 用这一步的信、在这一步要的会话上跑的。 */
+export const trialRuns = (archives: readonly SessionArchive[], trial: NonNullable<SessionGuideStep['trial']>) => archives
+  .filter(archive => !trial.topic || archive.session.topic === trial.topic)
+  .flatMap(archive => archive.reports.filter(report => !trial.letter || usedLetter(archive, report.runId, trial.letter)))
+  .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+/** 先跑的那一步还没记下，最近一次又没跑成：换掉提示，说清那次不算，怎么再来一次。 */
+function trialMissed(step: SessionGuideStep, now: SessionGuideNow): string | null {
+  const { trial } = step; if (!trial || trial.only || tried(now, trial.key)) return null;
+  // 还没叫到她就断了的，那句话没用掉，留在输入框上面：不用重新填，更不用新建会话。
+  const kept = now.archives.filter(archive => (!trial.topic || archive.session.topic === trial.topic) && archive.inputs.some(input => input.kind === 'initial' && ['pending', 'paused'].includes(input.state) && (!trial.letter || input.text.trim() === trial.letter.trim()))).flatMap(archive => archive.reports.at(-1) ?? []);
+  const last = [...trialRuns(now.archives, trial), ...kept].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+  if (!last || trialCounts(last)) return null;
+  return `刚才那次没跑成，不算。${kept.includes(last) ? '那句话还留着，点“开始运行”再跑一次。' : opensNew(step.help) ? '再新建一个会话，用示例文字跑一次。' : '再用示例文字跑一次。'}`;
+}
+/**
+ * 这个任务的新组件现在该放上了：任务有新组件、还没放，而且开头要先照旧跑的那一次已经跑过。
  * 先跑的那次要用上一个任务接好的方案：半接好的新组件放上去，方案就跑不起来了。
  */
 export function advanceDue(task: Pick<SessionGuideTask, 'opens' | 'round' | 'steps'>, fields: JsonObject, round: number, trials: Readonly<Record<string, Trial>>): boolean {
@@ -347,16 +366,10 @@ export function sampleForNew(view: Pick<SessionGuideView, 'steps' | 'at'>): bool
   const steps = view.steps.map(({ step }) => step), at = view.at < 0 ? steps.length : view.at + 1, wrote = (step: SessionGuideStep) => letterOf(step) !== undefined;
   return opensNew((steps.slice(0, at).findLast(wrote) ?? steps.slice(at).find(wrote))?.help);
 }
-/** 换到下一个任务：看过的、跳过的、预演过的、做完了的都清掉。 */
-export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], skipped: [], finished: false });
-
-/** 先跑的那次跳过了，“比一比”那步为什么也打了勾。 */
-const NOTHING_TO_COMPARE = '先跑的那次跳过了，没有可比的，这一步也跳过。';
-/** 看那次跑出了什么的一步也一样。 */
-const NOTHING_TO_SEE = '先跑的那次跳过了，没有可看的，这一步也跳过。';
+/** 换到下一个任务：看过的、预演过的、做完了的都清掉。 */
+export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], finished: false });
 
 export interface SessionGuideView {
-  /** 现在的任务。先跑的那次跳过了，这里就没有 compare。 */
   readonly task: SessionGuideTask;
   /** 第几个任务（从 1 数，导入也算），页面上叫什么，一共几个（导入不算）。 */
   readonly number: number; readonly name: string; readonly total: number;
@@ -373,27 +386,22 @@ export interface SessionGuideView {
 }
 /** 算出引导现在的样子。 */
 export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGuideProgress, now: SessionGuideNow): SessionGuideView {
-  const number = Math.min(Math.max(progress.task, 1), level.tasks.length), whole = level.tasks[number - 1]!;
-  // 先跑的那次跳过了，后面就没有东西可比：“比一比”那步跟着跳过，“对照”也收起来。
-  const skippedTrial = (key: string | undefined) => { const trial = key ? now.trials[key] : undefined; return !!trial && 'skipped' in trial; };
-  const alone = skippedTrial(whole.compare?.trial), { compare: _compare, ...rest } = whole, task: SessionGuideTask = alone ? rest : whole;
+  const number = Math.min(Math.max(progress.task, 1), level.tasks.length), task = level.tasks[number - 1]!;
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
   // 要进的模块被他删光了、没了：没有门可进，这一步不拦着他。
   const sight = moduleSight(now), helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, sight);
   // “收成模块”只看现在收着没有：做完了又撤销，也要再收一次才能进下一个任务，不然后面叫他进一个没有的模块。
   const undone = (step: SessionGuideStep) => { const help = moduleHelp(step.help); return help?.does === 'collect' && !moduleDone(help, sight); };
-  // 跟着先跑那次一起跳过的步骤，写的就是这一句。别的是 null。
-  const along = (step: SessionGuideStep) => alone && step.look === 'compare' ? NOTHING_TO_COMPARE : skippedTrial(step.ofTrial) ? NOTHING_TO_SEE : null;
-  const tick = (step: SessionGuideStep) => !undone(step) && (did || !!along(step) || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
+  const tick = (step: SessionGuideStep) => !undone(step) && (did || !!step.trial && tried(now, step.trial.key)
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
       : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
     || gone(moduleHelp(step.help)));
   const complete = result && task.steps.every(tick);
   // 条件还没到时，前面任务做好的东西缺了，就先补上。
   const repair = result ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
-  const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
-  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : along(step) ?? step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
+  const hint = (step: SessionGuideStep) => trialMissed(step, now) ?? step.hintNow?.(now) ?? step.hint;
+  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
   // 先跑的那次说的是接好以前的事：同一个主题的会话照这一轮跑成了，这句就收起来。
@@ -401,7 +409,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   return {
     task, number, name: sessionTaskName(level, number), total: sessionTaskCount(level),
-    teach: ran && task.after ? task.after : task.teach, seen: ran && 'runId' in ran && !outdated ? task.seenNow?.(now) ?? task.seen ?? null : null,
+    teach: ran && task.after ? task.after : task.teach, seen: ran && !outdated ? task.seenNow?.(now) ?? task.seen ?? null : null,
     steps, at, complete,
     problems: problemStates(level.problems ?? [], { task: number, done: complete, ticked }),
   };

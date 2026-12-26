@@ -7,7 +7,7 @@ const finishTask = (page: Page, levelId: string, task: number) => page.evaluate(
   const open = indexedDB.open('agent-learning-demo-workspace-v2'); open.onerror = () => reject(open.error);
   open.onsuccess = () => {
     const db = open.result, tx = db.transaction('drafts', 'readwrite'), drafts = tx.objectStore('drafts'), all = drafts.getAll();
-    all.onsuccess = () => { const draft = all.result.find(item => item.levelId === levelId); Object.assign(draft.editorState.fieldValues, { sessionRound: Math.max(1, task - 1), sessionGuide: { task, looked: [], skipped: [], did: true, finished: false } }); drafts.put(draft); };
+    all.onsuccess = () => { const draft = all.result.find(item => item.levelId === levelId); Object.assign(draft.editorState.fieldValues, { sessionRound: Math.max(1, task - 1), sessionGuide: { task, looked: [], did: true, finished: false } }); drafts.put(draft); };
     tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
   };
 }), { levelId, task });

@@ -155,7 +155,7 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
     fireEvent.click(await enabled('先存着，不运行'));
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(''), { timeout: 20_000 });
   }
-  // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
+  // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次不能跳过，点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
   expect(screen.queryByRole('tab', { name: '课程' })).toBeNull();
   await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('第 4 / 4 步')); expect(screen.queryByRole('dialog', { name: '任务 1 完成' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^A/ }));
@@ -164,8 +164,7 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   // 方案还在核对时，这个按钮是灰的，等它能点了再点。
   const onward = await within(await screen.findByRole('dialog', { name: '任务 1 完成' })).findByRole('button', { name: '下一个任务：记进登记簿' }); await waitFor(() => expect(onward.hasAttribute('disabled')).toBe(false), { timeout: 20_000 });
   fireEvent.click(onward);
-  fireEvent.click(await enabled('跳过这一步'));
-  fireEvent.click(screen.getByRole('tab', { name: '会话' }));
+  expect(screen.queryByRole('button', { name: '跳过这一步' })).toBeNull(); fireEvent.click(screen.getByRole('tab', { name: '会话' }));
   await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'mailing').initial), { timeout: 20_000 }); expect(screen.getByRole('button', { name: /^A/, pressed: true })).toBeTruthy();
   expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(1);
   fireEvent.click(await enabled('开始运行'));

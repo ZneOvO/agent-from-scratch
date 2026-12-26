@@ -72,7 +72,7 @@ export const levelFour: GuidedLevel = {
   ],
   tasks: [
     {
-      title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: LOOP_LETTERS.moving,
+      title: '先听听她怎么答', stamp: [], intro: true, letter: LOOP_LETTERS.moving,
       teach: '画布是上一关的方案：她提出工具请求，Tool Use 把资料取回来，原样放到出口。\n用这封搬家的信跑一次。',
       learned: '',
       opens: BEFORE, fresh: [],

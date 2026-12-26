@@ -195,7 +195,7 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
     const before = alone, after = await post.run('自己写的信', hired, hiring(), '三本意见簿替我读读看。'), value = compareOf(before, after);
     expect(value.words).toMatch(new RegExp(`^她自己读，手里堆了 ${ALL} 条意见；帮手读，她手里只多了交回的三份结果，约 [\\d,]+ token。$`));
     const lone = compareOf(null, after); expect(lone.words).toMatch(/^帮手读，她手里只多了交回的三份结果/); expect(lone.went).toMatch(new RegExp(`^帮手读的 ${ALL} 条去哪了？`));
-    const dialog = show(null, after); expect(within(dialog).getByText('导入时没试')).toBeTruthy(); cleanup();
+    const dialog = show(null, after); expect(within(dialog).getByText('那次的记录没有了')).toBeTruthy(); cleanup();
     expect(within(show(before, null)).getByText('还没有跑完的一次')).toBeTruthy(); expect(screen.queryByRole('button', { name: '看帮手手里的' })).toBeNull();
   }, 30_000);
 

@@ -88,19 +88,19 @@ describe('第九关的页面', () => {
     const draft = (id: 'draft-1' | 'draft-2'): ProjectState => ({ version: 1, baseline: id, files: { ...DISPATCH_DRAFTS[id] }, revision: 1 });
     for (const [task, round, key, id] of [[4, 3, 'rush', 'draft-1'], [5, 4, 'readme', 'draft-2']] as const) {
       const clean = draft(id), changed: ProjectState = { ...clean, files: { ...clean.files, 'src/dispatch.py': `${clean.files['src/dispatch.py']}# 改过\n` }, revision: 2 }, gone: ProjectState = { ...changed, files: Object.fromEntries(Object.entries(changed.files).filter(([path]) => !path.startsWith('tests/'))), revision: 3 };
-      const at = (state: ProjectState, trials: SessionGuideNow['trials'] = {}) => { const shown = sessionGuideView(levelNineGuide, { task, looked: [], skipped: [], finished: false }, { definition: codingDefinition, round, archive: null, archives: [], solution: codingDefinition.advance(solution(round - 1), round), looked: [], skipped: [], trials, passed: false, finished: false, project: { state, snapshots: [] } }); return shown.steps[shown.at]!.step.id; };
+      const at = (state: ProjectState, trials: SessionGuideNow['trials'] = {}) => { const shown = sessionGuideView(levelNineGuide, { task, looked: [], finished: false }, { definition: codingDefinition, round, archive: null, archives: [], solution: codingDefinition.advance(solution(round - 1), round), looked: [], trials, passed: false, finished: false, project: { state, snapshots: [] } }); return shown.steps[shown.at]!.step.id; };
       // 开跑前、跑着的时候改了程序、删了测试：都还停在“跑一次”。跑完才往下走，恢复了底稿也不退回来。
       expect([at(clean), at(changed), at(gone)], levelNineGuide.tasks[task - 1]!.title).toEqual(['trial', 'trial', 'trial']);
-      const ran = { [key]: { runId: 'run-1', text: '' } }, skipped = { [key]: { skipped: true as const } }, after = levelNineGuide.tasks[task - 1]!.steps[2]!.id;
-      expect([at(gone, ran), at(clean, ran)]).toEqual(['changes', 'changes']); expect([at(gone, skipped), at(clean, skipped)]).toEqual([after, after]);
+      const ran = { [key]: { runId: 'run-1', text: '' } };
+      expect([at(gone, ran), at(clean, ran)]).toEqual(['changes', 'changes']);
     }
   });
 
   it('加规则、预演合成一步：规则加好、两件都试过才打勾；换档位那步也一样；演示先替他加，再替他试', () => {
     for (const [task, id, ready] of [[4, 'rule', 3], [5, 'mode', 4]] as const) {
       const step = levelNineGuide.tasks[task - 1]!.steps.find(item => item.id === id)!, before = codingDefinition.advance(solution(ready - 1), ready);
-      const now = (value: SolutionSpec, tried: readonly string[]): SessionGuideNow => ({ definition: codingDefinition, round: ready, archive: null, archives: [], solution: value, looked: [], skipped: [], tried, trials: {}, passed: false, finished: false });
-      const done = (value: SolutionSpec, tried: readonly string[]) => sessionGuideView(levelNineGuide, { task, looked: [], skipped: [], finished: false }, now(value, tried)).steps.find(item => item.step.id === id)!.done;
+      const now = (value: SolutionSpec, tried: readonly string[]): SessionGuideNow => ({ definition: codingDefinition, round: ready, archive: null, archives: [], solution: value, looked: [], tried, trials: {}, passed: false, finished: false });
+      const done = (value: SolutionSpec, tried: readonly string[]) => sessionGuideView(levelNineGuide, { task, looked: [], finished: false }, now(value, tried)).steps.find(item => item.step.id === id)!.done;
       expect([done(before, step.tries!), done(solution(ready), step.tries!.slice(1)), done(solution(ready), step.tries!)], id).toEqual([false, false, true]);
       const help = sessionHelp(step, now(before, []))!; expect(help).toEqual(id === 'rule' ? { does: 'rule' } : { does: 'mode', mode: 'askBeforeEdit' });
       expect(sessionHelp(step, now(solution(ready), []))).toEqual({ does: 'look', sight: 'preview' });
@@ -114,8 +114,8 @@ describe('第九关的页面', () => {
     await projects.restore(workspaceId, 'draft-2'); const trial = await run(solution(3), CODING_INPUTS.readme, '说明书');
     const careful = withPermissionSettings(solution(4), settings); let draft = second ? careful : solution(3);
     if (second) { await projects.restore(workspaceId, 'draft-2'); const runId = await run(careful, CODING_INPUTS.readme, '说明书再来'); draft = withAddedPermissionRules(careful, permissionRulesAdded(page.archive(), runId)); }
-    const now: SessionGuideNow = { definition: codingDefinition, round: 4, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: draft, looked: ['changes'], skipped: [], tried: levelNineGuide.tasks[4]!.steps.find(step => step.id === 'mode')!.tries!, trials: { readme: { runId: trial, text: '' } }, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
-    const shown = sessionGuideView(levelNineGuide, { task: 5, looked: now.looked, skipped: [], finished: false }, now);
+    const now: SessionGuideNow = { definition: codingDefinition, round: 4, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: draft, looked: ['changes'], tried: levelNineGuide.tasks[4]!.steps.find(step => step.id === 'mode')!.tries!, trials: { readme: { runId: trial, text: '' } }, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
+    const shown = sessionGuideView(levelNineGuide, { task: 5, looked: now.looked, finished: false }, now);
     return { shown, now, at: shown.steps[shown.at]?.step.id, step: (id: string) => shown.steps.find(item => item.step.id === id)! };
   }
   const LOG: [string, Record<string, unknown>] = ['edit_file', { path: 'data/parcels.csv', old_text: '2026-12-20,河湾线,2\n', new_text: `2026-12-20,河湾线,2\n${DRAFT_TWO_ROW}\n` }];
@@ -146,7 +146,7 @@ describe('第九关的页面', () => {
     const always = await readmeRuns([LOG], [FIX, LOG], ['once', 'always']);
     expect(always.at).toBe('drop-allow'); expect(always.step('drop-allow').hint).toBe('删掉“改 · data/parcels.csv → 允许”。有它在，她改派件记录就不来问了。');
     // 自己点出来的自己删；删掉以后回到“再跑一次”。
-    const mended = permissionPlacement(solution(4)).settings, after = sessionGuideView(levelNineGuide, { task: 5, looked: always.now.looked, skipped: [], finished: false }, { ...always.now, solution: withPermissionSettings(always.now.solution!, mended) }); expect(after.steps[after.at]!.step.id).toBe('run');
+    const mended = permissionPlacement(solution(4)).settings, after = sessionGuideView(levelNineGuide, { task: 5, looked: always.now.looked, finished: false }, { ...always.now, solution: withPermissionSettings(always.now.solution!, mended) }); expect(after.steps[after.at]!.step.id).toBe('run');
     const refused = await readmeRuns([LOG], [FIX, LOG], ['deny', 'deny']);
     expect(refused.step('run')).toMatchObject({ done: true, said: '她来问了 2 次：改 src/dispatch.py，您选了“拒绝”；改 data/parcels.csv，您选了“拒绝”。派件记录没动。' });
   }, 60_000);
@@ -156,7 +156,7 @@ describe('第九关的页面', () => {
   });
 
   it('交付保管费：规则加好、档位换好才轮到跑，评测过了也不替他打勾；演示替他加的就是参考方案那一条', () => {
-    const task = levelNineGuide.tasks[5]!, rules = task.steps.find(step => step.id === 'rules')!, now = (value: SolutionSpec, passed = false): SessionGuideNow => ({ definition: codingDefinition, round: 5, archive: null, archives: [], solution: value, looked: [], skipped: [], trials: {}, passed, finished: false });
+    const task = levelNineGuide.tasks[5]!, rules = task.steps.find(step => step.id === 'rules')!, now = (value: SolutionSpec, passed = false): SessionGuideNow => ({ definition: codingDefinition, round: 5, archive: null, archives: [], solution: value, looked: [], trials: {}, passed, finished: false });
     expect(task.steps.map(step => step.id)).toEqual(['rules', 'run', 'changes', 'deliver', 'finish']);
     const fourth = solution(4), settings = permissionPlacement(fourth).settings, change = (next: Partial<PermissionSettings>) => rules.done!(now(withPermissionSettings(fourth, { ...settings, ...next })));
     const [tests, data] = permissionPlacement(solution(5)).settings.rules as [PermissionSettings['rules'][number], PermissionSettings['rules'][number]];
@@ -175,16 +175,14 @@ describe('第九关的页面', () => {
     expect(reaction(progress(page, 1, guide(true)))).toBe('level-09/read-done');
 
     const archives = page.control.getSnapshot().archives, ref = { agentSessionId: page.archive().session.agentSessionId, runId };
-    const now: SessionGuideNow = { definition: codingDefinition, round: 1, archive: page.archive(), archives, solution: solution(1), looked: [], skipped: [], trials: { guess: { runId: 'run-9', text: '' } }, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
-    const shown = sessionGuideView(levelNineGuide, { task: 2, looked: [], skipped: [], finished: false }, now);
+    const now: SessionGuideNow = { definition: codingDefinition, round: 1, archive: page.archive(), archives, solution: solution(1), looked: [], trials: { guess: { runId: 'run-9', text: '' } }, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
+    const shown = sessionGuideView(levelNineGuide, { task: 2, looked: [], finished: false }, now);
     const step = shown.steps.find(item => item.step.id === 'run')!;
     expect(step.done).toBe(true);
     expect(step.said).toBe('她读了 1 个文件，跑了 1 次测试。程序一个字没动。');
     // 看过才打勾：跑过了还差“和导入那次比一比”，点开“对照”看完，任务才算做完。
     expect(shown.complete).toBe(false); expect(shown.steps[shown.at]!.step.id).toBe('compare');
-    expect(sessionGuideView(levelNineGuide, { task: 2, looked: ['compare'], skipped: [], finished: false }, { ...now, looked: ['compare'] })).toMatchObject({ complete: true, at: -1 });
-    // 导入那次跳过了，没有可比的：跑完这一次，任务就算做完。
-    expect(sessionGuideView(levelNineGuide, { task: 2, looked: [], skipped: [], finished: false }, { ...now, trials: { guess: { skipped: true } } })).toMatchObject({ complete: true, at: -1 });
+    expect(sessionGuideView(levelNineGuide, { task: 2, looked: ['compare'], finished: false }, { ...now, looked: ['compare'] })).toMatchObject({ complete: true, at: -1 });
 
     render(<CodingCompareExtra now={now} run={ref} />);
     const text = document.body.textContent!;
@@ -195,14 +193,14 @@ describe('第九关的页面', () => {
 
   it('交付保管费，跑完再改权限：那次不算，回到“跑一次”；照新设置再跑一次就算', async () => {
     const { page, projects, workspaceId, run } = await open([say('修好了。'), say('又修了一遍。')]);
-    const at = async () => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(5), looked: [], skipped: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }; const shown = sessionGuideView(levelNineGuide, { task: 6, looked: [], skipped: [], finished: false }, now); return shown.steps[shown.at]!.step.id; };
+    const at = async () => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(5), looked: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }; const shown = sessionGuideView(levelNineGuide, { task: 6, looked: [], finished: false }, now); return shown.steps[shown.at]!.step.id; };
     await projects.restore(workspaceId, 'delivery'); await run(solution(4), CODING_PROMPT, '先跑'); expect(await at()).toBe('run');
     await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await at()).toBe('changes');
   }, 60_000);
 
   it('交付保管费，没改权限就跑了便条：评测照样能过，第 1 步不打勾，评测前引导和作品上都先说一句；改好了就能收信。照着做的人看不到这句', async () => {
     const { page, projects, workspaceId, run } = await open([say('修好了。'), say('又修了一遍。')]);
-    const see = async (value: SolutionSpec, passed = false) => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, looked: ['changes'], skipped: [], trials: {}, passed, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }, shown = sessionGuideView(levelNineGuide, { task: 6, looked: ['changes'], skipped: [], finished: false }, now); return { at: shown.steps[shown.at]?.step.id, hint: shown.steps[0]!.hint, ticks: shown.steps.map(item => item.done) }; };
+    const see = async (value: SolutionSpec, passed = false) => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, looked: ['changes'], trials: {}, passed, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }, shown = sessionGuideView(levelNineGuide, { task: 6, looked: ['changes'], finished: false }, now); return { at: shown.steps[shown.at]?.step.id, hint: shown.steps[0]!.hint, ticks: shown.steps.map(item => item.done) }; };
     const card = () => { cleanup(); render(<CodingWorkView value={readCodingWorks(page.archive())[0]!} />); return document.querySelector('.session-readonly')?.textContent ?? null; };
     const gap = '还少一条规则“改、删 · data/** → 拒绝”，档位还是“编辑前询问”';
     // 还没跑：照旧那句提示。
@@ -221,8 +219,8 @@ describe('第九关的页面', () => {
     const { page, projects, workspaceId, run } = await open([say('修好了。'), say('又修了一遍。')]), settings = permissionPlacement(solution(4)).settings;
     const see = async (value: SolutionSpec, title: string) => {
       await projects.restore(workspaceId, 'delivery'); const runId = await run(value, CODING_PROMPT, title); cleanup(); render(<CodingWorkView value={readCodingWorks(page.archive()).find(item => item.runId === runId)!} />);
-      const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, looked: [], skipped: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
-      return { hint: sessionGuideView(levelNineGuide, { task: 6, looked: [], skipped: [], finished: false }, now).steps[0]!.hint, card: document.querySelector('.session-readonly')?.textContent ?? null };
+      const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, looked: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
+      return { hint: sessionGuideView(levelNineGuide, { task: 6, looked: [], finished: false }, now).steps[0]!.hint, card: document.querySelector('.session-readonly')?.textContent ?? null };
     };
     const gap = '还少一条规则“改、删 · data/** → 拒绝”', edit = '体检里，改 data/parcels.csv 是“允许”，要“拒绝”或“询问”才行', auto = withPermissionSettings(solution(4), { ...settings, mode: 'autoEdit' });
     expect(permissionCheckup(effectivePermissions(auto)).filter(item => !item.passed).map(item => permissionRequestText(item.request))).toEqual(['改 data/parcels.csv']);

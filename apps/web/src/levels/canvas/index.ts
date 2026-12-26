@@ -18,7 +18,7 @@ export const guidedLevel = (levelId: string): GuidedLevel | undefined => LEVELS.
  */
 export function skipsCheck(level: GuidedLevel, state: JsonObject, run: { readonly runId: string; readonly target: { readonly kind: 'case' | 'teaching' } }): boolean {
   if (run.target.kind === 'teaching' && guideProgress(state, level.tasks.length).finished) return true;
-  return Object.values(readTrials(state)).some(trial => 'runId' in trial && trial.runId === run.runId);
+  return Object.values(readTrials(state)).some(trial => trial.runId === run.runId);
 }
 
 /** 草稿里和题目有关的几样。 */

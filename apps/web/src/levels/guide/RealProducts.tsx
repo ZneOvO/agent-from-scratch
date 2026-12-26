@@ -1,7 +1,6 @@
 // “真实产品怎么看？”：任务标题右边的按钮，和点开的弹窗。两套引导、随手查共用。内容在 real-products.ts。
 // 它不是步骤：不打勾，不看也能往下走，做完的任务回头也能点。
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { realProductsAt } from './real-products';
 import type { RealProducts } from './real-products';
@@ -23,8 +22,8 @@ export function RealProductsDialog({ about, close }: { about: RealProducts; clos
 }
 
 /** 引导里的任务标题。这个任务有得看，右边就多一个按钮。number 是第几个任务，导入也算一个；intro 是这一关有没有导入。 */
-export function TaskTitle({ levelId, number, intro, title, children }: { levelId: string; number: number; intro: boolean; title: string; children?: ReactNode }) {
-  const [open, setOpen] = useState(false), about = realProductsAt(levelId, number - (intro ? 1 : 0)), heading = <h3>{title}{children}</h3>;
+export function TaskTitle({ levelId, number, intro, title }: { levelId: string; number: number; intro: boolean; title: string }) {
+  const [open, setOpen] = useState(false), about = realProductsAt(levelId, number - (intro ? 1 : 0)), heading = <h3>{title}</h3>;
   if (!about) return heading;
   return <>
     <div className="guide-title">{heading}<button type="button" className="real-products-open" onClick={() => setOpen(true)}>真实产品怎么看？</button></div>

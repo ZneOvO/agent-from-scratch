@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { MarkdownText } from '../../../components/ModelReply';
 import { formatTokens } from '../../../context/context-usage';
 import { CenterDialog } from '../../../ui/CenterDialog';
+import { RECORD_GONE } from '../guide';
 import type { SessionCompareWindowProps } from '../page';
 import { about, handsCompare, peekEntries } from './hands';
 import type { Hand, HandEntry, HandPiece, HelperHand, Said } from './hands';
@@ -66,7 +67,7 @@ export function HandsCompareDialog({ compare, now, close }: SessionCompareWindow
     {value.said.length > 0 && <p className="hands-said"><SaidText parts={value.said} /></p>}
     {rows.length > 0 && <Bars rows={rows} />}
     <div className="hands-columns">
-      <Column title={`${compare.before}，${last}`} hand={value.before} missing={compare.missing ?? '没试'} />
+      <Column title={`${compare.before}，${last}`} hand={value.before} missing={compare.missing ?? RECORD_GONE} />
       <Column title={`${compare.after}，${last}`} hand={value.after} missing="还没有跑完的一次" opened={false} />
     </div>
     {value.where && <section className="hands-where" aria-label="那些原文去哪了"><p><SaidText parts={value.where} /></p><button type="button" className="primary" onClick={() => setHelper(true)}>看帮手手里的</button></section>}

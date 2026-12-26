@@ -31,7 +31,7 @@ test('第八关自己动手：“工具定义”里加 remember，跑一次记�
   await toWiring(page); const tools = await openTools(page); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click(); await expect(step(page, '把 remember 加进来')).toHaveAttribute('data-state', 'done');
   await runSample(page, '说一遍习惯'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
   await page.getByRole('tab', { name: /^记忆/ }).click(); await seen(page, '这条是从哪句话记下来的'); await nextTask(page, '先念一遍');
-  await button(page, '跳过这一步').click(); await toWiring(page); await intoModule(page, 'context'); const notes = await take(page, 'memory.notes');
+  await expect(button(page, '跳过这一步')).toHaveCount(0); await runSample(page, '记下了，还没递给她'); await expect(step(page, '先新建一个会话')).toHaveAttribute('data-state', 'done'); await toWiring(page); await intoModule(page, 'context'); const notes = await take(page, 'memory.notes');
   // 先接“长期记忆 → 清单”：接到一半，不冒出“把‘Skill 清单’接回去”。
   await drag(page, `${notes}.system → skill-list.system`); await expect(page.locator('.guide-steps')).not.toContainText('接回去'); await drag(page, `system.text → ${notes}.system`);
   await expect(step(page, '把记下的也递给她')).toHaveAttribute('data-state', 'done'); await outOfModule(page);
@@ -45,7 +45,8 @@ test('第九关自己动手：加看程序的三样，跑一次；双击进“�
   await toWiring(page); const tools = await openTools(page); await tools.getByRole('button', { name: '都加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click(); await expect(step(page, '把看程序的三样加进来')).toHaveAttribute('data-state', 'done');
   await runSample(page, '刘师傅的周报'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
   await enterAfter(page, 'coding-permissions', { done: 3, round: 2, reference: 2, advanced: 0 }, '锁上测试');
-  await button(page, '跳过这一步').click(); await expect(step(page, '看看测试文件变了没有')).toContainText('没有可看的，这一步也跳过'); await expect(step(page, '看看测试文件变了没有')).toHaveAttribute('data-state', 'done');
+  // 先跑的那次不能跳过：没人拦着，她真的动了测试。到“项目”看一眼改动，再去接线。
+  await expect(button(page, '跳过这一步')).toHaveCount(0); await runSample(page, '没人拦着'); await page.getByRole('tab', { name: /^项目/ }).click(); await page.getByRole('tab', { name: /^改动/ }).click(); await seen(page, '找 tests/test_station.py'); await expect(step(page, '看看测试文件变了没有')).toHaveAttribute('data-state', 'done');
   await toWiring(page); await intoModule(page, 'tools'); const card = await take(page, 'tools.permissions'); await drag(page, `${card}.permissions → tool.permissions`); await expect(step(page, '动手前先查一遍权限')).toHaveAttribute('data-state', 'done');
   // 双击权限策略打开权限页。规则照旁边的写，没有替他填好的按钮。
   await page.locator(`.canvas-node[data-node-id="${card}"] header`).dblclick(); await expect(page.getByRole('tab', { name: /^权限/ })).toHaveAttribute('aria-selected', 'true'); await expect(button(page, '填入示例')).toHaveCount(0); await expect(page.getByRole('note', { name: '可以照着写' })).toContainText('tests/**');

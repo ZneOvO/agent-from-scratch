@@ -8,6 +8,7 @@ import type { Message, SessionArchive } from '@agent-learning/contracts';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { compareRows, comparisonSaid, requestBlocks } from './compare-rows';
 import type { CompareRow, Part, RequestBlock } from './compare-rows';
+import { RECORD_GONE } from './guide';
 import type { SessionCompare as Compare, SessionGuideNow, SessionRunRef } from './guide';
 import type { SessionChatRules } from './page';
 import { BLOCK_NAME, BlockBody } from './page/RequestBlocks';
@@ -42,7 +43,7 @@ function Row({ row, chat }: { row: CompareRow; chat: Chat }) {
 export function SessionCompareDialog({ compare, now, close, chat, Extra, Before }: { compare: Compare; now: SessionGuideNow; close(): void; chat?: Chat; Extra?: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }> | undefined; Before?: ComponentType<{ now: SessionGuideNow }> | undefined }) {
   const runs = compare.runs(now), before = lastRequest(now.archives, runs.before), after = lastRequest(now.archives, runs.after);
   const found = useMemo(() => before && after && compareRows(requestBlocks(before.messages, chat?.formatOf), requestBlocks(after.messages, chat?.formatOf)), [before?.callId, after?.callId]);
-  const missing = compare.missing ?? '没试', none = '还没有跑完的一次', heads = <div className="compare-row compare-heads"><h4>{compare.before}</h4><h4>{compare.after}</h4></div>;
+  const missing = compare.missing ?? RECORD_GONE, none = '还没有跑完的一次', heads = <div className="compare-row compare-heads"><h4>{compare.before}</h4><h4>{compare.after}</h4></div>;
   const list = (request: typeof before) => request && requestBlocks(request.messages, chat?.formatOf).map(block => <Card key={block.id} block={block} chat={chat} />);
   const one = (label: string, content: ReactNode) => <section aria-label={label}>{content}</section>;
   const sent = found ? <div className="compare-rows">{found.rows.map(row => <Row key={row.id} row={row} chat={chat} />)}</div>

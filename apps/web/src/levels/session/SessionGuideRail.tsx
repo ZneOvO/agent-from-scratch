@@ -30,9 +30,6 @@ export interface SessionGuideRailProps {
   /** 演示里的“帮我做这一步”。不在演示里、这一步没法替做，是 null。 */
   help?: { readonly busy: boolean; run(): void } | null;
   go(page: SessionPage): void;
-  /** 跳过先跑的那一步，或者别的可以跳过的步骤。 */
-  skip(step: SessionGuideStep): void;
-  skipIntro(): void;
   compare(): void;
   /** 看的一步打开页面给的窗口（第十关：三本意见簿、冲突回放）：按钮上的字，按看的是什么找。 */
   views?: Partial<Record<SessionSight, string>>;
@@ -113,7 +110,7 @@ function GuideBody(p: SessionGuideRailProps) {
       return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{text}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{text}</span>}</li>;
     })}</ol>
     {looking ? <PastTask level={p.level} number={past!} back={() => setPast(null)} /> : <>
-      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={intro} title={view.task.title}>{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</TaskTitle>
+      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={intro} title={view.task.title} />
       {/* 紧跟在标题下面：放在步骤后头，一打勾、一收起哪句话，它就往上挪，正要点就点空了。 */}
       {view.task.compare && (view.complete || view.at > 0) && view.steps[view.at]?.step.look !== 'compare' && <p className="session-guide-compare"><button type="button" className="guide-link" onClick={p.compare}>对照：{view.task.compare.before}和{view.task.compare.after}</button></p>}
       {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} onward={p.onward} reopen={p.reopenDone} />}
@@ -150,7 +147,7 @@ function Stuck({ loose, selfs = [], wrong = [], move, missing, next, lit, light,
   </div>;
 }
 function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
-  const named = useNamed(), skippable = Boolean(step.trial && !step.trial.only || step.skippable);
+  const named = useNamed();
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
   const sight = step.look && p.views?.[step.look] && p.openView ? step.look : null;
   return <>
@@ -158,13 +155,12 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
     {step.trial && !step.trial.only && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
     {(trouble || p.stuck) && <details><summary>卡住了</summary>{trouble && <p>{named(trouble)}</p>}{p.stuck && <Stuck {...p.stuck} />}</details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
-    {(go || compare || finish || sight || skippable || p.help) && <div className="guide-step-actions">
+    {(go || compare || finish || sight || p.help) && <div className="guide-step-actions">
       {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}
       {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>{p.level.finish ?? '收好信'}</button>}
       {compare && <button type="button" className="primary" onClick={p.compare}>对照</button>}
       {sight && <button type="button" className="primary" onClick={() => p.openView!(sight)}>{p.views![sight]}</button>}
       {go && <button type="button" className={finish || compare || sight ? undefined : 'primary'} onClick={() => p.go(go)}>去{p.pageNames?.[go] ?? SESSION_PAGE_NAMES[go]}</button>}
-      {skippable && <button type="button" className="guide-link" disabled={p.busy} onClick={() => p.skip(step)}>跳过这一步</button>}
     </div>}
   </>;
 }

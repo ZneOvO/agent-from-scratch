@@ -65,13 +65,13 @@ export const levelEightGuide: SessionGuidedLevel = {
     },
     {
       title: '先念一遍', stamp: '先念一遍', round: 3, opens: ['memory.notes'], page: 'sessions',
-      compare: { before: '接长期记忆之前', after: '接好以后', trial: NOTEBOOK, runs: now => ({ before: trialRun(now, NOTEBOOK), after: lastRun(now, withNotes) }) },
+      compare: { before: '接长期记忆之前', after: '接好以后', runs: now => ({ before: trialRun(now, NOTEBOOK), after: lastRun(now, withNotes) }) },
       teach: '先开一个新对话，让她给王大爷回信。',
       seen: '记忆页上有记录，可这次递给她的第一条消息里没有。',
       after: '记下了，她不一定看得到，要有东西把它递进去。\n这个组件叫长期记忆：每次运行开始时读一次，把有效的记录接在系统提示后面，每条带着编号。\n运行中刚记、刚改的，要到下一次运行才带上。',
       learned: '记下了，不等于她看得到。每次运行开始时，把有效的记录递给她。',
       steps: [
-        { id: 'trial', text: '先新建一个会话，用示例文字跑一次', hint: '王大爷那封。可以跳过。', go: 'sessions', help: FRESH, trial: { key: NOTEBOOK, letter: MEMORY_INPUTS.glove } },
+        { id: 'trial', text: '先新建一个会话，用示例文字跑一次', hint: '王大爷那封。', go: 'sessions', help: FRESH, trial: { key: NOTEBOOK, letter: MEMORY_INPUTS.glove } },
         wire('notes', 'wire', '把记下的也递给她，和系统提示、目录放在一起', '进到“上下文组装”里改。', '进到“上下文组装”里，拿一张“长期记忆”。它和“Skill 清单”是同一种接法：都夹在系统提示和消息组装中间，一张接一张，谁先谁后都行。'),
         { id: 'run', text: '再新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', letter: MEMORY_INPUTS.glove, help: FRESH, trouble: '她收到的里没有？到“记忆”看看是不是一条都没有。没有的话，用任务 2 的示例文字再跑一次，让她记下来。', done: now => practisedByAll(now, 3) },
         { id: 'compare', text: '和第 1 步那次比一比', hint: '这回第一次叫她时，就带着“站长的习惯”。', go: 'sessions', look: 'compare' },
@@ -84,7 +84,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       // 页面判断：记忆里有一条改过、一条划掉。以前已经交付过的，也算做完。
       complete: now => edited(now.notes) || now.passed,
       steps: [
-        { id: 'tools', text: '在“工具定义”里，把 revise 和 forget 加进来', hint: '双击“工具定义”，点“都加进来”。想自己在“记忆”页改，这一步可以跳过。', go: 'kernel', skippable: true, help: { does: 'enable', tools: ['revise', 'forget'] }, done: now => toolReady(now, 'revise') && toolReady(now, 'forget') },
+        { id: 'tools', text: '在“工具定义”里，把 revise 和 forget 加进来', hint: '双击“工具定义”，点“都加进来”。', go: 'kernel', help: { does: 'enable', tools: ['revise', 'forget'] }, done: now => toolReady(now, 'revise') && toolReady(now, 'forget') },
         { id: 'change', text: '用示例文字跑一次，把开头那条改掉、钱的那条划掉', hint: '也可以到“记忆”页自己改。', go: 'sessions', letter: MEMORY_INPUTS.change, help: { does: 'run' }, done: now => edited(now.notes) },
         { id: 'memory', text: '到“记忆”页，看旧版本和“已作废”', hint: '', go: 'memory', look: 'memory', bubble: { at: 'voided', title: '划掉的还留着', lines: ['点开能看到它，可是不会再递给她。', '改过的那条，旧的几版收在那一条里面。'] } },
       ],

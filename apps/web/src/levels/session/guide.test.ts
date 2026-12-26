@@ -1,6 +1,6 @@
 // 会话关的引导：进度怎么读、步骤怎么打勾、导入和先跑一次、问题清单，和第 5–10 关的任务表对不对得上。都是纯函数。
 import { expect, it } from 'vitest';
-import type { JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import type { JsonObject, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { contextManagementDefinition } from '../../../../../packages/levels/src/context-management';
 import { codingDefinition } from '../../../../../packages/levels/src/coding-level';
 import { MEMORY_INPUTS, MEMORY_PROMPT, memoryDefinition } from '../../../../../packages/levels/src/memory-level';
@@ -8,8 +8,9 @@ import { sessionControlDefinition } from '../../../../../packages/levels/src/ses
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition, SKILLS_INPUTS } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, wiredWell, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, trialCounts, wiredWell, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
+import { readTrials } from '../guide/trials';
 import { wiredTo } from '../../editor/session-canvas/harness/fixture';
 import { levelFiveGuide } from './level-05/tasks';
 import { levelSixPage } from './level-06/page';
@@ -29,14 +30,14 @@ const level: SessionGuidedLevel = {
     { id: 'later', text: '跑完才冒出来', appears: { task: 2, step: 'run' }, solvedBy: 3 },
   ],
   tasks: [
-    { title: '导入', stamp: '', round: 1, opens: [], page: 'sessions', intro: { skip: '跳过导入' }, teach: '先听听', seen: '递给她的东西里没有手册。', complete: now => 'try' in now.trials, steps: [
+    { title: '导入', stamp: '', round: 1, opens: [], page: 'sessions', intro: true, teach: '先听听', seen: '递给她的东西里没有手册。', complete: now => 'try' in now.trials, steps: [
       { id: 'trial', text: '先跑一次', hint: '', trial: { key: 'try' } },
       { id: 'look', text: '看上下文', hint: '', look: 'context' },
     ] },
     { title: '接线', stamp: '接上了', round: 1, opens: [], page: 'kernel', teach: '接上它', steps: [
       { id: 'wire', text: '接上', hint: '', connect: 'next' },
-      { id: 'run', text: '跑一次', hint: '旧提示', hintNow: now => now.skipped.includes('x') ? '照记录写的' : null, done: now => now.passed },
-      { id: 'maybe', text: '可以跳过', hint: '', skippable: true, done: () => false },
+      { id: 'run', text: '跑一次', hint: '旧提示', hintNow: now => now.looked.includes('memory') ? '照记录写的' : null, done: now => now.passed },
+      { id: 'after', text: '看记忆', hint: '', look: 'memory' },
     ] },
     { title: '最后', stamp: '完', round: 2, opens: [], page: 'delivery', teach: '交付', complete: now => now.passed && now.finished, steps: [
       { id: 'finish', text: '收好信', hint: '', done: now => now.finished },
@@ -47,8 +48,8 @@ const level: SessionGuidedLevel = {
 const definition = { topics: [{ id: 'only', title: '只有一个' }] } as unknown as SessionLevelDefinition;
 /** 第五关接好了的，和少接“检查下一任务”那一步的。 */
 const solution = wiredTo(5) as SolutionSpec, unwired = wiredTo(4) as SolutionSpec;
-const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition, round: 1, archive: null, archives: [], solution, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
-const view = (task: number, situation: SessionGuideNow) => sessionGuideView(level, { task, looked: [], skipped: [], finished: false }, situation);
+const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition, round: 1, archive: null, archives: [], solution, looked: [], trials: {}, passed: false, finished: false, ...change });
+const view = (task: number, situation: SessionGuideNow) => sessionGuideView(level, { task, looked: [], finished: false }, situation);
 const current = (task: number, situation: SessionGuideNow) => { const shown = view(task, situation); return shown.steps[shown.at]?.step.id ?? 'done'; };
 
 it('导入是第一个任务：页面上叫“导入”，后面从任务 1 数，个数不算导入', () => {
@@ -57,10 +58,9 @@ it('导入是第一个任务：页面上叫“导入”，后面从任务 1 数�
   expect(view(1, now())).toMatchObject({ name: '导入', total: 2, teach: '先听听', seen: null });
 });
 
-it('先跑一次：跑过或者跳过就打勾；跑过才说那句一定成立的话，跳过不说', () => {
-  expect(current(1, now())).toBe('trial');
-  expect(current(1, now({ trials: { try: { skipped: true } } }))).toBe('look');
-  expect(view(1, now({ trials: { try: { skipped: true } } })).seen).toBeNull();
+it('先跑一次：跑过才打勾，才说那句一定成立的话', () => {
+  expect(current(1, now())).toBe('trial'); expect(view(1, now()).seen).toBeNull();
+  expect(current(1, now({ trials: { try: { runId: 'r1', text: '告示' } } }))).toBe('look');
   expect(view(1, now({ trials: { try: { runId: 'r1', text: '告示' } } })).seen).toBe('递给她的东西里没有手册。');
 });
 
@@ -69,66 +69,79 @@ it('接线的一步：效果接出来才打勾', () => {
   expect(current(2, now())).toBe('run');
 });
 
-it('照记录写的提示优先，算不出来还用原来的；可以跳过的步骤跳过就打勾', () => {
+it('照记录写的提示优先，算不出来还用原来的', () => {
   expect(view(2, now()).steps.find(item => item.step.id === 'run')?.hint).toBe('旧提示');
-  expect(view(2, now({ skipped: ['x'] })).steps.find(item => item.step.id === 'run')?.hint).toBe('照记录写的');
-  expect(current(2, now({ passed: true }))).toBe('maybe');
-  expect(current(2, now({ passed: true, skipped: ['maybe'] }))).toBe('done');
+  expect(view(2, now({ looked: ['memory'] })).steps.find(item => item.step.id === 'run')?.hint).toBe('照记录写的');
+  expect(current(2, now({ passed: true }))).toBe('after'); expect(current(2, now({ passed: true, looked: ['memory'] }))).toBe('done');
 });
 
-it('条件到了，要看的还没看，不算做完；看过了才完成；跳过的也算做到', () => {
-  const ran = { trials: { try: { skipped: true } } } as const;
+it('条件到了，要看的还没看，不算做完；看过了才完成', () => {
+  const ran = { trials: { try: { runId: 'r1', text: '' } } };
   expect(view(1, now(ran))).toMatchObject({ complete: false, at: 1 });
   expect(view(1, now({ ...ran, looked: ['context'] }))).toMatchObject({ complete: true, at: -1 });
   // 接线那几步，条件到了跟着打勾：接法和规则认的不一样，可真的跑出了效果。
   expect(view(3, now({ passed: true, finished: true })).complete).toBe(true);
   const odd: SessionGuidedLevel = { ...level, tasks: [{ ...level.tasks[1]!, complete: value => value.passed, steps: [level.tasks[1]!.steps[0]!, { id: 'word', text: '只写字', hint: '' }, { id: 'look', text: '看', hint: '', look: 'compare' }] }], repairs: [] };
-  const wrong = now({ passed: true, solution: unwired }), steps = (situation: SessionGuideNow) => sessionGuideView(odd, { task: 1, looked: [], skipped: [], finished: false }, situation).steps.map(item => item.done);
+  const wrong = now({ passed: true, solution: unwired }), steps = (situation: SessionGuideNow) => sessionGuideView(odd, { task: 1, looked: [], finished: false }, situation).steps.map(item => item.done);
   expect(steps(wrong)).toEqual([true, true, false]); expect(steps({ ...wrong, passed: false })).toEqual([false, false, false]);
 });
 
 it('做完过的任务不退回：以后动了线、换了会话，勾都留着，也不插补救的步骤', () => {
-  const broken = now({ solution: unwired }), did = (task: number) => sessionGuideView(level, { task, looked: [], skipped: [], did: true, finished: false }, broken);
+  const broken = now({ solution: unwired }), did = (task: number) => sessionGuideView(level, { task, looked: [], did: true, finished: false }, broken);
   expect(did(2)).toMatchObject({ complete: true, at: -1 }); expect(did(3)).toMatchObject({ complete: true, at: -1 }); expect(did(3).steps).toHaveLength(1);
 });
 
 it('要收的模块收完又撤销了：做完过也先叫他再收一次，别的勾都留着，收好照常往下走。第五、六关都是', () => {
   for (const [guide, task, module] of [[levelFiveGuide, 5, 'answer'], [levelSixGuide, 2, 'compaction']] as const) {
     const kept = [{ id: `module-${module}`, name: '', module, collapsed: true, nodeIds: ['card'] }], definition = LEVELS.find(([item]) => item === guide)![1];
-    const look = (groups: typeof kept) => sessionGuideView(guide, { task, looked: [], skipped: [], did: true, finished: false }, now({ definition, solution: null, groups }));
+    const look = (groups: typeof kept) => sessionGuideView(guide, { task, looked: [], did: true, finished: false }, now({ definition, solution: null, groups }));
     expect(look(kept), guide.levelId).toMatchObject({ complete: true, at: -1 });
     const undone = look([]); expect(undone.complete, guide.levelId).toBe(false); expect(undone.steps.filter(item => !item.done).map(item => item.step.help)).toEqual([{ does: 'collect', module }]); expect(undone.steps[undone.at]!.step.text).toMatch(/收成一个模块$/);
   }
 });
 
-it('先跑的那次跳过了，拿它来比的“比一比”跟着跳过，“对照”也不给；真的跑过的照旧要看', () => {
-  const compared: string[] = [];
-  for (const [guide, definition] of LEVELS.slice(1)) guide.tasks.forEach((task, index) => {
-    const key = task.compare?.trial, look = (trials: SessionGuideNow['trials']) => sessionGuideView(guide, { task: index + 1, looked: [], skipped: [], finished: false }, now({ definition, solution: null, trials }));
-    if (!key) return;
-    compared.push(`${guide.levelId} ${task.title}`); expect(guide.tasks.flatMap(item => item.steps.flatMap(step => step.trial?.key ?? [])), key).toContain(key);
-    const skipped = look({ [key]: { skipped: true } }), ran = look({ [key]: { runId: 'run-1', text: '' } }), row = (view: typeof ran) => view.steps.find(item => item.step.look === 'compare')!;
-    expect(row(skipped)).toMatchObject({ done: true, said: '先跑的那次跳过了，没有可比的，这一步也跳过。' }); expect(skipped.task.compare).toBeUndefined();
-    expect(row(ran)).toMatchObject({ done: false, said: null }); expect(ran.task.compare).toBe(task.compare); expect(row(look({})).done).toBe(false);
-  });
-  expect(compared).toEqual(['skills-resources 要正文', 'long-term-memory 先念一遍', 'coding-permissions 看程序', 'coding-permissions 锁上测试', 'coding-permissions 先问站长', 'subagents 招一个帮手', 'subagents 有人没办成']);
+it('先跑的那次怎么算跑过：她做成什么样都算，次数用完、写到一半、放不下停下的也算；连不上、断了、自己停了的不算', () => {
+  const report = (status: string, code?: string) => ({ status, diagnostics: code ? [{ code }] : [] }) as unknown as Parameters<typeof trialCounts>[0];
+  expect(trialCounts(report('completed'))).toBe(true);
+  for (const code of ['CONTEXT_WINDOW_EXCEEDED', 'CONTEXT_LIMIT', 'MODEL_CALL_LIMIT', 'TOOL_CALL_LIMIT', 'TOOL_REQUEST_LIMIT', 'MODEL_OUTPUT_LENGTH', 'DURATION_LIMIT']) expect(trialCounts(report('failed', code)), code).toBe(true);
+  for (const [status, code] of [['interrupted', 'NETWORK_INTERRUPTED'], ['interrupted', 'CREDENTIAL_INVALID'], ['interrupted', 'RUN_INTERRUPTED'], ['interrupted', 'CALL_TIMEOUT'], ['cancelled', 'RUN_CANCELLED'], ['failed', 'ROUND_ORDER']] as const) expect(trialCounts(report(status, code)), code).toBe(false);
+  // 第六关任务 2 只认放不下的那次。
+  expect(trialCounts(report('completed'), 'overflow')).toBe(false); expect(trialCounts(report('failed', 'MODEL_CALL_LIMIT'), 'overflow')).toBe(false); expect(trialCounts(report('failed', 'CONTEXT_WINDOW_EXCEEDED'), 'overflow')).toBe(true);
 });
 
-it('先跑的那次跳过了，看那次跑出了什么的一步也跟着跳过；真的跑过的照旧要看', () => {
-  const seen: string[] = [];
-  for (const [guide, definition] of LEVELS) guide.tasks.forEach((task, index) => task.steps.forEach((step, at) => {
-    if (!step.ofTrial) return;
-    seen.push(`${guide.levelId} ${task.title} ${step.id}`); expect(task.steps[at - 1]!.trial?.key).toBe(step.ofTrial);
-    const row = (trials: SessionGuideNow['trials']) => sessionGuideView(guide, { task: index + 1, looked: [], skipped: [], finished: false }, now({ definition, solution: null, trials })).steps.find(item => item.step.id === step.id)!;
-    expect(row({ [step.ofTrial]: { skipped: true } })).toMatchObject({ done: true, said: '先跑的那次跳过了，没有可看的，这一步也跳过。' });
-    expect(row({ [step.ofTrial]: { runId: 'run-1', text: '' } })).toMatchObject({ done: false, said: null }); expect(row({}).done).toBe(false);
-  }));
-  expect(seen).toEqual(['session-control 接着上次办 look-load', 'skills-resources 先听听她怎么写 context', 'coding-permissions 锁上测试 changes', 'coding-permissions 先问站长 changes', 'subagents 她一个人读三本 context']);
+it('先跑的那次没跑成：这一步不打勾，换掉提示说那次不算、再来一次；别的信、别的会话没跑成不说；跑成了就不说', () => {
+  const nine = LEVELS.find(([guide]) => guide.levelId === 'coding-permissions')!, five = LEVELS.find(([guide]) => guide.levelId === 'session-control')!;
+  const run = (runId: string, status: string, minute: number) => ({ runId, status, createdAt: `2026-12-26T00:0${minute}:00.000Z`, diagnostics: status === 'completed' ? [] : [{ code: 'NETWORK_INTERRUPTED' }] });
+  const archive = (text: string, topic: string, ...reports: ReturnType<typeof run>[]) => ({ session: { agentSessionId: 's', topic }, reports, inputs: reports.map(report => ({ kind: 'initial', state: 'consumed', runId: null, text, consumedByRunId: report.runId })), history: { groups: [] }, evidence: [], consumptions: [] }) as unknown as SessionArchive;
+  const shown = ([guide, definition]: (typeof LEVELS)[number], task: number, archives: SessionArchive[], trials: SessionGuideNow['trials'] = {}) => { const { steps } = sessionGuideView(guide, { task, looked: ['project'], finished: false }, now({ definition, solution: null, archives, trials })), item = steps.find(entry => entry.step.trial)!; return [item.done, item.hint]; };
+  const step = nine[0].tasks[0]!.steps.find(item => item.trial)!, letter = step.trial!.letter!, again = '刚才那次没跑成，不算。再新建一个会话，用示例文字跑一次。';
+  expect(shown(nine, 1, [])).toEqual([false, step.hint]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1))])).toEqual([false, again]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'cancelled', 1))])).toEqual([false, again]);
+  expect(shown(nine, 1, [archive('别的信', 'x', run('a', 'interrupted', 1))])).toEqual([false, step.hint]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1), run('b', 'completed', 2))])).toEqual([false, step.hint]);
+  expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1))], { [step.trial!.key]: { runId: 'b', text: '' } })).toEqual([true, step.hint]);
+  // 还没叫到她就停了：那句话没用掉，叫他直接再点一次。
+  const unread = (text: string) => { const stopped = archive('', 'x', run('a', 'cancelled', 1)); return { ...stopped, inputs: [{ kind: 'initial', state: 'paused', runId: null, text, consumedByRunId: null }] } as unknown as SessionArchive; };
+  expect(shown(nine, 1, [unread(letter)])).toEqual([false, '刚才那次没跑成，不算。那句话还留着，点“开始运行”再跑一次。']); expect(shown(nine, 1, [unread('别的信')])).toEqual([false, step.hint]);
+  // 第五关在同一个会话里再跑：不叫他新建。B 没跑成，和 A 这一步没关系。
+  expect(shown(five, 3, [archive('随便', 'mailing', run('a', 'interrupted', 1))])).toEqual([false, '刚才那次没跑成，不算。再用示例文字跑一次。']); expect(shown(five, 3, [archive('随便', 'timetable', run('a', 'interrupted', 1))])).toEqual([false, '']);
+});
+
+it('第五到第十一关没有一步能跳过：引导的字里不提“跳过”；先跑的那步没跑过就不打勾，后面看它、拿它来比的也不打勾', () => {
+  const texts = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [], trials: string[] = [];
+  for (const [guide, definition] of LEVELS) {
+    for (const word of texts(guide.tasks)) expect(word, guide.levelId).not.toContain('跳过');
+    guide.tasks.forEach((task, index) => {
+      const at = task.steps.findIndex(step => step.trial); if (at < 0) return; trials.push(`${guide.levelId} ${task.title}`);
+      // 旧进度里存着“跳过了”，也一样要跑。
+      const old = readTrials({ trials: { [task.steps[at]!.trial!.key]: { skipped: true } } }), { steps, complete } = sessionGuideView(guide, { task: index + 1, looked: [], finished: false }, now({ definition, solution: null, trials: old }));
+      expect(complete, task.title).toBe(false); for (const item of steps) if (item.step.trial || item.step.look === 'compare') expect(item.done, `${task.title} ${item.step.id}`).toBe(false);
+    });
+  }
+  expect(trials).toEqual(['session-control 记进登记簿', 'session-control 接着上次办', 'session-control 客人补一句', 'session-control 再排一件', 'context-management 写成摘要', 'skills-resources 先听听她怎么写', 'long-term-memory 先念一遍', 'coding-permissions 先听听她怎么修', 'coding-permissions 锁上测试', 'coding-permissions 先问站长', 'subagents 她一个人读三本', 'subagents 有人没办成']);
 });
 
 it('预演要试的几件都试过才打勾，别的件不算', () => {
   const step = { id: 'preview', text: '', hint: '', look: 'preview', tries: [previewKey('edit_file', 'a.py'), previewKey('edit_file', 'b.py', { name: '读信的', unattended: true })] } as const;
-  const one: SessionGuidedLevel = { levelId: 'one', repairs: [], tasks: [{ ...level.tasks[2]!, complete: () => true, steps: [step] }] }, done = (tried: readonly string[]) => sessionGuideView(one, { task: 1, looked: ['preview'], skipped: [], finished: false }, now({ looked: ['preview'], tried })).complete;
+  const one: SessionGuidedLevel = { levelId: 'one', repairs: [], tasks: [{ ...level.tasks[2]!, complete: () => true, steps: [step] }] }, done = (tried: readonly string[]) => sessionGuideView(one, { task: 1, looked: ['preview'], finished: false }, now({ looked: ['preview'], tried })).complete;
   expect(done([])).toBe(false); expect(done(['edit_file a.py', '读信的：edit_file b.py'])).toBe(false); expect(done(['edit_file a.py', '读信的：edit_file b.py，没人在旁边'])).toBe(true);
 });
 
@@ -148,18 +161,19 @@ it('前面做好的东西缺了，就在当前任务前面插一步；做完的�
   expect(current(3, { ...broken, passed: true, finished: true })).toBe('done');
 });
 
-it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的第一个任务开始；看过的、跳过的换任务就清掉', () => {
+it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的第一个任务开始；看过的换任务就清掉；以前存的“跳过的步骤”不认', () => {
   expect(sessionGuideProgress({}, level, 1).task).toBe(1);
   expect(sessionGuideProgress({}, level, 2).task).toBe(3);
-  expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['context'], skipped: [], finished: false } }, level, 2)).toEqual({ task: 3, looked: [], skipped: [], finished: false });
+  expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['context'], finished: false } }, level, 2)).toEqual({ task: 3, looked: [], finished: false });
   expect(sessionGuideProgress({ sessionGuide: 'bad' }, level, 1).task).toBe(1);
-  const saved = withSessionGuide({ other: 1 } as JsonObject, { task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
+  const saved = withSessionGuide({ other: 1 } as JsonObject, { task: 2, looked: ['context', 'compare'], finished: false });
   expect(saved.other).toBe(1);
-  expect(sessionGuideProgress(saved, level, 1)).toEqual({ task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
+  expect(sessionGuideProgress(saved, level, 1)).toEqual({ task: 2, looked: ['context', 'compare'], finished: false });
+  expect(sessionGuideProgress({ sessionGuide: { task: 2, looked: ['context'], skipped: ['after'], finished: false } }, level, 1)).toEqual({ task: 2, looked: ['context'], finished: false });
   // 做完过、预演过的也记着，换任务就清掉。
-  const done = { task: 2, looked: [], skipped: [], tried: ['edit_file a.py'], did: true as const, finished: false };
-  expect(sessionGuideProgress(withSessionGuide({}, done), level, 1)).toEqual(done); expect(nextSessionTask(done)).toEqual({ task: 3, looked: [], skipped: [], finished: false });
-  expect(nextSessionTask({ task: 2, looked: ['context'], skipped: ['maybe'], finished: false })).toEqual({ task: 3, looked: [], skipped: [], finished: false });
+  const done = { task: 2, looked: [], tried: ['edit_file a.py'], did: true as const, finished: false };
+  expect(sessionGuideProgress(withSessionGuide({}, done), level, 1)).toEqual(done); expect(nextSessionTask(done)).toEqual({ task: 3, looked: [], finished: false });
+  expect(nextSessionTask({ task: 2, looked: ['context'], finished: false })).toEqual({ task: 3, looked: [], finished: false });
 });
 
 it('六关的任务表：任务个数照细案，每一轮都有任务，轮次不往回走，旧进度落在对应的任务上', () => {
@@ -216,7 +230,7 @@ it('最后一个任务都由页面判断：评测通过、收好信；有对照�
   }
 });
 
-it('放新组件：任务有新组件、还没放才放；开头要先照旧跑的，跑过或跳过以后再放；旧草稿做到第几轮就算放到第几轮', () => {
+it('放新组件：任务有新组件、还没放才放；开头要先照旧跑的，跑过以后再放；旧草稿做到第几轮就算放到第几轮', () => {
   expect(advancedRound({}, 1)).toBe(0);
   expect(advancedRound({}, 3)).toBe(3);
   expect(advancedRound({ sessionAdvanced: 2 }, 3)).toBe(2);
@@ -226,10 +240,9 @@ it('放新组件：任务有新组件、还没放才放；开头要先照旧跑�
   expect(advanceDue(plain, { sessionAdvanced: 1 }, 1, {})).toBe(false);
   expect(advanceDue({ ...plain, opens: [] }, {}, 1, {})).toBe(false);
   expect(advanceDue(first, { sessionAdvanced: 2 }, 3, {})).toBe(false);
-  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { skipped: true } })).toBe(true);
   expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { runId: 'run-1', text: '' } })).toBe(true);
   // 轮次还没改过去，不放。
-  expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { skipped: true } })).toBe(false);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { runId: 'run-1', text: '' } })).toBe(false);
 });
 
 it('组件箱和“工具定义”给到第几轮：没有新组件的任务照样往前走；导入的时候、还没先跑一次的时候，先给到前一轮', () => {
@@ -271,9 +284,9 @@ it('六关里每个有新组件的任务，各占一轮，放的都是那一轮�
   }
 });
 
-it('只认放不下的那次：正常跑完不算，也不能跳过；带进来的接法断了才插补救的一步', () => {
+it('只认放不下的那次：正常跑完不算；带进来的接法断了才插补救的一步', () => {
   const six = LEVELS.find(([guide]) => guide.levelId === 'context-management')![0], fill = six.tasks[1]!.steps[0]!;
-  expect(fill.trial).toMatchObject({ only: 'overflow' }); expect(fill.skippable).toBeUndefined();
+  expect(fill.trial).toMatchObject({ only: 'overflow' });
   // 带进来的时候规则就认不出的，不催着接回去；认得出、现在断了的才算断。
   const cut = { solution: { agents: [{ flow: { nodes: [], edges: [] } }] } as unknown as SolutionSpec, archives: [] };
   expect(carriedBroken({ ...cut, carried: ['loop', 'load'] }, 'load')).toBe(true); expect(carriedBroken({ ...cut, carried: ['loop'] }, 'load')).toBe(false); expect(carriedBroken(cut, 'load')).toBe(true);

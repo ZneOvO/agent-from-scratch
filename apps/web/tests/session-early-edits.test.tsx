@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(async () => { cleanup(); localStorage.clear(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
 
-const skipped = (...keys: string[]) => ({ trials: Object.fromEntries(keys.map(key => [key, { skipped: true }])) });
+const ran = (...keys: string[]) => ({ trials: Object.fromEntries(keys.map(key => [key, { runId: 'before', text: '' }])) });
 const old = (solution: SolutionSpec) => { const copy = structuredClone(solution); for (const node of copy.agents[0]!.flow.nodes) if (node.kind === 'llm.call') node.config.maxOutputTokens = 4096; return copy; };
 /** 打开一份上限还是旧的草稿，停在“接线”页，调上限的那一次存扣着不放。 */
 async function open(shown: typeof levelFivePage | typeof levelSixPage, solution: SolutionSpec, fields: JsonObject) {
@@ -55,7 +55,7 @@ async function open(shown: typeof levelFivePage | typeof levelSixPage, solution:
 }
 const flowOf = (draft: Draft) => draft.solution.agents[0]!.flow, limits = (draft: Draft) => flowOf(draft).nodes.filter(node => node.kind === 'llm.call').map(node => node.config.maxOutputTokens);
 const wired = (draft: Draft, id: string) => ({ from: flowOf(draft).edges.filter(edge => edge.to === id).map(edge => edge.from), to: flowOf(draft).edges.filter(edge => edge.from === id).map(edge => edge.to), inputs: Object.keys(flowOf(draft).nodes.find(node => node.id === id)?.inputs ?? {}).sort() });
-const taskTwo = () => open(levelFivePage, sessionRoundReference(passedLevelFour(), 1), { sessionRound: 2, sessionBudget: 6, sessionAdvanced: 2, ...skipped('save') });
+const taskTwo = () => open(levelFivePage, sessionRoundReference(passedLevelFour(), 1), { sessionRound: 2, sessionBudget: 6, sessionAdvanced: 2, ...ran('save') });
 /** 任务 2 第一处：拿一张“保存会话”，里外四根线接好。 */
 async function firstSave({ add, connect }: Pick<Awaited<ReturnType<typeof open>>, 'add' | 'connect'>) {
   const mine = await add('session.save'); expect(mine).toBeTruthy();
@@ -83,7 +83,7 @@ it('连着改几样，先后不乱：拿一张、接好、删掉，再拿一张�
 it('这时候新拿一张 LLM Call、双击“划分历史”改设置：都留得下，新拿的和主流程那张一样是新的上限', async () => {
   const solution = contextReference(sessionRoundReference(passedLevelFour(), 5), 3), flow = solution.agents[0]!.flow, writer = flow.nodes.filter(node => node.kind === 'llm.call').find(node => node.id !== 'call')!;
   flow.nodes = flow.nodes.filter(node => node !== writer).map(node => ({ ...node, inputs: Object.fromEntries(Object.entries(node.inputs).filter(([, ref]) => !(ref.kind === 'output' && ref.nodeId === writer.id))) })); flow.edges = flow.edges.filter(edge => edge.from !== writer.id && edge.to !== writer.id);
-  const page = await open(levelSixPage, solution, { sessionRound: 3, sessionAdvanced: 3, sessionBudget: 20, ...skipped('full') }), split = flow.nodes.find(node => node.kind === 'context.split')!;
+  const page = await open(levelSixPage, solution, { sessionRound: 3, sessionAdvanced: 3, sessionBudget: 20, ...ran('full') }), split = flow.nodes.find(node => node.kind === 'context.split')!;
   await page.add('llm.call'); fireEvent.doubleClick(document.querySelector(`.react-flow__node[data-id="${split.id}"]`)!); fireEvent.change(await screen.findByRole('textbox', { name: '压缩要求' }), { target: { value: '只留时间和地点。' } }); await page.press('关闭');
   await page.release(); await waitFor(async () => expect(limits(await page.read())).toEqual([LIMIT, LIMIT])); expect(flowOf(await page.read()).nodes.find(node => node.id === split.id)!.config.instructions).toBe('只留时间和地点。');
 }, 30_000);
@@ -113,7 +113,7 @@ it('刚接完就换到别的关，上限还没调完：线照样存下', async (
 }, 30_000);
 
 it('这时候收成模块：调完了，收着的也存下', async () => {
-  const page = await open(levelFivePage, sessionRoundReference(passedLevelFour(), 5), { sessionRound: 5, sessionBudget: 6, sessionAdvanced: 5, ...skipped('queue') });
+  const page = await open(levelFivePage, sessionRoundReference(passedLevelFour(), 5), { sessionRound: 5, sessionBudget: 6, sessionAdvanced: 5, ...ran('queue') });
   const answer = ['session-save-answer', 'session-read-answer', 'round-append-answer', 'session-next'];
   fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true }); for (const id of answer) fireEvent.click(document.querySelector(`.canvas-node[data-node-id="${id}"]`)!, { shiftKey: true }); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
   await act(async () => { fireEvent.click(document.querySelector('.canvas-module-collect')!); }); expect(document.querySelector('.canvas-notice')!.textContent).toContain('已收成“答复处理”'); await page.release();

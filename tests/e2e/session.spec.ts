@@ -34,7 +34,7 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   };
   const seeRequests = async () => { await button(page, '看每次递给她什么').last().click(); const sent = page.getByRole('dialog', { name: '每次递给她什么' }); await expect(sent.locator('[data-kind=user]').first()).toBeVisible(); return sent; };
   for (const [round, title] of [[2, '记进登记簿'], [3, '接着上次办'], [4, '客人补一句'], [5, '再排一件']] as const) {
-    // 每个任务第一步先照旧跑的那次，这里跳过；组件箱随后多出新组件，自己拿出来，用鼠标接上。
+    // 每个任务第一步先照旧跑一次，不能跳过；组件箱随后多出新组件，自己拿出来，用鼠标接上。
     await guide.getByRole('button', { name: `下一个任务：${title}` }).click();
     if (round === 2) {
       // 进任务 2，页面停在 A，存着的那条就能跑。没接模型：“开始运行”灰着，就在这一页打开设置，接好就亮。
@@ -42,8 +42,8 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
       await button(page, '先接上模型').click(); await expect(page.getByRole('dialog', { name: /^LLM Call/ })).toBeVisible(); if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model-settings.png` }); }
       await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
     }
-    await guide.getByRole('button', { name: '跳过这一步' }).click();
-    // 先跑的那次跳过了，“看看她收到了什么”跟着跳过，不点也往下走。这里照样点开看一眼，看完关上不碍事。
+    await expect(guide.getByRole('button', { name: '跳过这一步' })).toHaveCount(0); if (round > 2) await useExample(page, '当前任务'); await button(page, '开始运行').click(); await expect(page.locator('.guide-steps > li').first()).toHaveAttribute('data-state', 'done', { timeout: 30_000 }); await finished(page);
+    // 任务 3 先看看她收到了什么，看过才轮到接线。
     if (round === 3) { const sent = await seeRequests(); await sent.getByRole('button', { name: '关闭' }).click(); }
     await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round, 'session-control', round === 5 ? '收成一个模块' : undefined);
     // 接完“检查下一任务”，要收成“答复处理”才能往下走：圈着哪张就按住 Shift 点哪张。

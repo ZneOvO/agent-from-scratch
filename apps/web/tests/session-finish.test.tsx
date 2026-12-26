@@ -51,7 +51,7 @@ describe('通关以后', () => {
   const passed = (id: string) => ({ snapshot: { submissionId: id, createdAt: '2026-12-24T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5) }, report: { status: 'passed', works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }] }, evaluationReport: { status: 'completed', conclusion: 'passed' } }) as unknown as SessionSubmissionResponse;
   const top = vi.fn(); beforeEach(() => { top.mockClear(); HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) { top(this.className, ...args); } as never; });
   it('“作品与评测”：进来先回到顶上，结果就在按钮下面、作品上面；翻以前的一份也回到顶上；说“任务 5”', async () => {
-    const { run, write, ended } = await open(at(5), 5, { steps: [{ text: '一份练习卷' }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], skipped: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();
+    const { run, write, ended } = await open(at(5), 5, { steps: [{ text: '一份练习卷' }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();
     const tops = () => top.mock.calls.filter(call => String(call[0]).includes('session-tab-content')).map(call => call[1]); expect(tops()).toEqual([]);
     fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect(tops()).toEqual([{ top: 0 }]);
     const button = screen.getByRole('button', { name: '选择作品并评测' }), result = screen.getByRole('region', { name: '作品评测结果' }), work = document.querySelector('[id^=artifact-]')!;
@@ -60,7 +60,7 @@ describe('通关以后', () => {
     fireEvent.click(document.querySelector('.session-work > details:last-of-type button')!); await waitFor(() => expect(tops()).toEqual([{ top: 0 }, { top: 0 }]));
   }, 20_000);
   it('收好信才算完：完成页写学到了什么，按钮是“进入第六关”，真的往下走；引导和通关奖励里也有。收信以前，奖励里不放', async () => {
-    const onNext = vi.fn(); await open(at(5), 5, {}, undefined, { fields: { sessionGuide: { task: 6, looked: [], skipped: [], finished: false } }, results: [passed('one')], onNext }); fireEvent.click(screen.getByRole('tab', { name: '作品与评测' }));
+    const onNext = vi.fn(); await open(at(5), 5, {}, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [passed('one')], onNext }); fireEvent.click(screen.getByRole('tab', { name: '作品与评测' }));
     const reward = () => within(screen.getByRole('region', { name: '通关奖励' })); expect(reward().queryByRole('button', { name: /进入/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '收好信' })); const dialog = await screen.findByRole('dialog', { name: '这一关通关了' }); expect(dialog.textContent).toContain('有了会话，几位客人的事分开存，下次能接着办。'); expect(document.body.textContent).not.toContain('去作品与评测看通关奖励');
     fireEvent.click(within(dialog).getByRole('button', { name: '进入第六关' })); expect(onNext).toHaveBeenCalledTimes(1); expect(screen.queryByRole('dialog', { name: '这一关通关了' })).toBeNull();

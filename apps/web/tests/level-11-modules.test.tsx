@@ -32,7 +32,7 @@ const begin = async () => { open('integrated'); await screen.findByRole('region'
 /** 换成做到第几个任务的进度，再刷新。 */
 async function jump(task: number, round: number, looked: readonly string[]) {
   await waitFor(async () => expect(await savedDraft('integrated')).toBeTruthy());
-  await savedDraft('integrated', draft => { Object.assign(draft.editorState.fieldValues, { sessionRound: round, sessionAdvanced: round, sessionGuide: { task, looked: [...looked], skipped: [], finished: false } }); });
+  await savedDraft('integrated', draft => { Object.assign(draft.editorState.fieldValues, { sessionRound: round, sessionAdvanced: round, sessionGuide: { task, looked: [...looked], finished: false } }); });
   await refresh(); await screen.findByRole('region', { name: '第十一关工作区' }, { timeout: 60_000 }); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 });
 }
 

@@ -13,11 +13,11 @@ import { FIRST_THROUGH, firstThrough, levelFiveGuide } from './tasks';
 import { connectModuleWire } from '../../../../../../packages/levels/src/module-wires';
 
 const collected = (solution: SolutionSpec) => gatherModules(foldSession(solution), []);
-const trials = { save: { skipped: true }, load: { skipped: true }, supplement: { skipped: true }, next: { skipped: true } } as const;
-/** 引导在第几个任务时的样子：先跑的那次都当跳过了。 */
+const RAN = { runId: 'before', text: '' }, trials = { save: RAN, load: RAN, supplement: RAN, next: RAN };
+/** 引导在第几个任务时的样子：先跑的那次都跑过了，看也看过了。 */
 function guide(task: number, solution: SolutionSpec, groups: readonly CanvasModule[], change: Partial<SessionGuideNow> = {}) {
-  const now: SessionGuideNow = { definition: sessionControlDefinition, round: task, archive: null, archives: [], solution, looked: [], skipped: [], trials, passed: false, finished: false, groups, ...change };
-  return sessionGuideView(levelFiveGuide, { task, looked: [], skipped: [], finished: false }, now);
+  const now: SessionGuideNow = { definition: sessionControlDefinition, round: task, archive: null, archives: [], solution, looked: ['requests'], trials, passed: false, finished: false, groups, ...change };
+  return sessionGuideView(levelFiveGuide, { task, looked: [], finished: false }, now);
 }
 /** 现在轮到哪一步。这里没有会话，引导会先叫人把 A 建回来，那一步不看。 */
 const at = (...given: Parameters<typeof guide>) => guide(...given).steps.find(item => !item.done && !item.step.id.startsWith('rebuild'))!;
@@ -32,8 +32,8 @@ describe('要改的在哪一层', () => {
   });
   it('接着上次办：进“上下文组装”，接消息组装的“历史消息”', () => {
     const solution = roundSessionSolution(2);
-    // 先跑过一次的，先看看她收到了什么；跳过了没有可看的，这一步跟着跳过。
-    expect(said(3, solution, collected(solution), { trials: { ...trials, load: { runId: 'first', text: '' } } })[0]).toBe('look-load');
+    // 先跑过一次的，先看看她收到了什么。
+    expect(said(3, solution, collected(solution), { looked: [] })[0]).toBe('look-load');
     expect(said(3, solution, collected(solution))).toEqual(['wire-load', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。']);
   });
   it('客人补一句：先在“工具执行”里，再在外面；提前收了“答复处理”，就叫他进那里，再转一圈、寄出去都换成模块的口', () => {
@@ -73,11 +73,11 @@ it('记进登记簿的“卡住了”，接到哪了就说还差的那一样：�
   expect(trouble(inside, ({ to, input }) => { to('got', 'next', 'mine'); input('mine', 'response', { nodeId: 'call', port: 'response' }); input('mine', 'results', { nodeId: 'tool', port: 'results' }); })).toBe('记好了，还要去“再转一圈”。');
 });
 
-it('再排一件：接好“检查下一任务”以后，必须收成“答复处理”：没有“跳过”；撤销了要再收一次；收好才往下走', () => {
+it('再排一件：接好“检查下一任务”以后，必须收成“答复处理”：撤销了要再收一次；收好才往下走', () => {
   const solution = roundSessionSolution(5), all = collected(solution), without = all.filter(group => group.module !== 'answer'), now = at(5, solution, without);
-  expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', help: { does: 'collect', module: 'answer' } } }); expect(now.step.skippable).toBeUndefined();
-  // 只看画布上有没有这个模块：记着进去过、记着跳过了，都不算收过。
-  for (const change of [{ looked: ['entered:answer'] as const }, { skipped: ['collect-answer'] }]) expect(at(5, solution, without, change).step.id).toBe('collect-answer');
+  expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', help: { does: 'collect', module: 'answer' } } });
+  // 只看画布上有没有这个模块：记着进去过，不算收过。
+  expect(at(5, solution, without, { looked: ['entered:answer'] }).step.id).toBe('collect-answer');
   expect(at(5, solution, all).step.id).toBe('run-a');
 });
 
@@ -91,7 +91,7 @@ it('第一次里外各接一段，亮的两个口：先亮外面那一段；接�
   expect(levelFiveGuide.tasks.flatMap((task, index) => task.steps.filter(step => step.id === FIRST_THROUGH).map(() => index + 1))).toEqual([2]);
 });
 
-it('先跑的那次发出去、没人看的补充和下一任务：撤回是单独一步；跳过了没跑、撤回了、后来又跑过，都不催', () => {
+it('先跑的那次发出去、没人看的补充和下一任务：撤回是单独一步；会话删了、撤回了、后来又跑过，都不催', () => {
   const input = (kind: string, state: string, runId: string | null = null) => ({ inputId: `${kind}-${state}`, kind, state, runId, consumedByRunId: null }), a = (runs: string[], ...inputs: object[]) => ({ session: { agentSessionId: 'a', topic: 'mailing' }, reports: runs.map(runId => ({ runId })), inputs, history: { groups: [] }, evidence: [], consumptions: [] });
   const step = (task: number, archive: object, key: string) => { const change = { trials: { ...trials, [key]: { runId: 'first', text: '' } }, archives: [archive] } as unknown as Partial<SessionGuideNow>, solution = roundSessionSolution(task - 1); return guide(task, solution, collected(solution).filter(group => group.module !== 'answer'), change).steps.find(item => item.step.id === 'withdraw')!; };
   expect(step(4, a(['first'], input('supplement', 'paused', 'first')), 'supplement')).toMatchObject({ done: false, hint: '它还在输入框上面，点它旁边的“撤回”。接好线再补。', step: { text: '把没人看的那句补充撤回', help: { does: 'withdraw', topic: 'mailing', kind: 'supplement' } } });
@@ -115,11 +115,4 @@ it('只看 A 以后，A 没跑成时引导怎么说：只在 B 上跑了，还�
   expect(now(session('mailing', false), session('timetable', true))).toBe('再在 A 上跑一次'); expect(now(session('timetable', true))).toBe('把会话 A 建回来'); expect(now(session('mailing', true), session('timetable', false))).toBe('做完了');
   // 名字随便改，认的是主题；B 删了，也要建回来：交付还要它。
   expect(now(session('mailing', false))).toBe('把会话 B 建回来');
-});
-
-it('先跑的那次跳过了，就没有可比的：“对照”收起来，提示也不叫他去比', () => {
-  const solution = roundSessionSolution(3), groups = collected(solution), session = (topic: string) => ({ session: { agentSessionId: topic, topic }, reports: [], inputs: [], history: { groups: [] }, evidence: [], consumptions: [] }), archives = ['mailing', 'timetable'].map(session);
-  const at = (load: object) => { const view = guide(3, solution, groups, { archives, looked: ['requests'], trials: { ...trials, load } } as unknown as Partial<SessionGuideNow>); return [view.steps[view.at]!.step.text, view.steps[view.at]!.hint, !!view.task.compare]; };
-  expect(at({ skipped: true })).toEqual(['再在 A 上跑一次', '', false]); expect(at({ runId: 'first', text: '' })).toEqual(['再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。', true]);
-  expect(guide(4, roundSessionSolution(4), collected(roundSessionSolution(4)), { archives } as unknown as Partial<SessionGuideNow>).task.compare).toBeUndefined();
 });

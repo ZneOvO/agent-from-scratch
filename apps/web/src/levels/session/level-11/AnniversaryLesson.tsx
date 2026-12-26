@@ -224,7 +224,7 @@ const rehearsalKey = (now: SessionGuideNow, record: RehearsalRecord | null) => r
 
 export function VerdictView({ now }: { now: SessionGuideNow }) {
   const record = shownRehearsal(now);
-  if (!record) return <p className="trial-note">还没彩排过。到“会话”点“彩排”；导入跳过了也可以等演示录好的那次。</p>;
+  if (!record) return <p className="trial-note">还没彩排过。到“会话”点“彩排”。</p>;
   if (record.status === 'incomplete') return <p>最近一次彩排{station(record.setId)}没跑完：{record.reason}。这次不判 8 条。</p>;
   return <div className="anniversary-view">
     <p>{station(record.setId)}的彩排，{record.verdict.success ? '8 条全绿。' : `第 ${record.verdict.checks.filter(check => !check.ok).map(check => check.id).join('、')} 条红了。`}</p>

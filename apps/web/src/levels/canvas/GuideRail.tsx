@@ -125,7 +125,7 @@ function GuideBody(p: GuideRailProps) {
       return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</span>}</li>;
     })}</ol>
     {looking ? <PastTask level={p.level} number={past!} back={() => setPast(null)} /> : <>
-      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={Boolean(tasks[0]?.intro)} title={view.task.title}>{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</TaskTitle>
+      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={Boolean(tasks[0]?.intro)} title={view.task.title} />
       {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={onwardLabel(p.level, view.number, p.nextLevel)} onward={p.onward} last={!tasks[view.number]} reopen={p.reopenDone} />}
       {trouble && <TroubleCard trouble={trouble} fixable={canFix(p)} fix={p.fix} />}
       {view.letter && <Letter letter={view.letter} />}

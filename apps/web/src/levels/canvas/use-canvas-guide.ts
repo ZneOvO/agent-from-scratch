@@ -4,7 +4,7 @@ import type { CanvasGraph, CanvasModule, Diagnostic, ExecutionEvidence, JsonObje
 import type { ReactionKey } from '../../story';
 import { useEmployee, useStaff } from '../../story';
 import type { CanvasRunView } from '../../workspace/canvas-api';
-import { GUIDE_START, guideProgress, guideView, systemText } from './guide';
+import { GUIDE_START, guideProgress, guideView, systemText, withMissedTrial } from './guide';
 import type { GuideProgress, GuideView, GuidedLevel } from './guide';
 import { greetingTrouble, rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
 import type { MissedGreeting } from './use-greeting';
@@ -77,7 +77,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   const failed = !running && failure && failure.runId === run?.runId ? failure : null;
   const fixed = Boolean(failed && (failed.kind === 'credential' || failed.kind === 'address') && failed.authorization !== input.authorization);
   // 先照现在的样子跑的那几次不核对：没通过也不说，等补好了再跑。
-  const trying = Boolean(step?.trial) || Object.values(trials).some(trial => 'runId' in trial && trial.runId === run?.runId);
+  const trying = Boolean(step?.trial) || Object.values(trials).some(trial => trial.runId === run?.runId);
   const judgment = !running && input.current && !trying ? run?.evaluation : null;
   const trouble = running ? null
     : input.missed ? greetingTrouble(input.missed.diagnostics, input.service, input.missed.again, input.explain)
@@ -85,5 +85,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
     : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
     : input.unchecked && !trying ? uncheckedTrouble : null;
-  return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished, done: view.at < 0 }) };
+  // 先跑的那次没跑成：刷新过也说得出来，看的是这次运行的记录，不是亲眼看着失败的那次。
+  const missed = !running && run && ENDED.includes(run.status) && run.status !== 'completed' && run.target.kind === 'teaching' ? run.target.currentInput : null;
+  return { level, progress, view: missed === null ? view : withMissedTrial(view, missed), trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished, done: view.at < 0 }) };
 }

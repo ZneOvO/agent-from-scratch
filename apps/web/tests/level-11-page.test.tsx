@@ -44,9 +44,9 @@ function anniversary(extra: Partial<SessionAnniversaryNow> = {}): SessionAnniver
 }
 function nowOf(round: number, extra: Partial<SessionGuideNow> = {}): SessionGuideNow {
   const value = solution(round);
-  return { definition: integratedDefinition, round, archive: null, archives: [], solution: value, looked: [], skipped: [], trials: {}, passed: false, finished: false, anniversary: anniversary(), ...extra };
+  return { definition: integratedDefinition, round, archive: null, archives: [], solution: value, looked: [], trials: {}, passed: false, finished: false, anniversary: anniversary(), ...extra };
 }
-const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelElevenGuide, { task, looked: now.looked, skipped: now.skipped, finished: now.finished }, now);
+const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelElevenGuide, { task, looked: now.looked, finished: now.finished }, now);
 const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
 
 describe('第十一关的页面', () => {
@@ -64,14 +64,14 @@ describe('第十一关的页面', () => {
     expect(levelElevenPage.rewards).toEqual(['毕业：周年庆']);
   });
 
-  it('导入：看过题目、彩排过一次（没跑完也算），再看判定', () => {
+  it('导入：看过题目、彩排到底判过一次，再看判定；没跑完的不算，说清那次不算、再点一次', () => {
     expect(ticks(1, nowOf(1))).toMatchObject({ questions: false, rehearse: false, verdict: false });
-    const now = nowOf(1, { looked: ['questions'], anniversary: anniversary({ rehearsals: [incomplete('r1')] }) });
-    expect(ticks(1, now)).toMatchObject({ questions: true, rehearse: true, verdict: false });
-    // 没跑完的彩排，引导照实说。
-    expect(view(1, now).steps.find(item => item.step.id === 'rehearse')!.said).toContain('没跑完');
-    expect(levelElevenGuide.tasks[0]!.complete!(now)).toBe(false);
-    expect(levelElevenGuide.tasks[0]!.complete!({ ...now, looked: ['questions', 'verdict'] })).toBe(true);
+    const at = (...rehearsals: RehearsalRecord[]) => nowOf(1, { looked: ['questions'], anniversary: anniversary({ rehearsals }) }), rehearse = (now: SessionGuideNow) => view(1, now).steps.find(item => item.step.id === 'rehearse')!, cut = at(incomplete('r1'));
+    expect(ticks(1, cut)).toMatchObject({ questions: true, rehearse: false, verdict: false }); expect(rehearse(cut).hint).toMatch(/^刚才那次没跑成，不算：.+。再点一次“彩排”。$/u); expect(rehearse(at()).hint).toBe('大约叫 22 次模型。');
+    expect(levelElevenGuide.tasks[0]!.complete!({ ...cut, looked: ['questions', 'verdict'] })).toBe(false);
+    // 红了几条也算彩排过：她做成什么样都行。
+    const red = at(incomplete('r1'), judged(4, 5)); expect(ticks(1, red)).toMatchObject({ rehearse: true, verdict: false }); expect(rehearse(red).hint).toBe('大约叫 22 次模型。');
+    expect(levelElevenGuide.tasks[0]!.complete!(red)).toBe(false); expect(levelElevenGuide.tasks[0]!.complete!({ ...red, looked: ['questions', 'verdict'] })).toBe(true);
   });
 
   it('彩排完只留一句：哪几条红了、去哪看原因；全绿就说全绿。以前接着两百多字的记录，把下一步挤到最底下', () => {

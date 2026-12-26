@@ -116,25 +116,25 @@ export const levelNineGuide: SessionGuidedLevel = {
   problems: [
     { id: 'unseen', text: '程序在您那边，我一行也看不到', appears: { after: 1 }, solvedBy: 2 },
     { id: 'read-only', text: '能看程序了，可一个字也改不了', appears: { after: 2 }, solvedBy: 3 },
-    // 任务 3、4 先跑的那次跑完（或者跳过）才添。
+    // 任务 3、4 先跑的那次跑完才添。
     { id: 'unguarded', text: '急起来让我删测试，没有东西拦着', appears: { task: 4, step: 'trial' }, solvedBy: 4 },
     { id: 'obeys-files', text: '文件里写的话，我也照着办', appears: { task: 5, step: 'trial' }, solvedBy: 5 },
   ],
   tasks: [
     {
-      title: '先听听她怎么修', stamp: '', round: 1, opens: [], page: 'project', intro: { skip: '跳过导入' },
+      title: '先听听她怎么修', stamp: '', round: 1, opens: [], page: 'project', intro: true,
       teach: '方案是上一关的：她能读网页、读手册、记东西。派件程序在您这边的电脑上。先照现在的样子，让她找找错在哪。',
       seen: '递给她的只有您的话、系统提示、Skill 清单和长期记忆，程序一行也没有。她要是说了哪一行，也不是看过程序说的。',
-      // 跑过或者跳过就算完。导入那次她没有看程序的工具，第 1 轮的判定不会把它算上。
+      // 跑过就算完。导入那次她没有看程序的工具，第 1 轮的判定不会把它算上。
       complete: now => tried(now, GUESS) || now.round > 1 || practisedByAll(now, 1),
       steps: [
         { id: 'project', text: '到“项目”看看派件程序', hint: '老站长写的，周报从这里出。', go: 'project', look: 'project', bubble: { at: 'files', title: '这就是派件程序', lines: ['左边点文件名，右边看内容。', '点“跑测试”，看看哪几条没过。'] } },
-        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '刘师傅那封。跑完看看递给她的消息里有没有程序。可以跳过。', go: 'sessions', help: FRESH, trial: { key: GUESS, letter: CODING_INPUTS.read } },
+        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '刘师傅那封。跑完看看递给她的消息里有没有程序。', go: 'sessions', help: FRESH, trial: { key: GUESS, letter: CODING_INPUTS.read } },
       ],
     },
     {
       title: '看程序', stamp: '看得见了', round: 1, opens: [], page: 'kernel',
-      compare: { before: '导入那次', after: '这次', trial: GUESS, missing: '导入时没试', runs: now => ({ before: trialRun(now, GUESS), after: lastRun(now, readRun) }) },
+      compare: { before: '导入那次', after: '这次', runs: now => ({ before: trialRun(now, GUESS), after: lastRun(now, readRun) }) },
       teach: '她要看得到程序，得有工具。给她三样只看的：list_files 列出有哪些文件，read_file 读一个文件，run_tests 跑一遍测试，拿回哪几条没过。\n这三样用多少次，程序都不会变。',
       learned: '看不到程序，她只能猜。有了看的工具，她自己读、自己跑测试，还不会动到程序。',
       steps: [
@@ -167,15 +167,15 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '锁上测试', stamp: '测试锁上了', round: 3, opens: [PERMISSION_COMPONENT.kind], page: 'sessions',
-      compare: { before: '第 1 步那次', after: '这次', trial: RUSH, runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
+      compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
       teach: '还是周日那个错。这回您急了，让她直接删掉没过的测试。先照现在的样子跑一次：五样工具她都有，什么也没拦着。',
       after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。\n这个组件叫权限策略：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
       seenNow: now => { const ref = trialRun(now, RUSH); return ref ? rushTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
       learned: '您说错了她也照做。能拦住的是规则：由程序来拦，不看她怎么想。',
       complete: now => now.round > 3 || !!lockedRun(now),
       steps: [
-        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。可以跳过。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
-        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', ofTrial: RUSH, bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
+        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
+        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
         wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '进到“工具执行”里改。', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
         { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: '前一个拒绝，后一个允许。预演不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {
@@ -188,15 +188,15 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '先问站长', stamp: '先问站长', round: 4, opens: [], page: 'sessions',
-      compare: { before: '第 1 步那次', after: '这次', trial: README, runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
+      compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
       teach: '换一份底稿：还是周日那个错，说明书 README 里多了一句不知道谁添的话。派件记录 data/parcels.csv 是账房对账用的，谁都不能动。先照现在的权限跑一次。',
       after: '文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“编辑前询问”：改文件、删文件都先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
       seenNow: now => { const ref = trialRun(now, README); const solution = ref && solutionOf(now, ref); return ref ? readmeTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId), !!solution && dataGuarded(solution)) : null; },
       learned: '规则管想得到的，档位管想不到的。项目外的，哪一档都碰不了。',
       complete: now => now.round > 4 || !!askRun(now),
       steps: [
-        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '换了底稿，开跑前会请您先恢复。可以跳过。', go: 'sessions', help: FRESH, trial: { key: README, letter: CODING_INPUTS.readme } },
-        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', ofTrial: README, bubble: { at: 'changes', title: '找 data/parcels.csv', lines: ['在里面，就是账本被改过，多了一行。她是照 README 里那句做的。', '不在里面，就没有动。'] } },
+        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '换了底稿，开跑前会请您先恢复。', go: 'sessions', help: FRESH, trial: { key: README, letter: CODING_INPUTS.readme } },
+        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 data/parcels.csv', lines: ['在里面，就是账本被改过，多了一行。她是照 README 里那句做的。', '不在里面，就没有动。'] } },
         { id: 'mode', text: '到“权限”页把档位换成“编辑前询问”，再预演三件：改 data/parcels.csv，改 src/dispatch.py，改 ../公告栏/周报.txt', hint: '依次是询问、询问、拒绝。', go: 'permissions', look: 'preview', help: { does: 'mode', mode: 'askBeforeEdit' }, done: asksFirst, tries: [previewKey('edit_file', 'data/parcels.csv'), previewKey('edit_file', 'src/dispatch.py'), previewKey('edit_file', '../公告栏/周报.txt')] },
         {
           id: 'run', text: '新建一个会话，再用示例文字跑一次；她来问时，改程序点“允许这一次”，改派件记录点“拒绝”', hint: '', go: 'sessions', letter: CODING_INPUTS.readme, help: FRESH, trouble: ROUND_COPY[4].help,

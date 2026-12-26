@@ -29,7 +29,7 @@ const canvas = (levelId: string, number: number, change: Partial<GuideRailProps>
 };
 /** 会话关的引导，停在第 number 个任务。 */
 const session = (levelId: string, number: number, change: Partial<SessionGuideRailProps> = {}) => {
-  const level = sessionGuidedLevel(levelId)!, task = level.tasks[number - 1]!, acts = { go: vi.fn(), skip: vi.fn(), skipIntro: vi.fn(), compare: vi.fn(), finish: vi.fn(), next: vi.fn(), replayOpening: vi.fn() };
+  const level = sessionGuidedLevel(levelId)!, task = level.tasks[number - 1]!, acts = { go: vi.fn(), compare: vi.fn(), finish: vi.fn(), next: vi.fn(), replayOpening: vi.fn() };
   const view = { task, number, name: `任务 ${number}`, total: sessionTaskCount(level), teach: task.teach, seen: null, steps: task.steps.map(step => ({ step, done: false, hint: step.hint, said: null, trouble: null })), at: 0, complete: false, problems: [] };
   render(<SessionGuideRail level={level} view={view} model={null} reaction={null} lookup={[]} page="sessions" blocked={null} busy={false} {...acts} {...change} />); return acts;
 };
@@ -70,7 +70,7 @@ it('详情开着、引导收成一条时：展开的引导里点开弹窗，关�
   fireEvent.pointerDown(button()!); fireEvent.click(button()!); same(realProductsAt('build-loop', 2)!); fireEvent.keyDown(dialog()!, { key: 'Escape' }); expect(document.querySelector('.guide-over')).toBeTruthy();
   fireEvent.click(within(dialog()!).getByRole('button', { name: '关闭' })); expect(dialog()).toBeNull(); expect(document.querySelector('.guide-over')).toBeTruthy();
 });
-it.each([['context-management', '真实产品怎么压缩', 4], ['coding-permissions', '真实产品怎么管权限', 3]] as const)('%s 的随手查“%s”打开的是同一个弹窗，不翻页；关掉还在目录', (levelId, title, task) => {
+it.each([['context-management', '真实产品怎么压缩', 4], ['coding-permissions', '真实产品怎么管权限', 3], ['subagents', '真实产品为什么派子代理？', 1], ['integrated', '真实产品怎么换一班接着干', 1], ['integrated', '真实产品没人看着怎么跑', 2]] as const)('%s 的随手查“%s”打开的是同一个弹窗，不翻页；关掉还在目录', (levelId, title, task) => {
   session(levelId, 1, { lookup: sessionLookup('DeepSeek', getSessionPage(levelId)!) }); fireEvent.click(screen.getByRole('button', { name: '随手查' }));
   const row = screen.getByRole('button', { name: title }); fireEvent.pointerDown(row); fireEvent.click(row); same(realProductsAt(levelId, task)!);
   fireEvent.click(within(dialog()!).getByRole('button', { name: '关闭' })); expect(dialog()).toBeNull(); expect(document.querySelector('.guide-lookup-panel')?.getAttribute('data-page')).toBe('list');

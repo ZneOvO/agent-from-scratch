@@ -69,7 +69,7 @@ export const levelThree: GuidedLevel = {
   ],
   tasks: [
     {
-      title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: TOOL_LETTERS.mailing,
+      title: '先听听她怎么答', stamp: [], intro: true, letter: TOOL_LETTERS.mailing,
       teach: '画布是上一关的方案。\n工牌上还留着登记单的格式，这一关不写登记单，先删掉，再跑一次。',
       learned: '',
       opens: BEFORE, fresh: [],

@@ -31,7 +31,7 @@ const solution = (round: number) => contextReference(sessionSolution(5), round),
 const say = (text: string, input: number, output = 300): WireStep => ({ text, usage: { input, output } }), read = (index: number, input: number): WireStep => ({ urls: [piece(index).url], usage: { input, output: 40 } });
 /** 从第 from 份读到第 to 份，一次读一份；第一次叫她递过去 start，每读一份多 1,300。 */
 const readOn = (from: number, to: number, start: number): WireStep[] => Array.from({ length: to - from + 1 }, (_, i) => read(from + i, start + i * 1300));
-const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
+const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), looked: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
 /** 引导里的插步现在要不要插。wired：接线做到了第几个任务。 */
 const repair = (id: string, page: SessionPage, round: number, wired = round) => levelSixGuide.repairs!.find(step => step.id === id)!.needed(guideNow(page, round, wired));
 /** 插步现在写的提示。inside：检查用量收在“上下文压缩”里，还是拿在外面。 */
@@ -123,7 +123,7 @@ describe('跟着五个任务走', () => {
     expect(await again()).toBe('completed'); expect(repair('lower-threshold-idle', page, 4)).toBe(false); expect(reread()).toBe(false);
     expect(await again()).toBe('failed'); expect(repair('lower-threshold', page, 4)).toBe(false); expect(reread()).toBe(false);
     // 满了停下以后，线还没改：先指第 2 步，“卡住了”说得出是哪一根；改对了才轮到重读，中间不叫他调阈值。
-    const given = (value: SolutionSpec) => ({ ...guideNow(page, 4), solution: value, groups: board.groups }), at = (value: SolutionSpec) => { const view = sessionGuideView(levelSixGuide, { task: 4, looked: [], skipped: [], finished: false }, given(value)); return view.steps[view.at]!.step; };
+    const given = (value: SolutionSpec) => ({ ...guideNow(page, 4), solution: value, groups: board.groups }), at = (value: SolutionSpec) => { const view = sessionGuideView(levelSixGuide, { task: 4, looked: [], finished: false }, given(value)); return view.steps[view.at]!.step; };
     expect(at(wrong)).toMatchObject({ id: 'wire-compact', text: '超过了，先压缩，再接着转' }); expect(wiringGap(wrong, 'compact', undefined, given(wrong).groups)!.wrong).toEqual([{ nodeId: 'context-check', kind: 'context.check', message: '“超过”接到了“没超过”，该接到“划分历史”的“进入”。' }]);
     expect(at(solution(4)).id).toBe('reread');
   }, 60_000);

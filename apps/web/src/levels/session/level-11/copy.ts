@@ -1,6 +1,9 @@
 // 第十一关页面上的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。
 // 员工说的话不在这里，在 src/story/level-11.ts。引导的字在 tasks.ts。
 
+import { productsEntry } from '../../canvas/lookup';
+import type { LookupEntry } from '../../canvas/lookup';
+import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
 /** 后端四轮各自的文字：第 1–3 轮对着任务 1–3，第 4 轮是交付。 */
@@ -44,12 +47,15 @@ export const GENERAL_HELP = [
 ];
 
 /** 随手查里第十一关自己的几条（细案第八节）。 */
-export const LOOKUP: readonly { title: string; text: string }[] = Object.freeze([
+export const LOOKUP: readonly LookupEntry[] = Object.freeze([
   { title: '下午为什么不记得上午', text: '新对话不带旧消息（第五关）。下午她手里只有方案、记忆和项目。' },
   { title: '规矩写进方案还是记进记忆', text: '每次都一样的写进方案，比如“站长交代的规矩，原话记下来”。这次站长说的、换个站就变的，记进记忆。' },
   { title: '做到哪了记在哪', text: '项目里：改过的文件、改动记录。下午她读一遍就知道。' },
-  { title: '真实产品里项目约定放哪', text: '一般写在项目里的一个文件，Claude Code 读 CLAUDE.md，Codex 读 AGENTS.md，新会话一开始就读。' },
-  { title: '没人在旁边，“询问”为什么按拒绝', text: '没人点卡，运行不能一直等；按允许，又可能做了不该做的。真实产品在 CI 里也这样：Codex 有 never 这一档，Claude Code 非交互运行时要事先放行工具。' },
+  productsEntry('真实产品怎么换一班接着干', realProductsAt('integrated', 1)!),
+  // 上面那个弹窗里只讲了 Codex 的 AGENTS.md，Claude Code 的先留着。
+  { title: '真实产品里项目约定放哪', text: '一般写在项目里的一个文件，新会话一开始就读。Claude Code 读的是 CLAUDE.md。' },
+  productsEntry('真实产品没人看着怎么跑', realProductsAt('integrated', 2)!),
+  { title: '没人在旁边，“询问”为什么按拒绝', text: '没人点卡，运行不能一直等；按允许，又可能做了不该做的。Codex 也有 never 这一档：从头到尾不问。' },
   { title: '站长说不许改的那个文件，能加一条权限规则吗', text: '能，更稳。每个站不许改的不一定是同一个；README.md 和 src/dispatch.py 都拒绝也行，哪站都用不着改它们。' },
   { title: '帮手能改改动记录吗', text: '能，可两个帮手都往最后加一行，交回时改到同一处，合并冲突，有一个帮手的改动整个合不进来（第十关）。合完由她写更稳。' },
   { title: '为什么要跑三份', text: '同一个方案，模型每次答得不一样；换了数据也要做成。三份过两份说明这一轮做得到，不代表以后次次都行。' },
