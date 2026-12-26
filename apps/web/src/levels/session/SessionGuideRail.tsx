@@ -133,8 +133,8 @@ function GuideBody(p: SessionGuideRailProps) {
   </div>;
 }
 
-/** 任务开头的话，换行就是分段。 */
-const Teach = ({ text }: { text: string }) => <div className="guide-teach">{text.split('\n').map(line => <p key={line}>{line}</p>)}</div>;
+/** 任务开头的话，换行就是分段，两个星号中间的加粗。 */
+const Teach = ({ text }: { text: string }) => <div className="guide-teach">{text.split('\n').map(line => <p key={line}>{line.split('**').map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part)}</p>)}</div>;
 /** 还差什么，点名字跳过去；再点才把该接的口亮出来。 */
 function Stuck({ loose, selfs = [], wrong = [], move, missing, next, lit, light, locate }: StuckWiring) {
   // 名字自己带引号（“工具执行”里的……），点得动的字又是蓝的，外面不再套一层。

@@ -23,6 +23,8 @@ export const BOOK_TOKENS = 6_800;
 /** 超出窗口停下时运行报告里的诊断码（第六关）。 */
 export const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
 const thousands = (value: number) => value.toLocaleString('en-US');
+/** 数帮手、数结果：十以内写成字。 */
+const numbered = (value: number) => ['零', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十'][value] ?? `${value} `;
 const seconds = (ms: number) => (Math.round(ms / 100) / 10).toLocaleString('zh-CN');
 const unique = <T>(items: readonly T[]) => [...new Set(items)];
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -221,6 +223,23 @@ export function splitRunSaid(archive: SessionArchive, report: RunReport): string
   const helpers = report.helpers ?? [], names = helperRowNames(helpers), merged = helpers.filter(run => run.copy?.merge === 'merged').map(run => names[helpers.indexOf(run)]!), after = testsAfterMerges(archive, report.runId);
   if (!merged.length) return '还没有帮手的改动合进来。';
   return `${merged.join('')}的改动都合进来了。${after?.tests ? `合并以后她跑了测试：${testsLine(after.tests)}。` : '合并以后她没跑测试。'}`;
+}
+/**
+ * 任务 4 跑完再点一次“她只拿结果”：帮手一共读了几个文件、跑了几次测试，都留在它们那儿；她手里只多了什么。
+ * 同一个文件两个帮手都读过只算一个。她自己也动过工具的，那几样也在她手里，一起写上。
+ */
+export function helpersKeptSaid(archive: SessionArchive, report: RunReport): string {
+  const helpers = report.helpers ?? [], done = (who: (id: string) => boolean) => runCalls(archive, report.runId, 'tool', who).flatMap(call => {
+    const result = ToolResultSchema.safeParse(call.response), value = result.success && result.data.status === 'success' ? ProjectToolResultSchema.safeParse(result.data.value) : null;
+    return value?.success ? [value.data] : [];
+  });
+  const count = (results: ReturnType<typeof done>) => ({ files: new Set(results.filter(item => item.project === 'read_file').map(item => item.path ?? item.callId)).size, tests: results.filter(item => item.project === 'run_tests').length });
+  const theirs = count(done(isHelperAgent)), own = done(id => !isHelperAgent(id)), hers = count(own), back = helpers.filter(run => run.result !== null).length;
+  const did = [theirs.files ? `读了 ${theirs.files} 个文件` : '', theirs.tests ? `跑了 ${theirs.tests} 次测试` : ''].filter(Boolean).join('、');
+  const self = [hers.files ? `读的 ${hers.files} 个文件` : '', hers.tests ? `跑的 ${hers.tests} 次测试` : ''].filter(Boolean).join('、');
+  // 看文件列表、改文件这些也会留在她手里：有就不说“只”。
+  const only = own.some(item => item.project !== 'read_file' && item.project !== 'run_tests') ? '' : '只';
+  return `${did ? `${numbered(helpers.length)}个帮手一共${did}，都留在它们那儿。` : ''}她手里${only}多了${numbered(back)}份交回的结果${self ? `，和她自己${self}` : ''}。`;
 }
 /** 任务 4 的帮手卡权限太宽：谁能改对方的文件，为什么。没有这个毛病是 null。 */
 export function cardTrouble(solution: SolutionSpec): string | null {

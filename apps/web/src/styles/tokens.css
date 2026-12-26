@@ -57,6 +57,8 @@
   --warning: #d9730d;
   --warning-soft: #fdf1e3;
   --warning-ink: #a85608;
+  /* 原文里标黄的几行 */
+  --mark-soft: #fff3cd;
   --danger: #d92d20;
   --danger-soft: #fdecea;
   --danger-ink: #b42318;

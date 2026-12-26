@@ -18,7 +18,7 @@ import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
 import type { LookupEntry } from '../canvas/lookup';
 import type { Trial } from '../guide/trials';
-import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
+import type { SessionCompare, SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
 import type { ChatRules } from './page/chat-items';
 import type { SessionOutput } from './presentation';
 
@@ -112,6 +112,8 @@ export interface SessionView {
   readonly title: string;
   readonly View: ComponentType<{ now: SessionGuideNow }>;
 }
+/** 任务自己的“对照”窗口（任务的 compare 写了 window）：整个窗口都由它画。只读，不发请求。 */
+export interface SessionCompareWindowProps { readonly compare: SessionCompare; readonly now: SessionGuideNow; close(): void }
 /** 第十一关的几块拿到的东西：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。页面统一给。 */
 export interface AnniversaryHost {
   readonly services: WorkspaceServices; readonly workspaceId: string; readonly control: SessionControl;
@@ -221,6 +223,8 @@ export interface SessionLevelPage {
   readonly story?: LevelStory;
   /** 引导里“看”的一步打开的窗口，按看的是什么找。 */
   readonly views?: Partial<Record<SessionSight, SessionView>>;
+  /** 任务自己的“对照”窗口，按 compare 的 window 找。 */
+  readonly compareWindows?: Partial<Record<NonNullable<SessionCompare['window']>, ComponentType<SessionCompareWindowProps>>>;
   /** 演示里确认卡出来时，“帮我做这一步”替您点哪个。不写是“拒绝”；第十关「修周报的」来问，替您点“只允许这一次”。要看她问的是哪件事再定的，写成一个函数（第九关）。 */
   readonly demoAnswer?: 'deny' | 'once' | ((question: PermissionQuestion) => 'deny' | 'once');
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */

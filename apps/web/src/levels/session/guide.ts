@@ -183,6 +183,8 @@ export interface SessionCompare {
   readonly missing?: string;
   /** 之前那次不是一次运行，是页面给的一个窗口（第十关任务 4 的冲突回放）：左栏放它。 */
   readonly beforeView?: SessionSight;
+  /** 不用通用的那个窗口，用页面给的这一个（见 page.ts 的 compareWindows）。hands 是第十关任务 1 的“她手里的东西”。 */
+  readonly window?: 'hands';
   runs(now: SessionGuideNow): { readonly before: SessionRunRef | null; readonly after: SessionRunRef | null };
 }
 export interface SessionGuideTask {
