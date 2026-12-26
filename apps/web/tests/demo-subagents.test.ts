@@ -6,7 +6,7 @@ import type { HelperRun, Message, PermissionQuestion, RunReport, SolutionSpec } 
 import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayPace } from '../../../packages/integrations/src/replay';
-import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import { REPLAY_INSTANT, REPLAY_PACE } from '../../../packages/integrations/src/replay';
 import { EXAMPLE_SKILLS } from '../../../packages/levels/src';
 import { dispatchDraft } from '../../../packages/levels/src/dispatch-program';
 import { helperChanges, projectRequests, runHelpers, testsAfterMerges } from '../../../packages/levels/src/project-run';
@@ -191,5 +191,18 @@ describe('演示回放：第十关', () => {
     const helper = yearEnd({ model: 'm', tools: [{ type: 'function', function: { name: 'read_webpage', parameters: { type: 'object' } } }], messages: [{ role: 'system', content: '随便写的工牌' }, { role: 'user', content: slip }] });
     expect(helper!.toolCalls).toEqual([{ name: 'read_webpage', arguments: { url: YEAR_END_MATERIALS[YEAR_END_SLUGS[0]!].url } }]);
     expect(yearEnd({ model: 'm', tools: [], messages: [{ role: 'system', content: '工牌' }, { role: 'user', content: '读一本书' }] })).toBeUndefined();
+  });
+
+  it('任务 3 读书的帮手从开工到干完有五六秒，“停止”按得上；任务 1、2 还是两秒左右；测试的节奏照样不等', () => {
+    const tools = ['read_webpage', 'delegate'].map(name => ({ type: 'function', function: { name, parameters: { type: 'object' } } })), ask = (messages: Message[]) => yearEnd({ model: 'm', tools, messages })!;
+    /** 她收到这封信派了活，帮手从头读完一本：几次开口各等几倍、一共多少个字，照这个节奏要多久。 */
+    const lasts = (letter: string, pace: ReplayPace) => {
+      const slip = String((ask([{ role: 'user', content: letter }]).toolCalls![0]!.arguments as { task: string }).task), start: Message[] = [{ role: 'system', content: '工牌' }, { role: 'user', content: slip }], request = ask(start);
+      const read: Message[] = [...start, { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify(request.toolCalls![0]!.arguments) } }] }, { role: 'tool', tool_call_id: 'c1', content: JSON.stringify({ textContent: '意见簿' }) }];
+      return [request, ask(read)].reduce((sum, reply) => sum + pace.firstDelayMs * (reply.slow ?? 1) + [...reply.text ?? JSON.stringify(reply.toolCalls)].length / pace.chunkCharacters * pace.chunkDelayMs, 0);
+    };
+    expect(lasts(BOOKS, REPLAY_PACE)).toBeLessThan(3000); expect(lasts(URGENT, REPLAY_PACE)).toBeGreaterThan(5000); expect(lasts(URGENT, REPLAY_PACE)).toBeLessThan(7000);
+    // 做完任务 3 再看前面的，也不会跟着慢。
+    expect(lasts(BOOKS, REPLAY_PACE)).toBeLessThan(3000); expect(lasts(URGENT, REPLAY_INSTANT)).toBe(0);
   });
 });

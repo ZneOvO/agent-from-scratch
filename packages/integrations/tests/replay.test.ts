@@ -1,7 +1,7 @@
 // 回放适配器：把手写的回复变成和真实模型接口一样的逐段输出。
 import { describe, expect, it } from 'vitest';
-import { createReplayFetch, REPLAY_FALLBACK_TEXT } from '../src/replay';
-import type { ReplayRequest } from '../src/replay';
+import { createReplayFetch, REPLAY_FALLBACK_TEXT, REPLAY_INSTANT } from '../src/replay';
+import type { ReplayPace, ReplayRequest } from '../src/replay';
 
 const pace = { firstDelayMs: 0, chunkDelayMs: 0, chunkCharacters: 3 };
 const body = (messages: unknown[], tools: unknown[] = []) => JSON.stringify({ model: 'demo-model', stream: true, messages, tools });
@@ -48,6 +48,13 @@ describe('回放适配器', () => {
     const fetcher = createReplayFetch(() => undefined, pace);
     const { frames } = await read(await fetcher('https://api.example.com/v1', { method: 'POST', headers: {}, body: '不是 JSON' }));
     expect(frames.map(item => item.choices[0].delta.content ?? '').join('')).toBe(REPLAY_FALLBACK_TEXT);
+  });
+  it('脚本能让一次回复晚点开口：照节奏翻几倍；等的时候停得住；不等待的节奏，几倍也还是不等', async () => {
+    const ask = async (given: ReplayPace, slow?: number) => { const since = performance.now(); await read(await createReplayFetch(() => ({ text: '好', ...slow ? { slow } : {} }), given)('https://api.example.com/v1', { method: 'POST', headers: {}, body: body([]) })); return performance.now() - since; };
+    const paced = { firstDelayMs: 40, chunkDelayMs: 0, chunkCharacters: 48 };
+    expect(await ask(paced)).toBeLessThan(150); expect(await ask(paced, 6)).toBeGreaterThan(220); expect(await ask(REPLAY_INSTANT, 1000)).toBeLessThan(150);
+    const control = new AbortController(), response = await createReplayFetch(() => ({ text: '好', slow: 1000 }), paced)('https://api.example.com/v1', { method: 'POST', headers: {}, body: body([]), signal: control.signal });
+    setTimeout(() => control.abort(new Error('stopped by the learner')), 20); await expect(response.body!.getReader().read()).rejects.toThrow('stopped by the learner');
   });
   it('按节奏输出时可以中途停止', async () => {
     const control = new AbortController();
