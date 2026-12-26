@@ -61,8 +61,9 @@ export function sessionContextCalls(archive: SessionArchive): ContextCall[] {
       return request && { ...withoutReasoning({ request, firstRequest: first ?? request, usage: null }), usage: stopped.estimated ? null : { inputTokens: stopped.tokens, outputTokens: null, totalTokens: null } };
     } });
   }
-  const runs = [...new Set(calls.map(call => call.runId))];
-  return calls.map(({ runId, ...call }) => ({ ...call, run: runs.indexOf(runId) + 1 }));
+  // 第几次运行照他跑过的数：有的那次什么都没存下，这里没有它的调用，也占一次。还没跑完的，接在最后。
+  const extra = [...new Set(calls.map(call => call.runId))].filter(runId => !order.has(runId));
+  return calls.map(({ runId, ...call }) => ({ ...call, run: (order.get(runId) ?? order.size + extra.indexOf(runId)) + 1 }));
 }
 /** “A · 2026/11/23 14:05:00”。来源和配置指纹属于开发信息。 */
 export const outputVersionLabel = (value: SessionOutput) => `${value.session.name} · ${value.report.createdAt ? new Date(value.report.createdAt).toLocaleString() : '时间未知'}`;

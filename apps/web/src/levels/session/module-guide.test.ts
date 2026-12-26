@@ -12,7 +12,7 @@ import { addToModule, collectModule, gatherModules, keptModule } from '../../edi
 import { foldSession, unfoldSession } from '../../editor/session-canvas/fold';
 import { moduleStep, nextSessionTask, sessionGuideProgress, sessionGuideView, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
-import { connected, finished, gapLayer, wiringGap } from './wiring-help';
+import { connected, finished, gapLayer, helpLayer, wiringGap } from './wiring-help';
 import { adoptCards } from '../guide/module-steps';
 
 const drawn = (solution: SolutionSpec) => foldSession(solution);
@@ -53,7 +53,8 @@ describe('卡住了：收着模块，分里外说', () => {
   it('第五关“记进登记簿”：活在“工具执行”里，先进去；接一段少一段，只接了一头说清差哪一头，都接上就好了', () => {
     let solution = roundLoopSolution(), groups: readonly CanvasModule[] = gatherModules(drawn(solution), []); expect(groups.map(group => group.module)).toEqual(expect.arrayContaining(['context', 'tools']));
     const start = wiringGap(solution, 'save-tool', undefined, groups)!; expect(start).toMatchObject({ missing: ['session.save'], layers: { inside: ['tools'], outside: true } }); expect(start.halves).toBeUndefined();
-    expect(gapLayer(start, null)).toBe('tools'); expect(gapLayer(start, 'tools')).toBe('tools'); expect(gapLayer(start, 'context')).toBe('tools');
+    // 外面也有一根要接：人在外面，先不圈“双击进去”（第七轮走查第 13 条）；替他接，还是进去看着接。
+    expect(gapLayer(start, null)).toBeNull(); expect(helpLayer(start, null)).toBe('tools'); expect(gapLayer(start, 'tools')).toBe('tools'); expect(gapLayer(start, 'context')).toBe('tools');
     // 进到里面拿一张，直接算这个模块的。
     solution = rewire(solution, ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'mine')); }); groups = addToModule(groups, 'tools', 'mine');
     const card = moduleCardId('tools'), graph = drawn(solution), model = nodeOf(graph, 'llm.call'), last = keptModule(groups, 'tools')!.nodeIds.find(node => graph.edges.some(edge => edge.kind === 'control' && edge.from.nodeId === node && edge.to.port === 'repeat'))!;
@@ -75,7 +76,7 @@ describe('卡住了：收着模块，分里外说', () => {
     expect(gap.move).toEqual({ nodeId: 'mine', module: 'tools', at: null }); expect(gapLayer(gap, null)).toBeNull(); expect(gapLayer(gap, 'tools')).toBeNull();
     const goal = drawn(finished(solution, 'save-tool')), adopted = adoptCards(graph, goal, groups); expect(keptModule(adopted, 'tools')!.nodeIds).toContain('mine'); expect(moduleWires(replaceGraph(goal, adopted)).strays).toEqual([]);
     // 收进去了，就照常进去接。
-    const inside = wiringGap(solution, 'save-tool', undefined, addToModule(groups, 'tools', 'mine'))!; expect(inside.move).toBeUndefined(); expect(gapLayer(inside, null)).toBe('tools');
+    const inside = wiringGap(solution, 'save-tool', undefined, addToModule(groups, 'tools', 'mine'))!; expect(inside.move).toBeUndefined(); expect(gapLayer(inside, 'tools')).toBe('tools');
   });
   it('回信那条路上用的，拿在了“工具执行”里：叫他拿到外面；放在外面接得通的，不叫他搬', () => {
     const solution = rewire(finishedTool(), ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'mine')); }), groups = gatherModules(drawn(solution), []);

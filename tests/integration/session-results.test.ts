@@ -6,6 +6,8 @@ import { getSessionLevel, provenSteps, roundPractised, sessionSteps } from '../.
 import { sessionGuideView, wiredWell } from '../../apps/web/src/levels/session/guide';
 import type { SessionGuideNow } from '../../apps/web/src/levels/session/guide';
 import { levelFiveGuide } from '../../apps/web/src/levels/session/level-05/tasks';
+import { newSessionCard } from '../../packages/levels/src/session-roles';
+import { artifact } from '../fixtures/level05/session-artifact';
 import { rewire } from '../fixtures/round/loop';
 import { sessionPage, sessionSolution, sessionWire } from '../fixtures/level05/page';
 import type { SessionPage, WireStep } from '../fixtures/level05/page';
@@ -13,11 +15,11 @@ import type { SessionPage, WireStep } from '../fixtures/level05/page';
 const level = getSessionLevel('session-control')!, pages: SessionPage[] = [], URL = 'https://yizhan.example/cabinet/mailing-rules', READ: WireStep = { urls: [URL] };
 afterEach(async () => { for (const page of pages.splice(0)) await page.close(); });
 /** 一个会话 A。say 是她每次怎么答；at 是她第几次被叫到的时候，客人插一句或者排一件。 */
-async function open(solution: SolutionSpec, say: WireStep[], at: Record<number, { kind: 'supplement' | 'followUp'; text: string }> = {}) {
+async function open(solution: SolutionSpec, say: WireStep[], at: Record<number, { kind: 'supplement' | 'followUp'; text: string }> = {}, topic = 'mailing') {
   let calls = 0;
   const wire = sessionWire({ steps: say, beforeModel: async () => { const extra = at[++calls]; if (extra) await page.control.submit(extra.text, extra.kind); } });
   const page: SessionPage = await sessionPage({ wire, solution }); pages.push(page);
-  const a = await page.control.create('A', 'mailing');
+  const a = await page.control.create(topic === 'mailing' ? 'A' : 'B', topic);
   const run = async (value = solution, text = '任务') => page.runTask(await page.configure(value), text, a.agentSessionId);
   return { page, wire, run, done: (round: number) => roundPractised(level, round, page.archive(a.agentSessionId), page.control.getSnapshot().archives), archive: () => page.archive(a.agentSessionId), archives: () => page.control.getSnapshot().archives };
 }
@@ -51,6 +53,20 @@ describe('任务完成看跑出来的结果', () => {
   });
 });
 
+describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了，就打勾', () => {
+  const given = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec) => { const now = { definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false } as SessionGuideNow; return levelFiveGuide.tasks[5]!.steps[0]!.done!(now) || (levelFiveGuide.tasks[5]!.steps[0]!.hintNow!(now) ?? false); };
+  it('排队接着做的、分两次做的都算；只做了一份、A 做的、改过接线以后都不算；做完才轮到选作品', async () => {
+    const whole = sessionSolution(5), changed = rewire(whole, ({ to }) => to('session-read-tool', 'empty', 'round-append-tool'));
+    const one = await open(whole, [], {}, 'timetable'); await one.run(); expect(given(one, whole)).toBe(false);
+    const both = await open(whole, [], { 1: queued }, 'timetable'); await both.run(); expect(both.archive().reports).toHaveLength(2); expect(given(both, whole)).toBe(true);
+    // 拿出来没接的卡不算改过；真的改了接线，以前做的就成了旧方案做的，要重做。
+    const spare = rewire(whole, ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'spare')); }); expect(given(both, spare)).toBe(true); expect(given(both, changed)).toBe('方案改过了，B 以前那两份是旧方案做的，不能交。再做一趟。');
+    const other = await open(whole, [], { 1: queued }); await other.run(); expect(given(other, whole)).toBe(false);
+    const apart = await open(whole, [{ text: JSON.stringify(artifact('timetable')) }, { text: JSON.stringify(artifact('timetable', 'self-test')) }], {}, 'timetable'); await apart.run(); expect(given(apart, whole)).toBe(false); await apart.run(); expect(given(apart, whole)).toBe(true);
+    expect(levelFiveGuide.tasks[5]!.steps.map(step => step.id)).toEqual(['run-b', 'deliver', 'finish']);
+  });
+});
+
 describe('规则认不出的接法', () => {
   // 编号和组件都不是画布编出来的那一套：规则一步也认不出，可是它管用。
   const strange = sessionKernelFixture();
@@ -61,7 +77,9 @@ describe('规则认不出的接法', () => {
     await page.run(); expect(page.archive().reports.map(report => report.status)).toEqual(['completed', 'completed']);
     expect([2, 3, 4, 5].map(page.done)).toEqual([true, true, true, true]); const now = situation(page, strange);
     expect(wiredWell(now, ['save-tool', 'save-answer'])).toBe(true); expect(wiredWell(now, 'next')).toBe(true); expect(wiredWell(now, 'loop')).toBe(false);
-    const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
+    const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); 
+    // 任务 5 只看 A，没有“B 也跑一次”；B 那一趟在交付前。
+    expect(steps.some(item => item.step.id === 'run-b')).toBe(false); expect(sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now).steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
     // 先跑的那次说的是接好以前的事，A 照这一轮跑成了就收起来。
     const seen = (archives: SessionGuideNow['archives']) => sessionGuideView(levelFiveGuide, { task: 2, looked: [], skipped: [], finished: false }, { ...now, round: 2, archives, trials: { save: { runId: 'first', text: '' } } }).seen; expect(seen(page.archives())).toBeNull(); expect(seen([])).toBe('先跑的那一次，她的回答没有存进 A。');
     const other = structuredClone(strange), edge = other.agents[0]!.flow.edges.find(item => item.from === 'got')!; edge.to = 'write'; expect(provenSteps(other, page.archives()).has('save-tool')).toBe(false);

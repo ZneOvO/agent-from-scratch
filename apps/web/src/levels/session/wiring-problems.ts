@@ -1,11 +1,12 @@
 // 点了“开始运行”，接线跑不起来：哪张卡不对、怎么改，用学习者的话说。
 // 编译器一处接错会连着报好几条（走不到、状态没存过……），照样列出来，标红的是一串不相干的卡。这里只留根上的那一处。
-import type { CanvasModule, Diagnostic, SolutionSpec } from '@agent-learning/contracts';
-import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
+import type { CanvasGraph, CanvasModule, Diagnostic, SolutionSpec } from '@agent-learning/contracts';
+import { findSessionLoop, sessionCardRoutes, unturned } from '../../../../../packages/levels/src/session-roles';
 import { cardOf, foldSession } from '../../editor/session-canvas';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { contextProblems, onward, TO_DONE } from './context-problems';
-import { collected, moduleFaults } from './module-faults';
+import { moduleHolding, moduleWires } from '../../../../../packages/levels/src/module-wires';
+import { collected, endText, moduleFaults } from './module-faults';
 import { selfWires, selfWireText } from '../guide/self-wire';
 import { loopDiagnosticText } from '../../editor/loop/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
@@ -20,6 +21,13 @@ export interface WiringProblem {
   readonly missing?: 'inside';
   /** 执行线走错了地方，错的那一段可能在模块外面。early：“检查用量”放得太早；back：压缩完没转回去。 */
   readonly path?: 'early' | 'back';
+}
+/** 外面接错的已经找到了（outer），就只说它；不然看哪张卡把新添的几条带去了别处。 */
+function lostTurns(solution: SolutionSpec, graph: CanvasGraph, groups: readonly CanvasModule[], outer: WiringProblem[]): WiringProblem[] {
+  return outer.length ? outer : unturned(solution.agents[0]!.flow).flatMap(({ id, exit }) => {
+    const inside = moduleHolding(groups, id), to = moduleWires({ graph, groups }).wires.find(wire => wire.kind === 'control' && wire.from.nodeId === id && wire.from.port === exit)?.to;
+    return to ? [{ nodeId: id, message: `“${portName(graph.nodes.find(node => node.id === id)!.kind, exit)}”接到了${endText(graph, to, inside).replace(/^(?=\w)/u, ' ')}，新添的几条没人收走。${inside ? '接到“再转一圈”。' : '要再转一圈，接循环历史的“再次执行”。'}` }] : [];
+  });
 }
 /** 一样的话只说一次：里面几张都要的那根线，外面漏了，只漏一处。 */
 const once = (items: readonly WiringProblem[]) => items.filter((item, index) => items.findIndex(other => other.nodeId === item.nodeId && other.port === item.port && other.message === item.message) === index);
@@ -41,8 +49,9 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
   // 写摘要的那一串单独放着时，编译只提醒，不挡主流程；点“压缩”就要它，提醒也算。
   const reminded = compacting ? diagnostics.filter(item => item.severity === 'warning' && flow.nodes.some(node => node.id === item.nodeId && isContextCard(flow, node))) : [];
   if (reminded.length) return told(reminded);
-  // 没查过、查得过的，一张都不标：没接完不算错。
-  if (!errors.length) return [];
+  // 没查过的一张都不标：没接完不算错。查得过的也照样看两样：模块的执行口在外面接错了地方；加进了新内容，却没转回循环历史。
+  // 只要有别的路转得回去，编译就查得过，可是走这条路的时候，新添的几条没人收走，或者回信没寄出去。
+  if (!errors.length) return faults ? lostTurns(solution, graph, groups, faults.astray(unreachable)) : [];
   // 只给数据的几张绕成了圈：排不出先后，编译把别的只给数据的卡也都报了一遍。只标圈上的；自己接自己的，说清是哪两个口。
   const cyclic = pick('DATA_CYCLE');
   if (cyclic.length) {

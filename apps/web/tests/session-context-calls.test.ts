@@ -1,6 +1,7 @@
 // 上下文页读的是会话存档：真的跑两次，再看每次调用带了什么。
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it } from 'vitest';
+import { gate, until } from '../../../tests/fixtures/level05/page';
 import { contextUsage } from '../src/context/context-usage';
 import { sessionContextCalls } from '../src/levels/session/presentation';
 import { compactionOptions, withCompactionOptions } from '../../../packages/authoring/src';
@@ -35,6 +36,24 @@ it('按发送先后列出每次调用，跨运行编号；第二次运行带着�
   expect(usages.map(usage => usage.parts.some(part => part.id === 'toolResult'))).toEqual([false, true, true]);
   // 第一次运行开始时没有之前的对话；第二次带着整段。
   expect(usages[0]!.earlierTokens).toBe(0); expect(usages[1]!.earlierTokens).toBe(0); expect(usages[2]!.earlierTokens).toBeGreaterThan(4000);
+}, 60_000);
+
+it('第几次运行照他跑过的数：前一次什么都没存下，这一次也是第 2 次', async () => {
+  const wire = sessionWire({ steps: [{ text: '没人记' }, { text: '记下了' }] }), page = await sessionPage({ wire, solution: sessionSolution(1) }); closes.push(page.close);
+  await page.control.create('A', 'mailing'); await page.runTask(await page.configure(sessionSolution(1)), '第一回'); await page.runTask(await page.configure(sessionSolution(3)), '第二回');
+  expect(page.archive().reports).toHaveLength(2); expect(sessionContextCalls(page.archive()).map(call => call.run)).toEqual([2]);
+}, 60_000);
+
+it('第几次运行照对话里数得出来的数：停掉的算一次，手动压缩不算', async () => {
+  const held = gate(); let calls = 0;
+  const wire = sessionWire({ steps: [{ text: '第一次说完' }, { text: '停掉的' }, { text: '写好的摘要' }, { text: '第三次说完' }], beforeModel: async () => { if (++calls === 2) await held.wait; } });
+  const solution = contextReference(sessionSolution(5), 3), page = await sessionPage({ levelId: 'context-management', solution, wire }); closes.push(page.close);
+  const configure = () => page.configure(withCompactionOptions(solution, { ...compactionOptions(solution)!, keepRecentTokens: 0 }), { maxModelCalls: CONTEXT_MODEL_CALLS.default });
+  await page.control.create('暴雨夜', 'rain-night'); await page.runTask(await configure(), '第一回');
+  // 第二回刚叫她就停掉：她一句都没说完，什么都没存下，可是对话里看得见这一次。
+  const second = page.runTask(await configure(), '第二回'); await until(() => calls, count => count === 2); await page.control.stop(); held.release(); await second.catch(() => {}); await page.settle();
+  await page.control.compact(await configure()); await page.settle(); expect(page.archive().context!.compactions).toHaveLength(1);
+  await page.runTask(await configure(), '第三回'); expect(page.archive().reports).toHaveLength(3); expect(sessionContextCalls(page.archive()).map(call => call.run)).toEqual([1, 3]);
 }, 60_000);
 
 it('放不下、停掉的那一次也列出来：刚读回来的都在里面，数用那次真实的；一上来就放不下的、压缩完还放不下的也一样', async () => {

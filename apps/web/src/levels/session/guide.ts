@@ -44,6 +44,8 @@ export type SessionHelp =
   | { readonly does: 'create'; readonly topic?: string }
   | { readonly does: 'select'; readonly topic: string }
   | { readonly does: 'save'; readonly topic?: string }
+  // 第五关：先跑的那次发出去、没人看的补充或者下一任务，替他撤回。
+  | { readonly does: 'withdraw'; readonly topic: string; readonly kind: 'supplement' | 'followUp' }
   | { readonly does: 'run'; readonly topic?: string; readonly fresh?: true; readonly letter?: string }
   | { readonly does: 'skills' }
   | { readonly does: 'enable'; readonly tools: readonly SessionHelpTool[] }

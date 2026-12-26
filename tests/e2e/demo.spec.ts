@@ -253,9 +253,9 @@ test('第五关演示：一路点“帮我做这一步”走完六个任务，A�
   // 任务 1：建 A、B 两个会话，各存一条输入，不运行。
   await helpThrough(page);
   await expect(page.getByRole('navigation', { name: '会话名单' }).getByRole('button', { name: /^[AB] / })).toHaveCount(2);
-  // 任务 2–5：先照旧在 A 上跑一次，一组一组接上新组件，A、B 各再跑一次。
+  // 任务 2–5：先照旧在 A 上跑一次，一组一组接上新组件，再在 A 上跑一次；任务 2 的 B 也跑。
   for (const title of ['记进登记簿', '接着上次办', '客人补一句', '再排一件']) { await nextSessionTask(page, title); await helpThrough(page); }
-  // B 排着的自测卷还会自动跑一会儿，跑完才能进交付。
+  // A 排着的自测卷还会自动跑一会儿，跑完才能进交付。交付前，B 才再做一趟。
   await nextSessionTask(page, '交付小测'); await helpThrough(page, '选择作品并评测'); await deliver(page, '两份作品都通过了');
   // 收好信才算通关。第 1–5 关的剧情在 support.ts 里记成看过了，这里不弹来信。
   takeDoneDialog(page); await helpThrough(page); await expect(guide).toContainText('这一关通关了');
