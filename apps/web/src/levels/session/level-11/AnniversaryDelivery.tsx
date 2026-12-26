@@ -49,7 +49,7 @@ export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, not
     </div>
     {note && <p className="delivery-note">{note}</p>}
     <p className="delivery-summary" role="status" data-conclusion={round?.conclusion ?? round?.status ?? 'none'}>{roundSummary(round, sets)}</p>
-    {running && <p className="delivery-note">评测时方案页、帮手页、权限页只能看不能改。</p>}
+    {running && <p className="delivery-note">评测时接线页、帮手页、权限页只能看不能改。</p>}
     <div className="delivery-rows">{rows.map(row => <Row key={row.setId} row={row} set={sets[row.setId]} />)}</div>
   </section>;
 }
