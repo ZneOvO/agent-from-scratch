@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, vi } from 'vitest';
 import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import type { ReplayPace } from '../../../packages/integrations/src/replay';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
@@ -24,13 +25,16 @@ afterEach(async () => {
   localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 const unique = () => `modules-by-hand-${crypto.randomUUID()}`;
+let speed: ReplayPace = REPLAY_INSTANT;
 let names: { page: Record<'workspace' | 'drafts' | 'tutorials' | 'connections', string>; backend: string };
 /** 打开演示。不写哪一关，就是上次看的那一关。 */
 function start(levelId: string | null) {
-  runtime = createDemoRuntime({ path: '/learn/', levelId, library: diskLibrary(), pace: REPLAY_INSTANT, storage: names.page, store: { databaseName: names.backend, claim: async () => true } });
+  runtime = createDemoRuntime({ path: '/learn/', levelId, library: diskLibrary(), pace: speed, storage: names.page, store: { databaseName: names.backend, claim: async () => true } });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
 }
-export function open(levelId: string) {
+/** pace 不写就一点不等。第十关“帮手干活的时候点停止”要等得出来，见 demo-subagents-page。 */
+export function open(levelId: string, pace: ReplayPace = REPLAY_INSTANT) {
+  speed = pace;
   markStorySeen(); browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)); localStorage.setItem(MODULES_MET_KEY, JSON.stringify(INTRODUCED_MODULES));
   names = { page: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() }, backend: unique() }; start(levelId);
 }

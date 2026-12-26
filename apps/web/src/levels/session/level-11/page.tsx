@@ -4,10 +4,11 @@
 import { HELPER_EXAMPLES } from '../../../../../../packages/levels/src/roster-settings';
 import { integratedDefinition } from '../../../../../../packages/levels/src/integrated-level';
 import type { SessionLevelPage } from '../page';
-import { SubagentsCompareExtra, SubagentsSettings } from '../level-10/SubagentsLesson';
+import { REMEMBER_OFFER } from '../level-08/page';
+import { DELEGATE_OFFERS, SubagentsCompareExtra } from '../level-10/SubagentsLesson';
 import {
-  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversaryBar, AnniversaryVerdict, platformSession,
-  NotebookView, OpeningView, openPractice, ReplayView, startEvaluation, startRehearsal, VerdictView,
+  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryProject, AnniversaryQuestions, AnniversaryBar, AnniversaryVerdict, platformSession,
+  NotebookView, OpeningView, openPractice, OverfitView, ReplayView, startEvaluation, startRehearsal, VerdictView,
 } from './AnniversaryLesson';
 import { AnniversaryFreeRun, AnniversaryGraduation, roundGraduated } from './GraduationPanel';
 import { anniversaryBoardFor } from '../lifetime';
@@ -20,22 +21,23 @@ const CARDS = [reader, fees, report];
 
 export const levelElevenPage: SessionLevelPage = {
   definition: integratedDefinition, number: 11,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'integrated-carry', 2: 'integrated-unattended', 3: 'integrated-stations', 4: 'integrated-delivery' },
-  inherited: '这是您第十关通过的方案，带着记忆、改程序的工具和三张帮手卡，没有带上第十关的对话。',
+  // 这一关不用接线，组件箱里没有新的。“工具定义”里能加的两样是给插步用的：去掉了，照着点一下就加回来。
+  canvas: { from: '第十关', shelf: () => ({}), opened: () => [], owns: () => false, tools: [{ ...REMEMBER_OFFER, from: 1 }, ...DELEGATE_OFFERS] },
   // 交付不看会话里的作品（交付页走评测）。
   works: { read: () => [], View: () => null },
   side: ['verdict', 'helpers', 'changes', 'context'],
   // 导入和任务 1–4 都从练习那份项目开始，项目页换成三个样子，不问“恢复底稿再跑”。
   project: {
     drafts: ['draft-3', 'draft-3', 'draft-3', 'draft-3', 'draft-3'], restorePrompt: [false, false, false, false, false], permissionsFromRound: 1,
-    Settings: SubagentsSettings, CompareExtra: props => <><SubagentsCompareExtra {...props} /><AnniversaryCompareExtra {...props} /></>,
+    CompareExtra: props => <><SubagentsCompareExtra {...props} /><AnniversaryCompareExtra {...props} /></>,
   },
   helpers: { fromRound: 1, examples: [CARDS, CARDS, CARDS, CARDS, CARDS] },
   anniversary: {
     board: anniversaryBoardFor, projectKey: practiceProject,
     Questions: AnniversaryQuestions, Bar: AnniversaryBar, Verdict: AnniversaryVerdict, platformSession, Project: AnniversaryProject,
-    Kernel: AnniversaryKernel, Helpers: AnniversaryHelpers, Delivery: AnniversaryDeliveryPage,
+    Overfit: OverfitView, Helpers: AnniversaryHelpers, Delivery: AnniversaryDeliveryPage,
     Graduation: AnniversaryGraduation, FreeRun: AnniversaryFreeRun,
     practice: openPractice, rehearse: startRehearsal, evaluate: startEvaluation, graduated: roundGraduated,
   },

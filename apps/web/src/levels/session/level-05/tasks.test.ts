@@ -16,7 +16,7 @@ const collected = (solution: SolutionSpec) => gatherModules(foldSession(solution
 const trials = { save: { skipped: true }, load: { skipped: true }, supplement: { skipped: true }, next: { skipped: true } } as const;
 /** 引导在第几个任务时的样子：先跑的那次都当跳过了。 */
 function guide(task: number, solution: SolutionSpec, groups: readonly CanvasModule[], change: Partial<SessionGuideNow> = {}) {
-  const now: SessionGuideNow = { definition: sessionControlDefinition, round: task, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials, passed: false, finished: false, groups, ...change };
+  const now: SessionGuideNow = { definition: sessionControlDefinition, round: task, archive: null, archives: [], solution, looked: [], skipped: [], trials, passed: false, finished: false, groups, ...change };
   return sessionGuideView(levelFiveGuide, { task, looked: [], skipped: [], finished: false }, now);
 }
 /** 现在轮到哪一步。这里没有会话，引导会先叫人把 A 建回来，那一步不看。 */

@@ -4,7 +4,7 @@ import type { CanvasEditorState, CanvasEndpoint, CanvasGraph, CapabilityDefiniti
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import { moduleCardId } from '../../../../../packages/levels/src/modules';
-import type { Port } from '../loop/adapter';
+import type { Port } from './connect';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
 import { cardOrigin } from '../sharedcanvas/positions';

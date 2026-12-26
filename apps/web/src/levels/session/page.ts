@@ -21,7 +21,7 @@ import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from '
 import type { ChatRules } from './page/chat-items';
 import type { SessionOutput } from './presentation';
 
-/** 一轮的名字和要做的事。有任务表、接线页是画布的关（第五关）只写这几样，别的都在引导里。 */
+/** 一轮的名字和要做的事。有任务表的关只用这几样，别的都在引导里。 */
 export interface RoundSummary {
   title: string;
   /** 一句话：这一轮是干什么的。 */
@@ -35,8 +35,6 @@ export interface RoundCopy extends RoundSummary {
   concept: string[];
   /** 做完看什么。 */
   observe: string;
-  /** 要接的线。在"接线"页。 */
-  wiring: string[];
   /** 卡住时的第一条提示。 */
   help: string;
 }
@@ -89,8 +87,6 @@ export interface ProjectLesson {
   /** 每个任务开始运行时，程序和底稿不一样要不要先问。 */
   readonly restorePrompt: readonly boolean[];
   readonly permissionsFromRound: number;
-  /** 老接线页下面的设置。接线页是画布的关不用给：工具在“工具定义”里加（canvas.tools）。 */
-  readonly Settings?: ComponentType<{ round: number; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }>;
   readonly CompareExtra: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }>;
 }
 /**
@@ -126,6 +122,8 @@ export interface AnniversaryHost {
   readonly locked: boolean;
   /** 练习的一次正在跑。 */
   readonly running: boolean;
+  /** 彩排前先查一遍：没接上模型、接线跑不起来，就在页面上说清楚，标红哪几张，这次不开始。 */
+  check(): Promise<void>;
   /** 用现在的方案预检，最多叫几次模型换成 maxModelCalls。 */
   configure(maxModelCalls: number): Promise<StartConfiguration>;
   /** 会话页上调的一次运行最多叫几次模型。 */
@@ -143,7 +141,7 @@ export interface AnniversaryHost {
   /** 交付通过（真的模型跑的）：写正式记录、存通关。 */
   passed(round: AnniversaryRound): Promise<void>;
 }
-/** 第十一关才有：题目页、会话页的顶上一行和判定、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
+/** 第十一关才有：题目页、会话页的顶上一行和判定、项目页的三个样子、接线页工具条上的写死检查、帮手页“没人在旁边那组”、交付页。 */
 export interface AnniversaryLesson {
   board(services: WorkspaceServices, workspaceId: string): AnniversaryBoard;
   /** 项目页看哪一格：练习那份。 */
@@ -156,7 +154,8 @@ export interface AnniversaryLesson {
   /** 平台自己开的会话（彩排、评测），名单里收成一行。 */
   platformSession(topic: string): boolean;
   readonly Project: ComponentType<{ host: AnniversaryHost; refreshKey?: unknown }>;
-  readonly Kernel: ComponentType<{ host: AnniversaryHost }>;
+  /** “写死检查”窗口里的：一打开就查，不用再点。 */
+  readonly Overfit: ComponentType<{ host: AnniversaryHost }>;
   readonly Helpers: ComponentType<{ host: AnniversaryHost }>;
   readonly Delivery: ComponentType<{ host: AnniversaryHost }>;
   /** 毕业以后：毕业页（作品卡在里面）、自由试运行。 */
@@ -184,16 +183,14 @@ export interface SessionLevelPage {
   readonly rounds: Readonly<Record<number, RoundSummary & Partial<RoundCopy>>>;
   /** 每一轮的"查看图解"打开哪个教学主题。 */
   readonly tutorialTopics: Readonly<Record<number, string>>;
-  /** 接线页里，引用的中文名字。 */
-  readonly referenceLabels: Readonly<Record<string, string>>;
   /** 跟在每轮提示后面的通用提示。 */
   readonly generalHelp: readonly string[];
   /**
-   * 接线页换成前四关那张画布的关（session-canvas-spec.md），一关一个开关；没有的还用老接线页。
+   * 接线页是前四关那张画布（session-canvas-spec.md），这里写这一关能动什么。
    * owns 说哪几张是这一关自己拿的，不写就照第四关的画布认（只有第五关这样）。
    * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口。
    */
-  readonly canvas?: {
+  readonly canvas: {
     readonly from: string;
     shelf(round: number): Readonly<Record<string, number>>;
     owns?(flow: FlowSpec, node: NodeSpec): boolean;
@@ -201,8 +198,6 @@ export interface SessionLevelPage {
     /** 双击“工具定义”能加的工具（ToolOffers.tsx）。不写就没有。 */
     readonly tools?: readonly ToolOffer[];
   };
-  /** 接线页上说明方案从哪来的一句话。 */
-  readonly inherited: string;
   /** 作品的格式说明，从哪一轮开始显示。没有固定格式的关卡不写。 */
   readonly format?: { readonly fromRound: number; readonly title: string; readonly summary: readonly string[]; detail(topic: string): string };
   readonly works: {

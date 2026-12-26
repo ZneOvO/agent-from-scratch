@@ -24,10 +24,9 @@ const ABOUT = { read: '用多少次，程序都不会变。', write: '用一次�
 export const PROJECT_TOOL_OFFERS: readonly ToolOffer[] = [...PROJECT_TOOL_GROUPS].reverse().map(group => ({ id: `project-${group.id}`, how: 'add', from: group.round, title: `${group.title}：${group.tools.join('、')}`, about: ABOUT[group.id], tools: group.tools.map(offered) }));
 export const levelNinePage: SessionLevelPage = {
   definition: codingDefinition, number: 9,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'coding-read', 2: 'coding-edit', 3: 'coding-deny', 4: 'coding-ask', 5: 'coding-delivery' },
   canvas: { from: '第八关', shelf: codingShelf, opened: codingOpened, owns: isPermissionCard, tools: PROJECT_TOOL_OFFERS },
-  inherited: '这是您第八关通过的方案，带着读网页、读手册、记东西的工具，没有带上第八关的对话。',
   works: { read: readCodingWorks, View: CodingWorkView },
   side: ['changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3, CompareExtra: CodingCompareExtra },

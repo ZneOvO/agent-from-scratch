@@ -16,11 +16,11 @@ export interface SessionCanvasView {
 const SAVE_AFTER_MS = 400;
 /** 点一下才变一次的：收着的模块。只接了一头的线记在模块里。 */
 const held = ({ groups }: CanvasEditorState) => JSON.stringify(groups ?? []);
-export function useSessionCanvas({ enabled, draft, writable, save }: { enabled: boolean; draft: Draft; /** 现在能写草稿。 */ writable: boolean; /** 合进最新的草稿里排队去存；现在不许写（正在运行、正在存别的）就不写，返回 false。换到别的关、教学窗口开着，画布的样子照样存。 */ save(view: CanvasEditorState): boolean }): SessionCanvasView | null {
+export function useSessionCanvas({ draft, writable, save }: { draft: Draft; /** 现在能写草稿。 */ writable: boolean; /** 合进最新的草稿里排队去存；现在不许写（正在运行、正在存别的）就不写，返回 false。换到别的关、教学窗口开着，画布的样子照样存。 */ save(view: CanvasEditorState): boolean }): SessionCanvasView {
   const [view, setView] = useState<CanvasEditorState | null>(null), [unsaved, setUnsaved] = useState(0), history = useRef<CanvasHistory>(null!); history.current ??= new CanvasHistory();
   const canvasV2 = draft.editorState.fieldValues.canvasV2, stored = draft.editorState.fieldValues[SESSION_CANVAS_FIELD];
   // 方案变了、有卡还没有位置（替做的一步、改回以前的方案），在这里补上。
-  const state = useMemo(() => enabled ? openSessionCanvas(draft.solution, { fieldValues: { ...(canvasV2 === undefined ? {} : { canvasV2 }), ...(view ? { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify(view)) } : stored === undefined ? {} : { [SESSION_CANVAS_FIELD]: stored }) } }) : null, [enabled, draft.solution, view]);
+  const state = useMemo(() => openSessionCanvas(draft.solution, { fieldValues: { ...(canvasV2 === undefined ? {} : { canvasV2 }), ...(view ? { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify(view)) } : stored === undefined ? {} : { [SESSION_CANVAS_FIELD]: stored }) } }), [draft.solution, view]);
   const latest = useRef({ view, state, save, owed: false }); Object.assign(latest.current, { view, state, save });
   /** 把手上这一份存下去。写不了就还欠着。 */
   const store = () => { const now = latest.current; if (!now.owed || !now.view || !now.save(now.view)) return; now.owed = false; setUnsaved(0); };
@@ -38,9 +38,9 @@ export function useSessionCanvas({ enabled, draft, writable, save }: { enabled: 
     return () => leaving.abort();
   }, [owing]);
   const change = (next: CanvasEditorState, saved: boolean) => {
-    const now = latest.current, before = now.view ?? now.state, own = !saved && before !== null && held(before) !== held(next);
+    const now = latest.current, before = now.view ?? now.state, own = !saved && held(before) !== held(next);
     now.view = next; now.owed = !saved; setView(next); setUnsaved(count => saved ? 0 : count + 1);
     if (own) store();
   };
-  return state && { state, history: history.current, change };
+  return { state, history: history.current, change };
 }

@@ -19,10 +19,10 @@ import type { WireOptions } from '../../../tests/fixtures/level05/page';
 import { budgetChoice } from '../src/workspace/output-budget-migration';
 import { markStorySeen } from './story-seen';
 const closes: (() => Promise<void>)[] = [];
-/** 还用老接线页的样子（第六关起）：能“撤销上次组件配置”，模型从清单上打开。第五关换成画布以后没有这两样。 */
-const { canvas: _canvas, ...oldWiringPage } = levelFivePage;
 /** 第五关：右上角“运行设置”里点组件名，打开它的模型连接。双击画布上的 LLM Call 是同一个。 */
 async function openModel(ui: ReturnType<typeof render>, name: string) { fireEvent.click(ui.getByRole('button', { name: '运行设置' })); fireEvent.click(ui.getByRole('button', { name })); await ui.findByRole('dialog'); }
+/** 方案里编号是 call 的那张，在“运行设置”里叫什么。 */
+const FIRST = 'LLM Call（接在别的卡后面）';
 beforeEach(() => {
   markStorySeen();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -93,19 +93,19 @@ it('legacy L5 singular metadata is limited to its primary binding; independent i
   expect(mapped[primary]!.preference.savedConnectionId).toBe('legacy-account'); expect(mapped['second-model']!.preference.savedConnectionId).toBeNull();
 });
 
-it('old wiring page: stages/cancels/adopts one model, rejects failed persistence, undoes the complete configuration and reopens it', async () => {
+it('改一张 LLM Call 的设置：回到接线就不算，没存上照旧，存上了只动这一张，再打开还在', async () => {
   const A=officialConnection('A'),B=officialConnection('B'),h=connectionFixture(A,[A,B]);vi.stubGlobal('fetch',h.transport);
   const { services, sessionStore, controller, wire } = await opened(h);
   const a=await controller.create('A untouched','mailing');await controller.submit('original A input');
   const archive=await sessionStore.read(controller.workspaceId,a.agentSessionId);
   const saved=await services.store.saveDraft(draft(),0);if(saved.status!=='saved')throw Error('fixture draft');
   const props={services,level:getLevel('session-control', sessionControlLevel.version)!,initialDraft:saved.draft,controller,sessionId:h.session.sessionId,bridge:h.bridge,active:true,preflight:vi.fn(async()=>({result:{ok:false as const,diagnostics:[]},configuration:null})),onCompletion(){},onNavigation(){}};
-  const ui=render(<SessionWorkspace page={oldWiringPage} {...props}/>);
+  const ui=render(<SessionWorkspace page={levelFivePage} {...props}/>);
   const read=async()=> (await(await services.store.db).get('drafts',saved.draft.draftId))!;
   await waitFor(()=>expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab',{name:'接线'}));
   const original=await read(),originalTokens=original.solution.agents[0]!.flow.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens);
-  const open=async()=>{fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!);await ui.findByRole('dialog');};
+  const open=()=>openModel(ui,FIRST);
   await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 32768'}));fireEvent.click(ui.getByRole('button',{name:'回到接线'}));
   expect((await read()).solution).toEqual(original.solution);expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined();
   await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 32768'}));
@@ -115,37 +115,11 @@ it('old wiring page: stages/cancels/adopts one model, rejects failed persistence
   fireEvent.click(ui.getByRole('button',{name:'应用'}));
   await waitFor(async()=>expect((await read()).editorState.fieldValues.budgetPolicy).toBe(SESSION_CURRENT_BUDGET));
   expect((await read()).solution.agents[0]!.flow.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([32768,...originalTokens.slice(1)]);
-  fireEvent.click(ui.getByRole('button',{name:'回到接线'}));fireEvent.click(ui.getByRole('button',{name:'撤销上次组件配置'}));
-  await waitFor(async()=>expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined());expect((await read()).solution).toEqual(original.solution);
+  fireEvent.click(ui.getByRole('button',{name:'回到接线'}));
   expect(await sessionStore.read(controller.workspaceId,a.agentSessionId)).toEqual(archive);expect(wire.requests).toHaveLength(0);
-  const restored=await read();ui.unmount();
-  const reopened=render(<SessionWorkspace page={oldWiringPage} {...props} initialDraft={restored}/>);fireEvent.click(reopened.getByRole('tab',{name:'接线'}));fireEvent.click(reopened.container.querySelector('[data-configure-model="call"]')!);await reopened.findByRole('dialog');
-  expect((reopened.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe(String(originalTokens[0]));
-});
-
-it('old wiring page: cannot undo an older component transaction over a later saved call-budget edit', async () => {
-  const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport);
-  const { services, controller, wire } = await opened(h);
-  const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
-  const ui = render(<SessionWorkspace page={oldWiringPage} services={services} level={getLevel('session-control', sessionControlLevel.version)!} initialDraft={saved.draft} controller={controller} sessionId={h.session.sessionId} bridge={h.bridge} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
-  const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
-  await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
-  fireEvent.click(ui.getByRole('tab', { name: '接线' }));
-  fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!); await ui.findByRole('dialog');
-  fireEvent.click(ui.getByRole('button', { name: '改用新的默认值 32768' })); fireEvent.click(ui.getByRole('button', { name: '应用' }));
-  await waitFor(async () => expect((await read()).editorState.fieldValues.budgetPolicy).toBe(SESSION_CURRENT_BUDGET));
-  fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
-  const undo = ui.getByRole('button', { name: '撤销上次组件配置' }) as HTMLButtonElement;
-  expect(undo.disabled).toBe(false);
-  fireEvent.change(ui.getByLabelText('每次运行最多调用模型'), { target: { value: '3' } });
-  await waitFor(async () => expect((await read()).editorState.fieldValues.sessionBudget).toBe(3));
-  const afterBudgetEdit = await read();
-  await act(async () => { fireEvent.click(undo); });
-  await waitFor(() => expect(undo.disabled).toBe(true));
-  expect(await read()).toEqual(afterBudgetEdit);
-  expect((await read()).solution.agents[0]!.flow.nodes.find(n => n.id === 'call')!.config.maxOutputTokens).toBe(32768);
-  expect((ui.getByLabelText('每次运行最多调用模型') as HTMLSelectElement).value).toBe('3');
-  expect(wire.requests).toHaveLength(0);
+  const kept=await read();ui.unmount();
+  const reopened=render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={kept}/>);fireEvent.click(reopened.getByRole('tab',{name:'接线'}));await openModel(reopened,FIRST);
+  expect((reopened.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('32768');
 });
 
 it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens and reverses only the persisted budget patch', async () => {

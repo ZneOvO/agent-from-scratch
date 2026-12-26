@@ -17,7 +17,7 @@ it('带关号：那几关的长测试也跑，没牵到的也跑；别的关照�
   const picked = pickTests({ changed: [level06], affected: [short, page06, walk, coding], levels: [6] });
   expect(picked.skipped).toEqual([coding]); expect(picked.run).toEqual(expect.arrayContaining([short, page06, walk, long06]));
   expect(picked.run).toHaveLength(new Set([short, ...Object.keys(LONG_TESTS).filter(file => LONG_TESTS[file]!.includes(6))]).size);
-  expect(pickTests({ changed: ['README.md'], affected: [], levels: [11] }).run).toEqual(['tests/integration/level11-demo.test.ts']);
+  expect(pickTests({ changed: ['README.md'], affected: [], levels: [11] }).run).toEqual(['tests/integration/level11-demo.test.ts', 'apps/web/tests/level-11-modules.test.tsx']);
 });
 it('自己新加的、直接改过的长测试一定跑，不带关号也跑', () => {
   const added = 'apps/web/tests/modules-level-07.test.tsx';

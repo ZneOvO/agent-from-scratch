@@ -143,9 +143,9 @@ button.course-demo { width: 100%; height: auto; border: 0; border-top: 1px solid
  * The rule is now scoped to them (at zero specificity, so their own CSS still wins)
  * and goes away when each screen is rebuilt.
  */
-:where(.tutorial-topics, .session-tabs, .session-model-connections) button { display: grid; grid-template-columns: 28px 1fr; width: 100%; margin-bottom: 10px; padding: 15px 12px; border-color: transparent; background: transparent; text-align: left; }
-:where(.tutorial-topics, .session-tabs, .session-model-connections) button span { grid-row: span 2; color: var(--ink-muted); font-size: 12px; }
-:where(.tutorial-topics, .session-tabs, .session-model-connections) button small { grid-column: 2; }
+:where(.tutorial-topics, .session-tabs) button { display: grid; grid-template-columns: 28px 1fr; width: 100%; margin-bottom: 10px; padding: 15px 12px; border-color: transparent; background: transparent; text-align: left; }
+:where(.tutorial-topics, .session-tabs) button span { grid-row: span 2; color: var(--ink-muted); font-size: 12px; }
+:where(.tutorial-topics, .session-tabs) button small { grid-column: 2; }
 
 /* ---------- Completion reward ---------- */
 .completion-reward { margin: 18px 0 0; padding: 22px; border: 1px solid transparent; border-radius: var(--radius-xl); background: var(--success-soft); }

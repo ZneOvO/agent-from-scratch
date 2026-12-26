@@ -1,11 +1,8 @@
-// 第九关页面上的三样东西：设置里的两组项目工具、“对照”每边多出来的三块、作品里的保管费回复。
+// 第九关页面上的两样东西：“对照”每边多出来的三块、作品里的保管费回复。
 // 项目页在 ProjectPanel.tsx，权限页在 PermissionsPanel.tsx，确认卡在 PermissionCard.tsx。
-import { useState } from 'react';
 import { permissionRequestText } from '@agent-learning/contracts';
-import type { ProjectTool, SessionArchive, SolutionSpec, ToolDeclaration } from '@agent-learning/contracts';
-import {
-  CODING_PROMPT, PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, projectToolEnabled, withProjectToolDeclaration, withProjectToolEnabled
-} from '../../../../../../packages/levels/src/coding-level';
+import type { SessionArchive } from '@agent-learning/contracts';
+import { CODING_PROMPT } from '../../../../../../packages/levels/src/coding-level';
 import { withAddedPermissionRules } from '../../../../../../packages/levels/src/permission-settings';
 import { lastTests, permissionRulesAdded, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
@@ -17,34 +14,6 @@ import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { Inline } from './ProjectPanel';
 import { projectChanges } from './project-view';
 import { checkupLine, checkupTrouble, deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
-
-type Change = (next: (solution: SolutionSpec) => SolutionSpec) => void;
-const PARAMETERS: Readonly<Record<ProjectTool, string>> = { list_files: '没有参数', read_file: 'path', run_tests: '没有参数', edit_file: 'path、old_text、new_text', delete_file: 'path' };
-const USE: Readonly<Record<ProjectTool, string>> = { list_files: '列出项目里有哪些文件', read_file: '读一个文件', run_tests: '跑一遍测试，拿回哪几条没过', edit_file: '把文件里的一段换成新的', delete_file: '删掉一个文件' };
-const COUNT: Readonly<Record<number, string>> = { 2: '两', 3: '三' };
-
-/** 设置里的一组项目工具：“填入示例”填好用途，“保存工具定义”一起存，再一起勾上。名称和参数固定，用途可以改（细案第九节任务 1、2）。 */
-function ProjectToolGroupSettings({ title, tools, solution, disabled, onChange }: { title: string; tools: readonly ProjectTool[]; solution: SolutionSpec; disabled: boolean; onChange: Change }) {
-  const [descriptions, setDescriptions] = useState<Record<string, string>>(() => Object.fromEntries(tools.map(tool => [tool, projectToolDeclaration(solution, tool)?.function.description ?? ''])));
-  const declaration = (tool: ProjectTool): ToolDeclaration => { const example = PROJECT_TOOL_EXAMPLES[tool]; return { ...structuredClone(example), function: { ...structuredClone(example.function), description: (descriptions[tool] ?? '').trim() } }; };
-  const allDeclared = tools.every(tool => !!projectToolDeclaration(solution, tool)), allOn = allDeclared && tools.every(tool => projectToolEnabled(solution, tool)), these = `这${COUNT[tools.length] ?? tools.length}样`;
-  return <fieldset className="read-skill-settings" disabled={disabled}>
-    <legend>工具定义：{title}</legend>
-    {tools.map(tool => <div key={tool}>
-      <p><strong>{tool}</strong>：{USE[tool]}。参数：{PARAMETERS[tool]}。{projectToolDeclaration(solution, tool) ? '已保存。' : '还没保存。'}</p>
-      <label className="field">{tool} 的用途<textarea rows={2} value={descriptions[tool] ?? ''} onChange={event => { const value = event.target.value; setDescriptions(current => ({ ...current, [tool]: value })); }} /></label>
-    </div>)}
-    <div className="actions">
-      <button type="button" onClick={() => setDescriptions(Object.fromEntries(tools.map(tool => [tool, PROJECT_TOOL_EXAMPLES[tool].function.description ?? ''])))}>填入示例</button>
-      <button type="button" className="primary" disabled={tools.some(tool => !(descriptions[tool] ?? '').trim())} onClick={() => onChange(current => tools.reduce((next, tool) => withProjectToolDeclaration(next, tool, declaration(tool)), current))}>保存工具定义</button>
-    </div>
-    <label className="compaction-check"><input type="checkbox" checked={allOn} disabled={!allDeclared} onChange={event => { const on = event.target.checked; onChange(current => tools.reduce((next, tool) => withProjectToolEnabled(next, tool, on), current)); }} />在执行工具里勾上{these}</label>
-  </fieldset>;
-}
-/** 这一轮能配的几组：任务 1 起“看程序的三样”，任务 2 起再加“改程序的两样”。 */
-export function ProjectToolsSettings({ round, solution, disabled, onChange }: { round: number; solution: SolutionSpec; disabled: boolean; onChange: Change }) {
-  return <>{PROJECT_TOOL_GROUPS.filter(group => round >= group.round).map(group => <ProjectToolGroupSettings key={`${group.id}-${JSON.stringify(group.tools.map(tool => projectToolDeclaration(solution, tool) ?? null))}`} title={group.title} tools={group.tools} solution={solution} disabled={disabled} onChange={onChange} />)}</>;
-}
 
 /** 一条请求一行：“改 tests/test_station.py：被权限拒绝，命中规则……”。 */
 const requestLine = (request: ProjectRequest) => `${permissionRequestText(request)}：${requestOutcomeText(request)}`;

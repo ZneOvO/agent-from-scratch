@@ -172,7 +172,7 @@ describe('演示回放：第十关', () => {
 
   it('导入加五个任务里，除了只写字的步骤，每一步都有“帮我做这一步”', () => {
     for (const task of levelTenGuide.tasks) for (const step of [...task.steps, ...levelTenGuide.repairs]) {
-      if (!step.done && !step.wire && !step.trial && !step.look && step.id !== 'finish') continue;
+      if (!step.done && !step.connect && !step.trial && !step.look && step.id !== 'finish') continue;
       expect(sessionHelp(step), `${task.title} ${step.id}`).not.toBeNull();
     }
     const step = (task: number, id: string) => sessionHelp(levelTenGuide.tasks[task]!.steps.find(item => item.id === id)!);

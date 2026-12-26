@@ -26,7 +26,7 @@ describe('打勾', () => {
       { id: 'visit', text: '双击“答复处理”，进去看看，再回来', hint: '', ...moduleStep({ does: 'enter', module: 'answer', back: true }) },
       { id: 'finish', text: '收好信', hint: '', done: now => now.finished },
     ] }, { title: '下一件', stamp: '', round: 1, opens: [], page: 'kernel', teach: '', steps: [{ id: 'finish', text: '收好信', hint: '', done: now => now.finished }] }] };
-  const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition: { topics: [] } as unknown as SessionLevelDefinition, round: 1, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
+  const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition: { topics: [] } as unknown as SessionLevelDefinition, round: 1, archive: null, archives: [], solution, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
   const current = (change: Partial<SessionGuideNow>) => { const view = sessionGuideView(level, { task: 1, looked: [], skipped: [], finished: false }, now(change)); return view.steps[view.at]?.step.id ?? 'done'; };
 
   it('收好了打勾；进去还不算，出来了才往下走；去接线页做，替做的就是这一样', () => {

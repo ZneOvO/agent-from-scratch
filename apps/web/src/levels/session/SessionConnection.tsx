@@ -14,7 +14,7 @@ import type { StartConfiguration } from '../../workspace/session-db';
 import { canvasConnectionApi } from '../../credentials/connection-controller';
 import type { CanvasConnectionController } from '../../credentials/connection-controller';
 import '../../workspace/component-details/component-details.css';
-import { componentNames } from '../../editor/loop/names';
+import { componentNames } from '../../editor/session-canvas/names';
 import { HelpTip } from '../../ui/HelpTip';
 import { useShowDevInfo } from '../../ui/dev-info';
 import { Done } from '../../ui/Done';

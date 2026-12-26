@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, LimitSpec, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, CanvasModule, JsonObject, JsonValue, LimitSpec, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -27,12 +27,6 @@ export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissi
 export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
 /** 这个任务里记下来的：看过的地方，和模块进去过、出来过。换到下一个任务一起清掉。 */
 export type SessionSeen = SessionSight | ModuleMark;
-export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
-/**
- * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
- * 写 node 指定组件；学习者从第四关带来的组件标识不固定，写 kind 认组件种类，except 排除同种类的别的组件。
- */
-export type SessionWireTarget = string | { readonly node?: string; readonly kind?: string; readonly except?: readonly string[]; readonly port: string };
 /** 第七、八、九关在“工具定义”里加的工具。 */
 export type SessionHelpTool = 'read_skill' | 'remember' | 'revise' | 'forget' | ProjectTool;
 /**
@@ -50,8 +44,7 @@ export type SessionHelp =
   | { readonly does: 'skills' }
   | { readonly does: 'enable'; readonly tools: readonly SessionHelpTool[] }
   | { readonly does: 'compact' } | { readonly does: 'undo' } | { readonly does: 'try'; readonly index: number } | { readonly does: 'choose' }
-  | { readonly does: 'wire'; readonly wire: readonly SessionWireTarget[] }
-  // 新画布：从组件箱拿出来，接好这一步。已经拿出来、还闲着的先用。
+  // 从组件箱拿出来，接好这一步。已经拿出来、还闲着的先用。
   | { readonly does: 'connect'; readonly connect: SessionConnect }
   | { readonly does: 'look'; readonly sight: SessionSight }
   /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
@@ -81,10 +74,6 @@ export interface SessionGuideNow {
   readonly solution: SolutionSpec | null;
   /** 现在的运行上限。评测认“是不是现在的方案做的”，方案和它一起看（第五关任务 6）。 */
   readonly limits?: LimitSpec;
-  /** 这一轮还没接上的端口，就是接线页标着要接的那些。 */
-  readonly pending: readonly SessionPortRef[];
-  /** 接线页右边“需要修改”里点到名字的组件。 */
-  readonly fixes: readonly string[];
   /** 这个任务里打开过的地方（模块进去过、出来过也记在一起），和跳过的步骤。 */
   readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
   /** 这个任务里预演过的几件，写法见 previewKey。 */
@@ -103,8 +92,8 @@ export interface SessionGuideNow {
   readonly project?: SessionProjectNow | null;
   /** 第十一关：练习时每次上午、下午判的那几条，每次彩排的判定八条，最近一轮评测。还没读到是 null。 */
   readonly anniversary?: SessionAnniversaryNow | null;
-  /** 画布上收着的模块，只在画面上，不在方案里。不写就是一个都没收。第十一关的老接线页给的是它自己合的组，不算模块。 */
-  readonly groups?: readonly (CanvasModule | EditorGroup)[];
+  /** 画布上收着的模块，只在画面上，不在方案里。不写就是一个都没收。 */
+  readonly groups?: readonly CanvasModule[];
   /** 从前一关带进来时就接好的几步（workspace/session-start 记的）。不写就当全接好过。 */
   readonly carried?: readonly string[];
 }
@@ -144,9 +133,7 @@ export interface SessionGuideStep {
   readonly more?: readonly [summary: string, text: string];
   /** 步骤上的“去……”按钮：打开哪一页。 */
   readonly go?: SessionPage;
-  /** 接线的一步：要接的组件和端口。它们都接上、“需要修改”里也没有它们，这一步就打勾；做这一步时这些端口发亮。 */
-  readonly wire?: readonly SessionWireTarget[];
-  /** 新画布上接线的一步：效果接出来就打勾，用的是哪一张卡不管（./wiring-help.ts）。 */
+  /** 接线的一步：效果接出来就打勾，用的是哪一张卡不管（./wiring-help.ts）。 */
   readonly connect?: SessionConnect;
   /**
    * 先照现在的样子跑一次：不核对，跑出什么都算做到，可以跳过，跑过或跳过就打勾，记下来留给后面对照。
@@ -160,8 +147,8 @@ export interface SessionGuideStep {
   readonly ofTrial?: string;
   /**
    * 看的一步，看过才打勾。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。
-   * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、小本子），打开过，关上才算；
-   * 写了 tries 的，写着的几件都预演过，同时写了 done 的 done 也要成立；“写死检查”“一键试那一组”，点过就算。
+   * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、小本子、写死检查），打开过，关上才算；
+   * 写了 tries 的，写着的几件都预演过，同时写了 done 的 done 也要成立；“一键试那一组”，点过就算。
    */
   readonly look?: SessionSight;
   readonly bubble?: SessionBubble;
@@ -252,38 +239,8 @@ export function practisedByAll(now: SessionGuideNow, round: number): boolean {
 export function sessionOfTopic(now: Pick<SessionGuideNow, 'archives'>, topic: string): SessionArchive | null {
   return now.archives.filter(archive => archive.session.topic === topic).sort((a, b) => b.reports.length - a.reports.length)[0] ?? null;
 }
-/**
- * 这一轮还没接上的端口：作用域标着要接的，去掉这一轮参考方案也空着的输入（故意不接的可选端口不算要做）；
- * 再加上参考方案接了线、现在一条线都没有的出口和入口：作用域不一定标出来（第五关只标输入），引导要知道执行线接了没有。
- * 方案特别、算不出参考方案时，照作用域的原样。
- */
-export function guidePendingPorts(definition: SessionLevelDefinition, solution: SolutionSpec, round: number): readonly SessionPortRef[] {
-  const pending = definition.scope(solution, round).pendingPorts;
-  try {
-    const reference = definition.reference(solution, round).agents[0]!.flow, flow = solution.agents[0]!.flow, placed = new Set(flow.nodes.map(node => node.id));
-    const inputs = pending.filter(port => port.kind !== 'input' || reference.nodes.find(node => node.id === port.nodeId)?.inputs[port.port]);
-    const exits = reference.edges.filter(edge => placed.has(edge.from) && !flow.edges.some(item => item.from === edge.from && item.exit === edge.exit)).map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }));
-    const entries = reference.edges.filter(edge => placed.has(edge.to) && !flow.edges.some(item => item.to === edge.to)).map(edge => ({ nodeId: edge.to, kind: 'entry' as const, port: 'enter' }));
-    const key = (port: SessionPortRef) => `${port.nodeId}:${port.kind}:${port.port}`, seen = new Set(inputs.map(key));
-    return [...inputs, ...[...exits, ...entries].filter(port => !seen.has(key(port)) && (seen.add(key(port)), true))];
-  } catch { return pending; }
-}
-/** 这个端口是不是这一步要接的。 */
-export function wireTargets(now: Pick<SessionGuideNow, 'solution'>, wire: readonly SessionWireTarget[], port: SessionPortRef): boolean {
-  const kind = now.solution?.agents[0]?.flow.nodes.find(node => node.id === port.nodeId)?.kind;
-  return wire.some(target => typeof target === 'string' ? target === port.nodeId : target.port === port.port && (target.node ? target.node === port.nodeId : target.kind === kind && !target.except?.includes(port.nodeId)));
-}
-/**
- * 接线的一步做完没有：写了标识的组件已经放上了，要接的端口都接上了，这些组件也不在“需要修改”里。
- * 新组件要等先照旧跑的那次跑完才放上；还没放的时候没有要接的端口，不能因此算接好。
- */
-export const wiredUp = (now: SessionGuideNow, wire: readonly SessionWireTarget[]): boolean => {
-  const nodes = now.solution?.agents[0]?.flow.nodes ?? [];
-  const placed = wire.every(target => { const id = typeof target === 'string' ? target : target.node; return !id || nodes.some(node => node.id === id); });
-  return placed && !now.pending.some(port => wireTargets(now, wire, port)) && !now.fixes.some(node => wire.includes(node));
-};
 /** 判断模块的步骤要看的：画布上收着的模块，和这个任务里记下的几样。 */
-export const moduleSight = ({ groups = [], looked }: Pick<SessionGuideNow, 'groups' | 'looked'>): ModuleSight => ({ groups: groups.filter((item): item is CanvasModule => 'module' in item), marks: looked });
+export const moduleSight = ({ groups = [], looked }: Pick<SessionGuideNow, 'groups' | 'looked'>): ModuleSight => ({ groups, marks: looked });
 /**
  * “收成模块”“进到模块里”两种步骤：去接线页做，替做什么，怎样算做到。id、文字和提示各关自己写，例如
  * { id: 'collect', text: '把回信以后的几样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'answer' }) }。
@@ -426,7 +383,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const along = (step: SessionGuideStep) => alone && step.look === 'compare' ? NOTHING_TO_COMPARE : skippedTrial(step.ofTrial) ? NOTHING_TO_SEE : null;
   const tick = (step: SessionGuideStep) => !undone(step) && (did || !!along(step) || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
-      : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
+      : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
     || gone(moduleHelp(step.help)));
   const complete = result && task.steps.every(tick);
   // 条件还没到时，前面任务做好的东西缺了，就先补上。

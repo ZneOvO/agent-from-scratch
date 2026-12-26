@@ -55,7 +55,7 @@ describe('任务完成看跑出来的结果', () => {
 });
 
 describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了，就打勾', () => {
-  const given = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec) => { const now = { definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, limits: level.limits(6, SESSION_LEGACY_BUDGET), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false } as SessionGuideNow; return levelFiveGuide.tasks[5]!.steps[0]!.done!(now) || (levelFiveGuide.tasks[5]!.steps[0]!.hintNow!(now) ?? false); };
+  const given = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec) => { const now = { definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, limits: level.limits(6, SESSION_LEGACY_BUDGET), looked: [], skipped: [], trials: {}, passed: false, finished: false } as SessionGuideNow; return levelFiveGuide.tasks[5]!.steps[0]!.done!(now) || (levelFiveGuide.tasks[5]!.steps[0]!.hintNow!(now) ?? false); };
   it('排队接着做的、分两次做的都算；只做了一份、A 做的、改过接线以后都不算；做完才轮到选作品', async () => {
     const whole = sessionSolution(5), changed = rewire(whole, ({ to }) => to('session-read-tool', 'empty', 'round-append-tool'));
     const one = await open(whole, [], {}, 'timetable'); await one.run(); expect(given(one, whole)).toBe(false);
@@ -72,7 +72,7 @@ describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了�
     const a = (await page.control.create('A', 'mailing')).agentSessionId, b = (await page.control.create('B', 'timetable')).agentSessionId, archives = () => page.control.getSnapshot().archives;
     const both = async (id: string, maxModelCalls = 6) => { queue = true; await page.control.select(id); await page.runTask(await page.configure(whole, { maxModelCalls }), '练习卷', id); };
     /** 任务 6 现在轮到哪一步：叫什么、怎么说、替做跑哪位的。 */
-    const at = (maxModelCalls = 6) => { const now = { definition: level, round: 5, archive: null, archives: archives(), solution: whole, limits: level.limits(maxModelCalls, SESSION_LEGACY_BUDGET), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] } as SessionGuideNow, view = sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now), { step, hint } = view.steps[view.at]!; return [step.id, hint, step.help?.does === 'run' ? step.help.topic : null, view.steps.length]; };
+    const at = (maxModelCalls = 6) => { const now = { definition: level, round: 5, archive: null, archives: archives(), solution: whole, limits: level.limits(maxModelCalls, SESSION_LEGACY_BUDGET), looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] } as SessionGuideNow, view = sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now), { step, hint } = view.steps[view.at]!; return [step.id, hint, step.help?.does === 'run' ? step.help.topic : null, view.steps.length]; };
     await both(a); expect(at()).toEqual(['run-b', '切到 B，和刚才在 A 上一样。', 'timetable', 3]); await both(b); expect(at()).toEqual(['deliver', '', null, 3]);
     // 最多叫几次从 6 改成 5：那几次的配置指纹对不上了，评测不收，这里也不算。
     const print = async (maxModelCalls: number) => (await page.configure(whole, { maxModelCalls })).configurationFingerprint, saved = archives().flatMap(archive => archive.evidence.map(item => item.envelope.payload.configurationFingerprint));
@@ -84,7 +84,7 @@ describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了�
   });
   it('B 先做好了，只有 A 的旧了，或者 A 是新建的：只说 A 的，做完就能选作品', async () => {
     const whole = sessionSolution(5), b = await open(whole, [], { 1: queued }, 'timetable'), old = await b.page.control.create('A', 'mailing'); await b.run();
-    const at = () => { const now = { definition: level, round: 5, archive: null, archives: b.archives(), solution: whole, limits: level.limits(6, SESSION_LEGACY_BUDGET), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] } as SessionGuideNow, view = sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now); return [view.steps[view.at]!.step.id, view.steps[view.at]!.hint, view.steps.filter(item => item.done).map(item => item.step.id)]; };
+    const at = () => { const now = { definition: level, round: 5, archive: null, archives: b.archives(), solution: whole, limits: level.limits(6, SESSION_LEGACY_BUDGET), looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] } as SessionGuideNow, view = sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now); return [view.steps[view.at]!.step.id, view.steps[view.at]!.hint, view.steps.filter(item => item.done).map(item => item.step.id)]; };
     expect(at()).toEqual(['redo-a', '两位客人的都要交，A 里还没有能交的卷子。', ['run-b']]);
     const less = await b.page.configure(whole, { maxModelCalls: 5 }); await b.page.runTask(less, '练习卷', old.agentSessionId); expect(at()[0]).toBe('redo-a');
   });
@@ -96,7 +96,7 @@ describe('先跑的那次发出去、没人看的那条：撤回只催到再开�
     const wire = sessionWire({ steps: [], beforeModel: async () => { calls++; if (calls <= 2) await page.control.submit(`第 ${calls} 次发的`, kind); if (calls === 2) seen.push(asks()); } }), page: SessionPage = await sessionPage({ wire, solution: before }); pages.push(page);
     const a = await page.control.create('A', 'mailing'), archives = () => page.control.getSnapshot().archives;
     /** 引导现在催不催撤回。 */
-    const asks = () => { const now = { definition: level, round: task, archive: archives()[0]!, archives: archives(), solution: after, pending: [], fixes: [], looked: [], skipped: [], trials: { [key]: { runId: first, text: '' } }, passed: false, finished: false } as SessionGuideNow; return !levelFiveGuide.tasks[task - 1]!.steps.find(step => step.id === 'withdraw')!.done!(now); };
+    const asks = () => { const now = { definition: level, round: task, archive: archives()[0]!, archives: archives(), solution: after, looked: [], skipped: [], trials: { [key]: { runId: first, text: '' } }, passed: false, finished: false } as SessionGuideNow; return !levelFiveGuide.tasks[task - 1]!.steps.find(step => step.id === 'withdraw')!.done!(now); };
     await page.runTask(await page.configure(before), '先跑一次', a.agentSessionId); const first = archives()[0]!.reports[0]!.runId; expect(asks()).toBe(true);
     await page.control.withdraw(archives()[0]!.inputs.find(input => input.kind === kind)!.inputId); expect(asks()).toBe(false);
     await page.runTask(await page.configure(after), '接好再跑', a.agentSessionId); expect(calls).toBeGreaterThanOrEqual(2); expect(seen).toEqual([false]); expect(asks()).toBe(false);
@@ -106,7 +106,7 @@ describe('先跑的那次发出去、没人看的那条：撤回只催到再开�
 describe('规则认不出的接法', () => {
   // 编号和组件都不是画布编出来的那一套：规则一步也认不出，可是它管用。
   const strange = sessionKernelFixture();
-  const situation = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec): SessionGuideNow => ({ definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, pending: [], fixes: [], looked: [], skipped: [], trials: { next: { skipped: true } }, passed: false, finished: false });
+  const situation = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec): SessionGuideNow => ({ definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, looked: [], skipped: [], trials: { next: { skipped: true } }, passed: false, finished: false });
   it('几条岔路都真的走过、都有效果，才算做成，接线的步骤跟着打勾；换了接法就不认了', async () => {
     expect(Object.values(sessionSteps(strange.agents[0]!.flow)).some(Boolean)).toBe(false);
     const page = await open(strange, [READ, { text: '答一' }, { text: '答二' }], { 1: heard('取资料时补的'), 2: heard('回信时补的'), 3: queued });

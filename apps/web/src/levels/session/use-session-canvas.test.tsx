@@ -19,7 +19,7 @@ const moved = (state: CanvasEditorState, x: number): CanvasEditorState => ({ ...
 function mount(allowed = true) {
   const draft = { solution, editorState: { fieldValues: { [SESSION_CANVAS_FIELD]: start } } } as unknown as Draft, stored: CanvasEditorState[] = [], gate = { allowed };
   const save = vi.fn((view: CanvasEditorState) => { if (gate.allowed) stored.push(view); return gate.allowed; });
-  const hook = renderHook(({ writable }) => useSessionCanvas({ enabled: true, draft, writable, save })!, { initialProps: { writable: allowed } });
+  const hook = renderHook(({ writable }) => useSessionCanvas({ draft, writable, save }), { initialProps: { writable: allowed } });
   const change = (next: CanvasEditorState, saved = false) => act(() => hook.result.current.change(next, saved));
   return { stored, save, gate, change, state: () => hook.result.current.state, allow: (writable: boolean) => { gate.allowed = writable; hook.rerender({ writable }); }, wait: (ms: number) => act(() => { vi.advanceTimersByTime(ms); }), leave: (name: 'beforeunload' | 'pagehide') => act(() => { window.dispatchEvent(new Event(name)); }), hook };
 }

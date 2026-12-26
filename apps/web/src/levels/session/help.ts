@@ -1,15 +1,15 @@
-// 演示里会话关（第 5–10 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
+// 演示里会话关（第 5–10 关）的“帮我做这一步”：这一步替学习者做什么。只有规则，不画界面，不发请求。
 // 规矩照第一关（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，填工具定义直接填示例，要输入的直接用示例文字。
 // 页面怎么做见 ./SessionWorkspace.tsx 里的 stepHelp。
 import { DELEGATE_DESCRIPTION, PROJECT_TOOL_NAMES, SUBAGENT_LIMITS } from '@agent-learning/contracts';
-import type { CompactionRecord, EdgeSpec, HelperCard, Message, ProjectTool, SolutionSpec } from '@agent-learning/contracts';
+import type { CompactionRecord, HelperCard, Message, ProjectTool, SolutionSpec } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkill } from '../../../../../packages/levels/src/skills-level';
 import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryTool } from '../../../../../packages/levels/src/memory-level';
 import { withProjectTool } from '../../../../../packages/levels/src/coding-level';
 import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
 import { sameCompactionOptions } from './trial-columns';
-import type { SessionGuideNow, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
+import type { SessionGuideNow, SessionGuideStep, SessionHelp, SessionHelpTool } from './guide';
 import { readerIndex, withExamples, withRestoredExamples } from './level-10/helpers-view';
 import { delegateDeclaration, withDelegateDeclaration, withDelegateOn } from './level-10/SubagentsLesson';
 
@@ -22,46 +22,12 @@ export function sessionHelp(step: SessionGuideStep, now?: SessionGuideNow | null
   // 又要改设置、又要预演的一步：设置改好了，剩下的就是替他试。
   if (step.tries && step.look && now && step.done?.(now)) return { does: 'look', sight: step.look };
   if (step.help) return (step.help.does === 'run' || step.help.does === 'stop') && !step.help.letter && letter ? { ...step.help, letter } : step.help;
-  if (step.wire) return { does: 'wire', wire: step.wire };
   if (step.connect) return { does: 'connect', connect: step.connect };
   if (step.trial) return { does: 'run', ...step.trial.topic ? { topic: step.trial.topic } : {}, ...letter ? { letter } : {} };
   if (step.look) return { does: 'look', sight: step.look };
   if (step.id === 'deliver') return { does: 'deliver' };
   if (step.id === 'finish') return { does: 'finish' };
   return null;
-}
-
-const sameExit = (a: EdgeSpec, b: EdgeSpec) => a.from === b.from && a.exit === b.exit;
-/** 一个出口只接一条线：参考方案里这个出口接哪，就改接到哪。 */
-function putEdge(edges: EdgeSpec[], edge: EdgeSpec) {
-  const at = edges.findIndex(item => sameExit(item, edge));
-  if (at < 0) edges.push(structuredClone(edge)); else edges[at] = structuredClone(edge);
-}
-/**
- * 照这一轮的参考方案，把这一步要接的一组接上，别的不动。
- * 写标识的：这个组件的输入照参考方案填，碰到它的执行线（从它出去的、接进它的）照参考方案接；参考方案从它开始，起点也改成它。
- * 写端口的：认出来的每个组件，这个输入照参考方案填；这个出口照参考方案接。参考方案里这里空着，就不动。
- * 别的组件上引用它输出的输入不跟着接：那是后面某一步的事，替做一步不能把后面几步一起做了。
- */
-export function wireFromReference(current: SolutionSpec, reference: SolutionSpec, wire: readonly SessionWireTarget[]): SolutionSpec {
-  const next = structuredClone(current), flow = next.agents[0]!.flow, model = reference.agents[0]!.flow;
-  for (const target of wire) {
-    if (typeof target === 'string') {
-      const wanted = model.nodes.find(node => node.id === target);
-      if (!wanted) continue;
-      const node = flow.nodes.find(item => item.id === target);
-      if (node) node.inputs = structuredClone(wanted.inputs); else flow.nodes.push(structuredClone(wanted));
-      for (const edge of model.edges) if (edge.from === target || edge.to === target) putEdge(flow.edges, edge);
-      if (model.entryNodeId === target) flow.entryNodeId = target;
-      continue;
-    }
-    for (const node of flow.nodes.filter(item => target.node ? item.id === target.node : item.kind === target.kind && !target.except?.includes(item.id))) {
-      const input = model.nodes.find(item => item.id === node.id)?.inputs[target.port];
-      if (input) node.inputs[target.port] = structuredClone(input);
-      for (const edge of model.edges) if (edge.from === node.id && edge.exit === target.port) putEdge(flow.edges, edge);
-    }
-  }
-  return next;
 }
 
 /** 把工具加进来：没写过就用示例的定义，和双击“工具定义”点“加进来”一样。他自己写过用途的不改。 */

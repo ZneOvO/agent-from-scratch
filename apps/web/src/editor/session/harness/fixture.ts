@@ -4,7 +4,7 @@ import { compile } from '../../../../../../packages/authoring/src';
 import { fixtureRules } from '../../../../../../packages/authoring/fixtures';
 import { sessionKernelFixture, sessionFixtureInput, sessionFixtureLimits } from '../../../../../../packages/authoring/fixtures/session';
 import type { DraftSolution } from '@agent-learning/contracts';
-import type { Port } from '../../loop/adapter';
+import type { Port } from '../../session-canvas/connect';
 import type { SessionEditScope } from '../adapter';
 export const registry = createCapabilityRegistry();
 export const fixture = sessionKernelFixture;
@@ -15,7 +15,7 @@ export function scopeFor(solution: DraftSolution, round: number): SessionEditSco
     const d = registry.getDefinition(n.kind, n.version)!;
     return [{ nodeId: n.id, kind: 'entry' as const, port: 'enter' }, ...d.exits.map(port => ({ nodeId: n.id, kind: 'exit' as const, port })), ...d.inputs.map(p => ({ nodeId: n.id, kind: 'input' as const, port: p.name })), ...d.outputs.map(p => ({ nodeId: n.id, kind: 'output' as const, port: p.name }))];
   });
-  return { visibleNodeIds: nodes.map(n => n.id), editablePorts: ports, pendingPorts: ports.filter(p => p.kind === 'input' && registry.getDefinition(nodes.find(n => n.id === p.nodeId)!.kind, nodes.find(n => n.id === p.nodeId)!.version)!.inputs.some(input => input.name === p.port && input.required)) };
+  return { visibleNodeIds: nodes.map(n => n.id), editablePorts: ports };
 }
 export function project(solution: DraftSolution) {
   const rules = fixtureRules(true);

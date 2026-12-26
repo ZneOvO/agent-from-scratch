@@ -1,4 +1,5 @@
-// 第十关的接线页，在真的浏览器里量（1920×1080）：外面十一样，点“整理”以后一屏看得全，字不小于 60%；四个模块逐个双击进去，里面也一样，谁也不压着谁。
+// 第十、十一关的接线页，在真的浏览器里量（1920×1080）：外面十一样，点“整理”以后一屏看得全，字不小于 60%；四个模块逐个双击进去，里面也一样，谁也不压着谁。
+// 第十一关不点“整理”，一打开就这样；工具条最右边多一个“写死检查”，没被引导盖住，点开就查。
 import type { Page } from '@playwright/test';
 import { openDemo, toWiring } from './by-hand';
 import { intoModule, outOfModule } from './session-page';
@@ -17,11 +18,13 @@ const measure = (page: Page) => page.evaluate(() => {
   };
 });
 
-test('第十关：外面十一样，四个模块里面，点“整理”以后都一屏看得全，字不小于 60%', async ({ page, model }) => {
-  await openDemo(page, 'subagents'); await toWiring(page);
-  const fits = async (where: string, count: number) => { await button(page, '整理布局').click(); await page.waitForTimeout(600); const now = await measure(page); expect(now.zoom, where).toBeGreaterThanOrEqual(0.6); expect(now, where).toMatchObject({ count, hidden: [], crowded: [] }); };
+for (const [name, levelId, tidy] of [['第十关：外面十一样，四个模块里面，点“整理”以后', 'subagents', true], ['第十一关：一打开就是十一样，进四个模块里看', 'integrated', false]] as const) test(`${name}都一屏看得全，字不小于 60%`, async ({ page, model }) => {
+  await openDemo(page, levelId); await toWiring(page);
+  const fits = async (where: string, count: number) => { if (tidy) await button(page, '整理布局').click(); await page.waitForTimeout(600); const now = await measure(page); expect(now.zoom, where).toBeGreaterThanOrEqual(0.6); expect(now, where).toMatchObject({ count, hidden: [], crowded: [] }); };
   await fits('外面', 11);
   // 里面几样，加上两边的输入块、输出块。
   for (const [module, count] of [['context', 7 + 1], ['tools', 6 + 4], ['answer', 4 + 4], ['compaction', 4 + 3]] as const) { await intoModule(page, module); await fits(module, count); await outOfModule(page); }
+  const check = button(page, '写死检查'); await expect(check).toHaveCount(tidy ? 0 : 1);
+  if (!tidy) { await check.click(); const shown = page.locator('dialog.session-dialog[open]'); await expect(shown).toContainText('没找到只在一份题里成立的话。'); await shown.getByRole('button', { name: '关闭' }).click(); await expect(shown).toHaveCount(0); }
   expect(model.requests).toHaveLength(0);
 });

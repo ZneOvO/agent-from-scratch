@@ -30,7 +30,7 @@ export type ModuleSegment = z.infer<typeof ModuleSegmentSchema>;
  */
 export const CanvasModuleSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional(), module: ModuleKindSchema, segments: z.array(ModuleSegmentSchema).max(256).exactOptional() });
 export type CanvasModule = z.infer<typeof CanvasModuleSchema>;
-/** 随便合的一组。只有第十一关的老接线页（apps/web/src/editor/loop/）在用，等它换新画布时一起删。画布不合组了，旧存档里还可能有。 */
+/** 以前随便合的一组。现在不合组了，旧存档里还可能有：留着它才读得进来，读进来就丢掉（见下面 CanvasModulesSchema）。 */
 export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional() });
 export type EditorGroup = z.infer<typeof EditorGroupSchema>;
 /** 画布上收好的几个模块。存档里这一栏一直叫 groups。以前随便合的组读进来就丢掉，里面几张卡照样在画布上。 */

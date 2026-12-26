@@ -1,7 +1,7 @@
 // 会话页右边的上下文：教学窗口、现在用了多少、压缩、撤销、试两种设置。只有开了教学窗口的关卡才有。
 // 数字和“下一次叫她之前会不会先压缩”都来自 controller.contextStatus()，和运行时用的是同一套规则。
 // “最近一次运行，每次递给她多少”照存下的运行记录列：每次叫模型用了多少、半路在哪里压缩过。
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema, reasoningText } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
@@ -13,7 +13,6 @@ import type { CompactionAttempt, SessionContextStatus } from '../../local-backen
 import { CenterDialog } from '../../ui/CenterDialog';
 import { HelpTip } from '../../ui/HelpTip';
 import type { ContextLesson } from './page';
-import { sameCompactionOptions } from './trial-columns';
 import type { TrialColumn } from './trial-columns';
 import { lastSteppedRun, runSteps } from './run-steps';
 import { NO_INSTRUCTIONS } from './context-problems';
@@ -124,15 +123,4 @@ const THRESHOLDS = Array.from({ length: (CONTEXT_BOUNDS.maxThresholdPercent - CO
 /** 检查用量的一项设置。windowTokens 是这一关窗口多大，百分之几合多少 token 直接写出来。 */
 export function ThresholdField({ percent, windowTokens, disabled, onChange }: { percent: number; windowTokens: number; disabled: boolean; onChange(percent: number): void }) {
   return <label className="field"><span>阈值：用到多少就压缩<HelpTip topic="compactionThreshold" /></span><select aria-label="阈值：用到多少就压缩" disabled={disabled} value={percent} onChange={event => onChange(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(item => <option key={item} value={item}>窗口的 {item}%，{formatTokens(Math.floor(windowTokens * item / 100))} token</option>)}</select><small>窗口一共 {formatTokens(windowTokens)} token。剩下的那段，要放得下再读一份资料。</small></label>;
-}
-/** 老接线页（第七到第十一关换成画布以前）里的压缩设置和阈值。改了就写进方案。 */
-export function CompactionSettingsForm({ options, threshold, disabled, onSave }: { options: CompactionOptions; threshold: number | null; disabled: boolean; onSave(options: CompactionOptions, threshold: number | null): void }) {
-  // 先改在这里，点“保存设置”才写进方案：每次写方案都会锁住页面一下，边打字边写会打断输入。
-  const [value, setValue] = useState(options), [percent, setPercent] = useState(threshold);
-  const dirty = !sameCompactionOptions(value, options) || percent !== threshold;
-  return <section className="session-detail" aria-label="压缩设置"><h3>压缩设置</h3>
-    <CompactionFields value={value} disabled={disabled} onChange={patch => setValue(previous => ({ ...previous, ...patch }))} />
-    {percent !== null && <label className="field"><span>阈值：用到多少就压缩<HelpTip topic="compactionThreshold" /></span><select aria-label="阈值：用到多少就压缩" disabled={disabled} value={percent} onChange={event => setPercent(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(percent => <option key={percent} value={percent}>教学窗口的 {percent}%</option>)}</select></label>}
-    <button disabled={disabled || !dirty} onClick={() => onSave(value, percent)}>保存设置</button>{dirty && <small> 改了还没保存。</small>}
-  </section>;
 }

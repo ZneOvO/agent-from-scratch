@@ -15,22 +15,14 @@ export interface IntroPorts {
   readonly outputs: readonly { name: string; control?: boolean }[];
 }
 
-/** 画在画布上的关（第 1–8 关）：画布上看得见的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
+/** 画布上看得见的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
 export function teachingIntroPorts(kind: string, level: number): IntroPorts {
   const ports = CANVAS_COMPONENTS.find(item => item.kind === kind)?.ports.filter(port => port.name !== 'enter' && port.name !== 'next' && portTaught(kind, port, level)) ?? [];
   const pick = (direction: 'input' | 'output') => ports.filter(port => port.direction === direction).map(port => ({ name: port.name, control: port.type === 'control' }));
   return { inputs: pick('input'), outputs: pick('output') };
 }
-/** 还用老接线页的会话关（第 9 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
-export function sessionIntroPorts(definitions: readonly { id: string; inputs: readonly { name: string }[]; outputs: readonly { name: string }[]; exits: readonly string[] }[], kind: string): IntroPorts {
-  const definition = definitions.find(item => item.id === kind);
-  return {
-    inputs: definition?.inputs.map(port => ({ name: port.name })) ?? [],
-    outputs: [...definition?.outputs.map(port => ({ name: port.name })) ?? [], ...definition?.exits.filter(exit => exit !== 'next').map(exit => ({ name: exit, control: true })) ?? []],
-  };
-}
 
-/** 画布上的组件分两种样子：做事的，和只给数据的。还没上画布的几种（第 6 关起的），老接线图不分。 */
+/** 画布上的组件分两种样子：做事的，和只给数据的。 */
 const introRole = (kind: string) => !CANVAS_COMPONENTS.some(item => item.kind === kind) ? undefined : isDataOnlyKind(kind) ? 'data' : 'act';
 
 /** 示意图：组件在中间，左边是收的端口，右边是给的端口。只是画出来看，不能拖、不能接。 */

@@ -13,10 +13,9 @@ export { readArtifacts };
 
 export const levelFivePage: SessionLevelPage = {
   definition: sessionControlDefinition, number: 5,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'session-ab', 2: 'session-save-load', 3: 'session-save-load', 4: 'session-supplements', 5: 'session-next-task' },
   canvas: { from: '第四关', shelf: round => sessionShelf(round as SessionRound), opened: (solution, round) => sessionOpenedPorts(solution, round as SessionRound) },
-  inherited: '这是你第四关通过的方案，没有带上第四关的对话。',
   format: { fromRound: 4, title: '小测的格式', summary: FORMAT_SUMMARY, detail: topic => sessionArtifactFormat(topic === 'timetable' ? 'timetable' : 'mailing') },
   works: { read: readArtifacts, View: SessionArtifact },
   chat: {

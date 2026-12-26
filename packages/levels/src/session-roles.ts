@@ -319,7 +319,7 @@ export function finishSessionStep(solution: SolutionSpec, step: SessionStep): So
   const again = structuredClone(solution); clearCards(again.agents[0]!.flow, findSessionLoop(again.agents[0]!.flow)!);
   return SESSION_STEPS.filter(item => kept.includes(item) || item === step).reduce((all, item) => doStep(all, item, sides), again);
 }
-/** 自己拿的几张各在哪条路上：取完资料那条，还是回信那条。两条都在、都不在的不写。老接线页照它起名字。 */
+/** 自己拿的几张各在哪条路上：取完资料那条，还是回信那条。两条都在、都不在的不写。模型连接、作品卡上照它起名字。 */
 export function sessionCardRoutes(flow: FlowSpec): Record<string, 'tool' | 'answer'> {
   const loop = findSessionLoop(flow); if (!loop) return {};
   const { tool, answer } = survey(flow, loop), on = (routes: readonly Route[], id: string) => routes.some(route => route.steps.some(step => step.id === id));

@@ -1,3 +1,4 @@
+// 在方案上接一根线、断一根线、换一个条件。只改交进来的那一处，不替他补线。画布改方案（../session/adapter.ts）靠它。
 import type { CapabilityDefinition, DraftSolution, InputRef, JsonObject, PortDefinition } from '@agent-learning/contracts';
 import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { componentNames, endpointName } from './names';
@@ -8,16 +9,12 @@ export type Source = Port | { referenceId: string };
 export interface LoopScope {
   definitions: readonly CapabilityDefinition[];
   visibleNodeIds: readonly string[];
-  /** 建议的排列顺序。学习者自己排过的，以自己排的为准。不写就照方案里的顺序。 */
-  order?: readonly string[];
   /** Optional presentation subset; hidden endpoints cannot be selected or edited. */
   visiblePorts?: readonly Port[];
   /** Explicit edit allowlist. Omitting an endpoint makes it read-only. */
   editablePorts: readonly Port[];
-  pendingPorts?: readonly Port[];
   references?: readonly ReferenceSource[];
   predicates?: Readonly<Record<string, readonly { id: string; label: string; config: JsonObject }[]>>;
-  labels?: Readonly<Record<string, string>>;
 }
 export const portKey = (p: Port) => `${p.nodeId}:${p.kind}:${p.port}`;
 export const samePort = (a: Port, b: Port) => portKey(a) === portKey(b);
@@ -86,10 +83,4 @@ export function setPredicate(solution: DraftSolution, scope: LoopScope, nodeId: 
   const next = structuredClone(solution);
   next.agents[0]!.flow.nodes.find(n => n.id === nodeId)!.config = structuredClone(option.config);
   return next;
-}
-export function describeRef(ref: InputRef): string {
-  if (ref.kind === 'output') return `${ref.nodeId}.${ref.port}`;
-  if (ref.kind === 'state') return `历史状态 · ${ref.key}`;
-  if (ref.kind === 'input') return `运行输入 · ${ref.path.join('.')}`;
-  return `固定数据 · ${JSON.stringify(ref.value)}`;
 }

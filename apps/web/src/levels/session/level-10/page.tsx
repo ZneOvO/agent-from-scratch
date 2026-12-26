@@ -15,11 +15,10 @@ const { reader, fees, report } = HELPER_EXAMPLES;
 
 export const levelTenPage: SessionLevelPage = {
   definition: subagentsDefinition, number: 10,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'subagents-hire', 2: 'subagents-together', 3: 'subagents-failed', 4: 'subagents-split', 5: 'subagents-delivery' },
   // 这一关不用接线，组件箱里没有新的。
   canvas: { from: '第九关', shelf: () => ({}), opened: () => [], owns: () => false, tools: DELEGATE_OFFERS },
-  inherited: '这是您第九关通过的方案，带着读网页、读手册、记东西和改程序的工具，没有带上第九关的对话。',
   works: { read: readSubagentsWorks, View: SubagentsWorkView },
   side: ['helpers', 'changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, CompareExtra: SubagentsCompareExtra },

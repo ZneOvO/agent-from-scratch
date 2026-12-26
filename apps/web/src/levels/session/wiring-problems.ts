@@ -8,7 +8,7 @@ import { contextProblems, onward, TO_DONE } from './context-problems';
 import { moduleHolding, moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { collected, endText, moduleFaults } from './module-faults';
 import { selfWires, selfWireText } from '../guide/self-wire';
-import { loopDiagnosticText } from '../../editor/loop/names';
+import { loopDiagnosticText } from '../../editor/session-canvas/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 
 export interface WiringProblem {

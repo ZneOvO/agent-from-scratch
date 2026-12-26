@@ -15,9 +15,10 @@ import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
 import { notesDefinition, notesPackage, notesRule } from '../../../tests/fixtures/session-level/notes';
 
-const copy = (title: string): RoundCopy => ({ title, goal: `${title}的目标`, concept: ['为什么'], steps: [`${title}的步骤`], observe: '看什么', wiring: [], help: '提示' });
+const copy = (title: string): RoundCopy => ({ title, goal: `${title}的目标`, concept: ['为什么'], steps: [`${title}的步骤`], observe: '看什么', help: '提示' });
 const notesPage: SessionLevelPage = {
-  definition: notesDefinition, number: 6, rounds: { 1: copy('先存'), 2: copy('再读') }, tutorialTopics: {}, referenceLabels: {}, generalHelp: ['通用提示'], inherited: '这是你第五关通过的方案。', rewards: ['笔记'],
+  definition: notesDefinition, number: 6, rounds: { 1: copy('先存'), 2: copy('再读') }, tutorialTopics: {}, generalHelp: ['通用提示'], rewards: ['笔记'],
+  canvas: { from: '第五关', shelf: () => ({}), opened: () => [], owns: () => false },
   works: { read: archive => sessionOutputs(archive).map(output => ({ ...output, role: 'note' })), View: ({ value }) => <article>{value.raw}</article> },
 };
 const closes: (() => Promise<void>)[] = [];

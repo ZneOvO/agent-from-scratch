@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ComponentGraphic } from '../../apps/web/src/editor/sharedcanvas/ComponentGraphic.tsx';
 import { nodeGeometry } from '../../apps/web/src/editor/sharedcanvas/geometry.ts';
 import { componentAppearance, componentTitle, portName } from '../../apps/web/src/editor/sharedcanvas/visual-model.ts';
-import { componentNames } from '../../apps/web/src/editor/loop/names.ts';
+import { componentNames } from '../../apps/web/src/editor/session-canvas/names.ts';
 import { evidenceDirectory } from './evidence.mjs';
 import { levels, uiSourceCommit, sourceCommitOf, provenance, officialSources } from './content-data.mjs';
 
@@ -27,7 +27,7 @@ function wrap(s,max){const lines=[];let line='',used=0;for(const token of String
 const text=(s,x,y,size=21,color=C.ink,max=25,anchor='start')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${anchor}">${wrap(s,max).map((line,i)=>`<tspan x="${x}" dy="${i?size*1.4:0}">${esc(line)}</tspan>`).join('')}</text>`;
 const wire=(x1,y1,x2,y2,color=C.muted)=>`<path d="M${x1} ${y1}H${(x1+x2)/2}V${y2}H${x2}" fill="none" stroke="${color}" stroke-width="1.6"/><path d="M${x2-8} ${y2-3}L${x2} ${y2}L${x2-8} ${y2+3}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>`;
 function portList(specs){return specs.map(spec=>{const [name,type]=spec.slice(1).split(':');return{name,type,direction:spec[0]==='<'?'input':'output',required:false};});}
-/** Components that only exist in the session editor get their name from there. */
+/** Components that only exist on the session canvas get their name from there. */
 const editorTitle=kind=>componentTitle(kind)===kind?componentNames({agents:[{flow:{nodes:[{id:'node',kind}],edges:[]}}]}).node:undefined;
 function productNode(kind,specs,x,y,scale=1,title=editorTitle(kind)){
  const ports=portList(specs),g=nodeGeometry(ports,title),color=C[componentAppearance(kind).tone];

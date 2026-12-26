@@ -6,7 +6,7 @@ import type { Draft } from '@agent-learning/contracts';
 import { press } from './demo-walk';
 import { announce, find, help, through } from './modules-walk';
 
-const LEVELS = ['第一关', '第二关', '第三关', '第四关', '第五关', '第六关', '第七关', '第八关', '第九关', '第十关'];
+const LEVELS = ['第一关', '第二关', '第三关', '第四关', '第五关', '第六关', '第七关', '第八关', '第九关', '第十关', '第十一关'];
 const tab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 export const wiring = async () => { tab(/^接线/); await waitFor(() => expect(find('.session-wiring .canvas-node')).toBeTruthy()); };
 /** 做完了的任务，点“下一个任务”，直到最后一个任务里要评测的那一步。 */
@@ -23,7 +23,7 @@ const skipStory = () => { const button = document.querySelector('dialog.story-di
 export async function passInto(next: string, leave?: () => Promise<unknown>) {
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 60_000 }); skipStory(); await toDelivery();
   await press('帮我做这一步'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' })).findByRole('button', { name: '开始评测' }));
-  await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 }); await help('收好信');
+  await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 }); await help(/收好信|收工/.exec(await waitFor(() => { const said = /收好信|收工/.exec(announce())?.[0]; expect(said).toBeTruthy(); return said!; }))![0]);
   // 先放收尾的剧情，点掉了才出完成页。正在存的时候整页都点不动：等目录里下一关点得动了再点。
   const over = await waitFor(() => { skipStory(); return screen.getByRole('dialog', { name: '这一关通关了' }); }), at = LEVELS.indexOf(next); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[at]!.disabled).toBe(false));
   await leave?.(); fireEvent.click(within(over).getByRole('button', { name: `进入${next}` })); await screen.findByRole('region', { name: `${next}工作区` }, { timeout: 30_000 }); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); skipStory();

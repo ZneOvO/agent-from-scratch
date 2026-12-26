@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DraftSolutionSchema } from '@agent-learning/contracts';
-import { connect, describeRef, disconnect, setPredicate } from './adapter';
-import { compileTest, testScope, testSolution } from './harness/fixture';
+import { connect, disconnect, setPredicate } from './connect';
+import { compileTest, testScope, testSolution } from './harness/tool-loop';
 const source = { nodeId: 'execute', kind: 'output', port: 'results' } as const;
 const target = { nodeId: 'got', kind: 'input', port: 'content' } as const;
-describe('loop editor executes only solution edits', () => {
+describe('接线只改方案里的那一处', () => {
   it('disconnects and reconnects exact InputRef, preserving original and serializable draft', () => {
     const before = testSolution(), scope = testScope(before);
     const broken = disconnect(before, scope, target);
@@ -35,7 +35,7 @@ describe('loop editor executes only solution edits', () => {
     expect(() => connect(s, { ...scope, editablePorts: [] }, source, target, true)).toThrow('这一轮不用改');
     expect(() => connect(s, { ...scope, editablePorts: [...scope.editablePorts, { nodeId: 'call', kind: 'exit', port: 'bad' }] }, { nodeId: 'call', kind: 'exit', port: 'bad' }, { nodeId: 'finish', kind: 'entry', port: 'enter' })).toThrow('没有这个出口');
   });
-  it('“新增内容”收三种，在老接线页上也接得上；别的种类照样拦下，说得出它要什么', () => {
+  it('“新增内容”收三种，都接得上；别的种类照样拦下，说得出它要什么', () => {
     const s = testSolution(), flow = s.agents[0]!.flow; flow.nodes.push({ id: 'put', kind: 'round.append', version: '2.0.0', config: { key: 'round', operation: 'append' }, inputs: {} });
     const scope = testScope(s), put = { nodeId: 'put', kind: 'input', port: 'content' } as const;
     for (const from of [{ nodeId: 'call', kind: 'output', port: 'response' }, { nodeId: 'execute', kind: 'output', port: 'results' }] as const) expect(connect(s, scope, from, put).agents[0]!.flow.nodes.at(-1)!.inputs.content).toEqual({ kind: 'output', nodeId: from.nodeId, port: from.port });
@@ -49,7 +49,7 @@ describe('loop editor executes only solution edits', () => {
     expect(changed.agents[0]!.flow.nodes).toEqual(s.agents[0]!.flow.nodes);
     const history = connect(s, scope, { referenceId: 'history' }, { nodeId: 'call', kind: 'input', port: 'messages' }, true);
     expect(history).toEqual(s);
-    expect(describeRef(history.agents[0]!.flow.nodes.find(n => n.id === 'call')!.inputs.messages!)).toBe('历史状态 · messages');
+    expect(history.agents[0]!.flow.nodes.find(n => n.id === 'call')!.inputs.messages).toEqual({ kind: 'state', key: 'messages' });
   });
   it('uses only injected predicate choices, and leaves execution validity to compiler', () => {
     const s = testSolution(); s.agents[0]!.flow.nodes.push({ id: 'choice', kind: 'branch', version: '1.0.0', config: { predicate: { kind: 'hasToolRequests', input: 'value' } }, inputs: {} });

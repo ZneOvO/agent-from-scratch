@@ -11,7 +11,7 @@
 .session-workspace [hidden] { display:none !important; }
 .session-workspace button { max-width:100%; }
 .session-workspace pre { max-height:440px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
-.session-workspace small,.session-identity { color:var(--ink-muted); overflow-wrap:anywhere; }
+.session-workspace small { color:var(--ink-muted); overflow-wrap:anywhere; }
 
 /* Bar controls. They sit in the app top bar, or at the top of the workspace when it stands alone. */
 .session-workspace > .workbench-heading { flex:none; height:48px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--bg-surface); }
@@ -43,25 +43,21 @@
 .session-tab-content h3 { margin:0 0 8px; font-size:15px; font-weight:600; letter-spacing:0; }
 .session-tab-content h4 { margin:14px 0 6px; font-size:13px; font-weight:600; }
 .session-tab-content .actions { margin:10px 0; }
-.session-tab-content .actions button,.session-detail > button { padding:5px 11px; font-size:12px; }
+.session-tab-content .actions button { padding:5px 11px; font-size:12px; }
 
 /* Lesson and delivery read as documents. */
 .session-course,.session-work { max-width:880px; margin:0; padding:18px 22px 24px; border:0; background:transparent; line-height:1.7; }
 .session-course > section { margin:0 0 14px; padding:12px 14px; border:1px solid var(--accent-soft); border-radius:var(--radius-lg); background:var(--accent-soft); }
 .session-course > section > p { margin:0 0 10px; }
 .session-course > section > button { margin-right:8px; }
-.session-format-reference,.round-wiring { margin:12px 0; padding:10px 14px; border:0; border-radius:var(--radius-lg); background:var(--bg-subtle); }
-.session-format-reference > summary,.round-wiring > summary { margin:0; }
-.session-format-reference[open] > summary,.round-wiring[open] > summary { margin-bottom:8px; }
+.session-format-reference { margin:12px 0; padding:10px 14px; border:0; border-radius:var(--radius-lg); background:var(--bg-subtle); }
+.session-format-reference > summary { margin:0; }
+.session-format-reference[open] > summary { margin-bottom:8px; }
 .session-progress { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .session-progress span { padding:4px 10px; border-radius:999px; background:var(--bg-inset); font-size:12px; }
 .session-work > section { margin:16px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
 
-.session-detail { margin:10px 0; padding:12px 14px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--bg-surface); }
-.session-detail > summary { margin:0; }
-.session-detail[open] > summary { margin-bottom:10px; }
 .session-readonly { margin:10px 12px; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
-.session-topic-label { color:var(--ink); font-weight:600; }
 
 /* Works: each paper is a card; the preferred one is marked. */
 .session-artifact { margin:14px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
@@ -74,24 +70,6 @@
 .artifact-badge { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--success-soft); color:var(--success-ink); font-size:12px; }
 .preferred-artifact { border:2px solid var(--success); }
 
-/* Kernel tab: the wiring surface comes first, reference text after it. */
-.session-tab-kernel .session-kernel { display:flex; flex-direction:column; margin:0; }
-.session-tab-kernel .session-kernel-heading { order:0; gap:8px; padding:8px 12px 4px; font-size:12px; }
-.session-tab-kernel .session-kernel-heading h1,.session-tab-kernel .session-kernel-heading p { display:none; }
-.session-tab-kernel .session-kernel-heading > span { padding:3px 9px; }
-.session-tab-kernel .session-model-connections { order:1; padding:4px 12px; }
-.session-tab-kernel .session-model-connections button { padding:5px 10px; font-size:12px; }
-.session-tab-kernel .session-path-evidence,.session-tab-kernel .session-kernel > p[role=alert] { order:2; margin:4px 12px; font-size:12px; }
-.session-tab-kernel .session-kernel > .loop-editor { order:3; flex:none; border-right:0; border-left:0; border-radius:0; }
-.session-tab-kernel .session-metadata { order:4; }
-.session-tab-kernel .session-explanation { order:2; margin:6px 12px; padding:10px 14px; border-radius:var(--radius-lg); background:var(--accent-soft); line-height:1.7; }
-.session-tab-kernel .session-inspect { order:6; }
-.session-tab-kernel .session-code { order:7; }
-.session-tab-kernel .session-settings { order:8; }
-.session-tab-kernel .session-identity { margin:8px 12px 0; font-size:11px; }
-.session-tab-kernel > div > div > .actions { margin:10px 12px 14px; }
-.session-tab-kernel .session-detail { margin:12px; }
-
 /* Dialogs of this page use the shared frame; this is their body. */
 .session-dialog.center-dialog { width:min(720px,calc(100vw - 32px)); }
 .session-dialog .center-dialog-body > p { margin:0 0 10px; color:var(--ink-muted); font-size:13px; }
@@ -101,8 +79,8 @@
 .session-dialog .field :is(input,select,textarea) { font-weight:400; }
 .session-dialog .field small { font-weight:400; }
 .session-dialog select { width:100%; min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
-/* 各页上的下拉框和弹窗里的一样。画布上看缩放的那个是盖在字上的，老接线页有自己的，都不算。 */
-.session-tab-content select:where(:not(.canvas-zoom *, .loop-editor *)) { min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
+/* 各页上的下拉框和弹窗里的一样。画布上看缩放的那个是盖在字上的，不算。 */
+.session-tab-content select:where(:not(.canvas-zoom *)) { min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
 .session-dialog textarea { width:100%; min-height:220px; box-sizing:border-box; }
 
 @media (max-width:1100px) {
@@ -123,10 +101,8 @@
   .session-artifact.print-selected .answers { display:block !important; break-before:page; }
 }
 
-/* A field or checkbox followed by its "?" explanation. */
-.session-setting-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .session-course h4 { margin:0 0 6px; font-size:13px; font-weight:600; }
-.session-help > ul, .session-explanation ul { margin:6px 0 0; padding-left:20px; }
+.session-help > ul { margin:6px 0 0; padding-left:20px; }
 .session-next-note { margin:6px 0 12px; color:var(--ink-muted); font-size:12px; }
 /* 第 5–8 关右边的引导栏：占右边一栏；收起以后只剩右边缘的小标签，中间占满。 */
 .session-body:has(> .session-guide) { grid-template-columns:minmax(0,1fr) clamp(300px,26vw,360px); }

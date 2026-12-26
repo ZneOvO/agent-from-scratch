@@ -1,4 +1,5 @@
-import type { DraftSolution, InputRef } from '@agent-learning/contracts';
+// 会话关的组件叫什么：重名的分得清，编译查出来的问题说成大白话。模型连接弹窗、作品卡、图解也用它。
+import type { DraftSolution } from '@agent-learning/contracts';
 import { compactionNodeIds } from '../../../../../packages/authoring/src';
 import { sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
 import { componentTitle, portName } from '../sharedcanvas/visual-model';
@@ -89,17 +90,4 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'TOOL_NOT_ALLOWED': return `${name}里有这一关不能用的工具。`;
     default: return /[一-鿿]/.test(d.message) ? d.message : `${name ? `${name}：` : ''}这里有个问题。打开“显示开发信息”可以看到原始说明。`;
   }
-}
-/** 上下文组件的设置，一句话。别的组件没有这一行。 */
-export function contextSettingText(node: Node): string | null {
-  if (node.kind === 'context.split') return `近期内容留 ${String(node.config.keepRecentTokens)} token，${node.config.keepUserMessages ? '留下' : '不留'}用户说过的原话`;
-  if (node.kind === 'context.check') return `阈值：教学窗口的 ${String(node.config.thresholdPercent)}%`;
-  return null;
-}
-/** Where a data input comes from, in words. */
-export function sourceText(solution: DraftSolution, ref: InputRef) {
-  if (ref.kind === 'output') return `来自${endpointName(solution, ref.nodeId, ref.port)}`;
-  if (ref.kind === 'state') return '来自循环里存的消息';
-  if (ref.kind === 'input') return '来自这次运行的任务';
-  return '固定的值';
 }

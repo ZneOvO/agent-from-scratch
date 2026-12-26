@@ -3,13 +3,14 @@
 // 这一关做完一步看的是练习和彩排的记录（board.ts 存的那几条判定），不看会话里有没有跑完：练习判第 1、2 条或第 3–8 条，彩排判 8 条。
 import type { AnniversarySetId } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
-import { memoryToolDeclaration, memoryToolEnabled } from '../../../../../../packages/levels/src/memory-level';
+import { memoryToolReady } from '../../../../../../packages/levels/src/memory-level';
 import { delegateToolEnabled } from '../../../../../../packages/levels/src/roster-settings';
 import { crossEditsDenied } from '../../../../../../packages/levels/src/subagents-level';
 import { anniversaryBook, trialBook } from '../../../workspace/memory-store';
 import type { PracticeRecord, RehearsalRecord } from '../../../workspace/anniversary-ledger';
 import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef } from '../guide';
-import { previewKey, wireTargets } from '../guide';
+import { previewKey } from '../guide';
+import { carriedRepairs } from '../wiring-steps';
 import { delegateDeclaration } from '../level-10/SubagentsLesson';
 import { checksGreen, greenRehearsal, latestPractice, latestRehearsal } from './board';
 import { LEVEL_ELEVEN_QUESTIONS, LEVEL_ELEVEN_STAMPS, ROUND_COPY } from './copy';
@@ -18,9 +19,6 @@ import { afternoonSaid, checksTrouble, morningSaid, rehearsalSaid } from './reco
 
 const HOME = ANNIVERSARY_SETS.home, OLD_STREET = ANNIVERSARY_SETS['old-street'];
 const MORNING_CHECKS = [1, 2], AFTERNOON_CHECKS = [3, 4, 5, 6, 7, 8];
-const MAIN_SYSTEM = { kind: 'messages.build', port: 'system' } as const;
-/** “长期记忆”收系统提示的口。那张卡是学习者自己拿的，编号不固定，按种类认。 */
-const MEMORY_INPUT = { kind: 'memory.notes', port: 'system' } as const;
 
 const practice = (now: SessionGuideNow): readonly PracticeRecord[] => now.anniversary?.practice ?? [];
 const rehearsals = (now: SessionGuideNow): readonly RehearsalRecord[] => now.anniversary?.rehearsals ?? [];
@@ -43,7 +41,7 @@ const practiceRun = (now: SessionGuideNow, record: PracticeRecord | null): Sessi
 /** 这一轮评测出了结果，或者评测通过过。 */
 const roundDone = (now: SessionGuideNow) => now.passed || now.anniversary?.round?.status === 'completed';
 
-const memoryReady = (now: SessionGuideNow) => !!now.solution && !!memoryToolDeclaration(now.solution, 'remember') && memoryToolEnabled(now.solution, 'remember');
+const memoryReady = (now: SessionGuideNow) => !!now.solution && memoryToolReady(now.solution, 'remember');
 const delegateOn = (now: SessionGuideNow) => !!now.solution && !!delegateDeclaration(now.solution) && delegateToolEnabled(now.solution);
 const crossDenied = (now: SessionGuideNow) => !!now.solution && crossEditsDenied(now.solution);
 
@@ -166,11 +164,11 @@ export const levelElevenGuide: SessionGuidedLevel = {
       ],
     },
   ],
-  // 这一关没有“填入示例”，插步只把前几关做好的东西接回来（细案第九节“插步”）。任务从 1 数，导入也算。
+  // 插步只把前几关做好的东西接回来、加回来，写法和第十关一样。任务从 1 数，导入也算。
   repairs: [
-    { id: 'rewire-memory', text: '“长期记忆”的线断了，先接回去', hint: '“长期记忆”接在系统提示那一段，和第八关一样。', go: 'kernel', wire: [MEMORY_INPUT, MAIN_SYSTEM], from: 2, needed: now => now.pending.some(port => wireTargets(now, [MEMORY_INPUT], port)) },
-    { id: 'reenable-memory', text: '记小本子的工具没勾上，先勾回去', hint: '在“工具定义：remember”下面勾上，和第八关一样。', go: 'kernel', from: 2, needed: now => !memoryReady(now), done: memoryReady },
-    { id: 'reenable-delegate', text: '“派发子代理”没勾上，先勾回去', hint: '在“工具定义：派发子代理”下面勾上“在执行工具里勾上‘派发子代理’”。', go: 'kernel', from: 2, needed: now => !delegateOn(now), done: delegateOn },
-    { id: 'fixer-cards', text: '改程序的两张卡不见了，或者两张能改同一个文件，先照第十关任务 4 做回来', hint: '到“帮手”页删掉不对的那张，再点“加进来”：「修保管费的」只许改 src/fees.py，「修周报的」只许改 src/report.py。', go: 'helpers', from: 2, needed: now => !crossDenied(now), done: crossDenied },
+    ...carriedRepairs(11),
+    { id: 'reenable-memory', text: '把 remember 加回来', hint: '双击“工具定义”，点“加进来”。没有它，站长说的规矩她记不下来。', go: 'kernel', from: 2, help: { does: 'enable', tools: ['remember'] }, needed: now => !memoryReady(now), done: memoryReady },
+    { id: 'reenable-delegate', text: '把“派发子代理”加回来', hint: '双击“工具定义”，点“加进来”。', go: 'kernel', from: 2, help: { does: 'delegate' }, needed: now => !delegateOn(now), done: delegateOn },
+    { id: 'fixer-cards', text: '改程序的两张卡不见了，或者两张能改同一个文件，先换回原来的', hint: '到“帮手”页删掉不对的那张，再把写好的两张加进来：「修保管费的」只许改 src/fees.py，「修周报的」只许改 src/report.py。', go: 'helpers', from: 2, help: { does: 'helpers', fix: true }, needed: now => !crossDenied(now), done: crossDenied },
   ],
 };

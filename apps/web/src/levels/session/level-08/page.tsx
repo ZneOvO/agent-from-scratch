@@ -3,7 +3,7 @@
 import type { MemoryTool, SessionArchive } from '@agent-learning/contracts';
 import { isMemoryCard, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryDefinition, memoryOpened, memoryShelf, memoryToolDeclaration, memoryToolReady, withMemoryTool } from '../../../../../../packages/levels/src/memory-level';
 import type { SessionLevelPage, SessionWork } from '../page';
-import type { OfferedTool } from '../ToolOffers';
+import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { sessionOutputs } from '../presentation';
 import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { LetterView, MemoryComparison } from './MemoryLesson';
@@ -16,18 +16,19 @@ export function readLetters(archive: SessionArchive): SessionWork[] {
 }
 /** 示例写好了，点一下就加进来；加进来以后用途还能改。 */
 const offered = (tool: MemoryTool): OfferedTool => ({ name: tool, example: MEMORY_TOOL_EXAMPLES[tool], read: solution => memoryToolDeclaration(solution, tool) ?? null, ready: solution => memoryToolReady(solution, tool), put: (solution, value) => withMemoryTool(solution, tool, value) });
+/** 第十一关也给：去掉了还加得回来。 */
+export const REMEMBER_OFFER: ToolOffer = { id: 'remember', how: 'add', from: 2, title: '记一条：remember', about: '您亲口交代的，她记下来，带着您的原话。', tools: [offered('remember')] };
 export const levelEightPage: SessionLevelPage = {
   definition: memoryDefinition, number: 8,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'memory-gap', 2: 'memory-write', 3: 'memory-context', 4: 'memory-revise' },
   canvas: {
     from: '第七关', shelf: memoryShelf, opened: memoryOpened, owns: isMemoryCard,
     tools: [
-      { id: 'remember', how: 'add', from: 2, title: '记一条：remember', about: '您亲口交代的，她记下来，带着您的原话。', tools: [offered('remember')] },
+      REMEMBER_OFFER,
       { id: 'change-notes', how: 'add', from: 4, title: '改一条、划一条：revise 和 forget', about: '改过的只递新的那版，划掉的不再递，旧的都留着能查。', tools: [offered('revise'), offered('forget')] },
     ],
   },
-  inherited: '这是您第七关通过的方案，带着 Skill 可用列表，没有带上第七关的对话。',
   works: { read: readLetters, View: LetterView },
   side: ['context'],
   memory: { Compare: MemoryComparison },

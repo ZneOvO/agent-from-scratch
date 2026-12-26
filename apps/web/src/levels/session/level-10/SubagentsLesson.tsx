@@ -1,8 +1,6 @@
 // 第十关页面上的三样东西：“派发子代理”这个工具怎么加进来、“对照”每边多出来的几块、作品里的分头修程序。
-// 最后一段 SubagentsSettings 是老接线页的工具设置，只有第十一关还在用，换新画布时删掉。
 // 帮手页在 HelpersPanel.tsx，会话页的时间线和次数条在 HelperRuns.tsx，项目页的“副本和合并”在 CopiesView.tsx。
-import { useState } from 'react';
-import { DELEGATE_DECLARATION, DELEGATE_DESCRIPTION, DELEGATE_TOOL, helpersText } from '@agent-learning/contracts';
+import { DELEGATE_DECLARATION, DELEGATE_TOOL, helpersText } from '@agent-learning/contracts';
 import type { FlowSpec, HelperRun, NodeSpec, SessionArchive, SolutionSpec, ToolDeclaration } from '@agent-learning/contracts';
 import { projectRequests, testsAfterMerges } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
@@ -14,7 +12,7 @@ import type { SessionGuideNow, SessionRunRef } from '../guide';
 import type { SessionWork } from '../page';
 import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
-import { CodingCompareExtra, ProjectToolsSettings } from '../level-09/CodingLesson';
+import { CodingCompareExtra } from '../level-09/CodingLesson';
 import { archiveOf, testsLine } from '../level-09/records';
 import { copyRuns } from './copy-view';
 import { CopyRowView } from './CopiesView';
@@ -23,8 +21,6 @@ import { helperRowNames } from './helper-runs';
 import { reportOf, usedBooksLetter } from './records';
 import '../level-09/project-panel.css';
 import './helpers.css';
-
-type Change = (next: (solution: SolutionSpec) => SolutionSpec) => void;
 
 // ---- “派发子代理”的定义 ----
 
@@ -62,29 +58,6 @@ const delegateTool: OfferedTool = {
   put: (solution, value) => value ? withDelegateOn(withDelegateDeclaration(solution, value.function.description ?? ''), true) : withDelegateTool(solution, false),
 };
 export const DELEGATE_OFFERS: readonly ToolOffer[] = [{ id: 'delegate', how: 'add', from: 1, title: '派发子代理：delegate', about: '她用它把一件活交给一个帮手。有哪些帮手，会自动写在它的说明后面。', tools: [delegateTool] }];
-
-/** 老接线页的“工具定义：派发子代理”：“填入示例”填好用途，“保存工具定义”存下，再勾上。 */
-function DelegateSettings({ solution, disabled, onChange }: { solution: SolutionSpec; disabled: boolean; onChange: Change }) {
-  const written = delegateDeclaration(solution), on = !!written && delegateToolEnabled(solution);
-  const [description, setDescription] = useState(written?.function.description ?? '');
-  return <fieldset className="read-skill-settings" disabled={disabled}>
-    <legend>工具定义：派发子代理</legend>
-    <p><strong>{DELEGATE_TOOL}</strong>：把一件活交给一个帮手。有哪些帮手，会自动写在说明后面。参数：helper（交给谁）、task（派活单）、memories（带上哪几条记忆，最多 2 条）。{written ? '已保存。' : '还没保存。'}</p>
-    <label className="field">{DELEGATE_TOOL} 的用途<textarea rows={3} value={description} onChange={event => setDescription(event.target.value)} /></label>
-    <div className="actions">
-      <button type="button" onClick={() => setDescription(DELEGATE_DESCRIPTION)}>填入示例</button>
-      <button type="button" className="primary" disabled={!description.trim()} onClick={() => onChange(current => withDelegateDeclaration(current, description.trim()))}>保存工具定义</button>
-    </div>
-    <label className="compaction-check"><input type="checkbox" checked={on} disabled={!written} onChange={event => { const value = event.target.checked; onChange(current => withDelegateOn(current, value)); }} />在执行工具里勾上“派发子代理”</label>
-  </fieldset>;
-}
-/** 老接线页的工具设置：两组项目工具，再加“派发子代理”。 */
-export function SubagentsSettings({ solution, disabled, onChange }: { round: number; solution: SolutionSpec; disabled: boolean; onChange: Change }) {
-  return <>
-    <ProjectToolsSettings round={5} solution={solution} disabled={disabled} onChange={onChange} />
-    <DelegateSettings key={JSON.stringify(delegateDeclaration(solution))} solution={solution} disabled={disabled} onChange={onChange} />
-  </>;
-}
 
 // ---- 对照 ----
 
