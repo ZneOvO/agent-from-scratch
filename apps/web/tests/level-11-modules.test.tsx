@@ -48,8 +48,8 @@ it('接错一根：引导叫他接回去，“卡住了”说得清；点“彩�
   await step('把“检查用量”接回去'); expect(now()).toContain('在外面：循环历史的“继续”接到了 LLM Call 的“进入”，该接到“上下文压缩”的“进入”。'); expect(now()).toContain('接错了地方：上下文压缩');
   fireEvent.click(tab(/^会话/)); await press('彩排'); await waitFor(() => expect(tab(/^接线/).getAttribute('aria-selected')).toBe('true'));
   expect(document.querySelector('.ui-toast')?.textContent).toBe('接线还跑不起来。标着“需检查”的卡，双击看是哪里不对。'); await waitFor(() => expect(card('module-compaction').textContent).toContain('需检查'));
-  // 没开始，也不记成“没跑完”。
-  fireEvent.click(tab(/^会话/)); expect(page().querySelector('.anniversary-verdict')?.textContent).toContain('还没彩排过。');
+  // 没开始：不留空对话，也没有判定。
+  fireEvent.click(tab(/^会话/)); expect(page().textContent).toContain('还没有对话'); expect(page().textContent).not.toContain('展开彩排和评测'); expect(page().querySelector('.anniversary-verdict')?.textContent).toContain('还没彩排过。');
   await free(); await press('帮我做这一步'); await step('看看本站这份题'); await wiring(); expect(card('module-compaction').textContent).not.toMatch(/需检查|还没接/);
 }, 120_000);
 
