@@ -61,7 +61,9 @@ describe('规则认不出的接法', () => {
     await page.run(); expect(page.archive().reports.map(report => report.status)).toEqual(['completed', 'completed']);
     expect([2, 3, 4, 5].map(page.done)).toEqual([true, true, true, true]); const now = situation(page, strange);
     expect(wiredWell(now, ['save-tool', 'save-answer'])).toBe(true); expect(wiredWell(now, 'next')).toBe(true); expect(wiredWell(now, 'loop')).toBe(false);
-    const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
+    const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); 
+    // 任务 5 只看 A，没有“B 也跑一次”；B 那一趟在交付前。
+    expect(steps.some(item => item.step.id === 'run-b')).toBe(false); expect(sessionGuideView(levelFiveGuide, { task: 6, looked: [], skipped: [], finished: false }, now).steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
     // 先跑的那次说的是接好以前的事，A 照这一轮跑成了就收起来。
     const seen = (archives: SessionGuideNow['archives']) => sessionGuideView(levelFiveGuide, { task: 2, looked: [], skipped: [], finished: false }, { ...now, round: 2, archives, trials: { save: { runId: 'first', text: '' } } }).seen; expect(seen(page.archives())).toBeNull(); expect(seen([])).toBe('先跑的那一次，她的回答没有存进 A。');
     const other = structuredClone(strange), edge = other.agents[0]!.flow.edges.find(item => item.from === 'got')!; edge.to = 'write'; expect(provenSteps(other, page.archives()).has('save-tool')).toBe(false);

@@ -212,14 +212,16 @@ function doStep(solution: SolutionSpec, step: SessionStep, sides: Sides): Soluti
   const reached = (from: string, exit: string) => new Set(routesFrom(flow, loop, from, exit).flatMap(route => route.steps.map(item => item.id)));
   const onTool = reached(loop.execute, 'next'), onAnswer = reached(loop.branch, 'false'), here = step.endsWith('tool') ? onTool : onAnswer, elsewhere = step.endsWith('tool') ? onAnswer : onTool;
   /** 学习者像是拿这张来做这一步的：已经在这条路上，或者数据线接对了。在另一条路上的、收着别的东西的，是给别处拿的，不动它。 */
-  const meant = (node: NodeSpec, inputs: NodeSpec['inputs']): number => {
-    const side = sides.get(node.id);
+  const meant = (node: NodeSpec, inputs: NodeSpec['inputs'], sided = true): number => {
+    const side = sided ? sides.get(node.id) : undefined;
     if (side && step !== 'next' && side !== (step.endsWith('tool') ? 'tool' : 'answer') || elsewhere.has(node.id) && !here.has(node.id) || Object.entries(node.inputs).some(([port, ref]) => JSON.stringify(inputs[port]) !== JSON.stringify(ref))) return -1;
     return (side ? 8 : 0) + (here.has(node.id) ? 4 : 0) + Object.keys(node.inputs).length + (flow.edges.some(edge => edge.from === node.id || edge.to === node.id) || flow.nodes.some(item => Object.values(item.inputs).some(ref => comesFrom(ref, node.id))) ? 1 : 0);
   };
   /** 拿一张：先用手上没接全的，最像是给这一步拿的那张；这一步还没做到，已经在这条路上的那张就是接错了，也用它。没有就新放一张。 */
   const take = (kind: string, id: string, inputs: NodeSpec['inputs']): string => {
-    let card = flow.nodes.filter(node => node.kind === kind && meant(node, inputs) >= 0 && (!settled(node) || here.has(node.id))).sort((a, b) => meant(b, inputs) - meant(a, inputs))[0];
+    // 先在这条路上原来的几张里挑；没有，另一条路上拆下来、闲着的也行。
+    const best = (sided: boolean) => flow.nodes.filter(node => node.kind === kind && meant(node, inputs, sided) >= 0 && (!settled(node) || here.has(node.id))).sort((a, b) => meant(b, inputs, sided) - meant(a, inputs, sided))[0];
+    let card = best(true) ?? best(false);
     if (card) {
       const spare = card.id;
       flow.edges = flow.edges.filter(edge => edge.from !== spare && edge.to !== spare);
