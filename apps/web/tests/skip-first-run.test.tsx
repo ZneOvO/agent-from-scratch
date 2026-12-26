@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 第九关任务 4 跳过先跑的那次：程序还停在前一个任务的底稿上，就换成这个任务的底稿，“改动”里不会把两份底稿差的几行算成她改的；
-// 已经是这个任务的底稿，后来改过的都留着。跳过以后“和第 1 步那次比一比”跟着打勾，“对照”也不给。真的页面和存储，不跑模型。
+// 已经是这个任务的底稿，后来改过的都留着。跳过以后“看看哪些文件被动了”“和第 1 步那次比一比”跟着打勾，“对照”也不给。真的页面和存储，不跑模型。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -41,14 +41,14 @@ async function open(draft: ProjectDraftId) {
 const steps = () => [...document.querySelectorAll<HTMLElement>('.guide-steps > li')];
 const skip = async () => {
   await waitFor(() => expect(steps()[0]?.dataset.state).toBe('now'), { timeout: 20_000 }); await waitFor(() => { const button = screen.getByRole('button', { name: '跳过这一步' }); expect(button.hasAttribute('disabled')).toBe(false); fireEvent.click(button); }, { timeout: 20_000 });
-  await waitFor(() => expect(steps().map(item => item.dataset.state)).toEqual(['done', 'now', 'later', 'later', 'done']), { timeout: 20_000 });
+  await waitFor(() => expect(steps().map(item => item.dataset.state)).toEqual(['done', 'done', 'now', 'later', 'done']), { timeout: 20_000 });
 };
 
-it('程序还是前一个任务的底稿：跳过就换成这个任务的，“改动”里一处也没有；“比一比”跟着跳过', async () => {
+it('程序还是前一个任务的底稿：跳过就换成这个任务的，“改动”里一处也没有；看改动那步和“比一比”跟着跳过，不再叫他去找 data/parcels.csv', async () => {
   const { read } = await open('draft-1'); await skip();
   await waitFor(async () => expect((await read()).baseline).toBe('draft-2')); expect((await read()).files).toEqual(DISPATCH_DRAFTS['draft-2']);
-  expect(steps()[4]!.textContent).toContain('先跑的那次跳过了，没有可比的，这一步也跳过。'); expect(document.querySelector('.session-guide-compare')).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: '项目' })); fireEvent.click(await screen.findByRole('tab', { name: /^改动/ })); await waitFor(() => expect(document.querySelector('.project-view')!.textContent).toContain('还没改过'));
+  expect(steps()[1]!.textContent).toContain('先跑的那次跳过了，没有可看的，这一步也跳过。'); expect(steps()[4]!.textContent).toContain('先跑的那次跳过了，没有可比的，这一步也跳过。'); expect(document.querySelector('.session-guide-compare')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '项目' })); fireEvent.click(await screen.findByRole('tab', { name: /^改动/ })); await waitFor(() => expect(document.querySelector('.project-view')!.textContent).toContain('还没改过')); expect(document.body.textContent).not.toContain('找 data/parcels.csv');
 }, 60_000);
 
 it('已经是这个任务的底稿、后来又改过：跳过不动它', async () => {

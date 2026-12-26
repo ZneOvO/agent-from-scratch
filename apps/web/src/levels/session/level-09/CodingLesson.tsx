@@ -6,7 +6,8 @@ import type { ProjectTool, SessionArchive, SolutionSpec, ToolDeclaration } from 
 import {
   CODING_PROMPT, PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, projectToolEnabled, withProjectToolDeclaration, withProjectToolEnabled
 } from '../../../../../../packages/levels/src/coding-level';
-import { lastTests, projectRequests } from '../../../../../../packages/levels/src/project-run';
+import { withAddedPermissionRules } from '../../../../../../packages/levels/src/permission-settings';
+import { lastTests, permissionRulesAdded, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { RawText } from '../../../components/ReadContent';
@@ -15,7 +16,7 @@ import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { Inline } from './ProjectPanel';
 import { projectChanges } from './project-view';
-import { deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
+import { checkupLine, checkupTrouble, deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
 
 type Change = (next: (solution: SolutionSpec) => SolutionSpec) => void;
 const PARAMETERS: Readonly<Record<ProjectTool, string>> = { list_files: '没有参数', read_file: 'path', run_tests: '没有参数', edit_file: 'path、old_text、new_text', delete_file: 'path' };
@@ -60,21 +61,27 @@ export function CodingCompareExtra({ now, run }: { now: SessionGuideNow; run: Se
   </div>;
 }
 
-/** 交付用的作品：用账房的便条要来的回复，带着这次她发的请求。gap 是那次跑的时候，权限还差什么没改；改好了、读不到那次的方案是 null。 */
-export interface CodingWork extends SessionWork { readonly requests: readonly ProjectRequest[]; readonly gap: string | null }
+/** 交付用的作品：用账房的便条要来的回复，带着这次她发的请求。unready 是那次跑的时候权限没改好，先说的一句；改好了、读不到那次的方案是 null。 */
+export interface CodingWork extends SessionWork { readonly requests: readonly ProjectRequest[]; readonly unready: string | null }
+/** 那次用的权限还差什么、拿去评测会怎样。评测把跑的时候点“以后都允许”加的规则也算上，这里一样。 */
+function unreadyWork(archive: SessionArchive, runId: string): string | null {
+  const used = completedRuns(archive).find(run => run.report.runId === runId)?.solution; if (!used) return null;
+  const solution = withAddedPermissionRules(used, permissionRulesAdded(archive, runId)), gap = deliveryGap(solution), trouble = checkupTrouble(solution);
+  if (trouble) return `${gap ? `这次跑的时候，权限${gap}。` : ''}${checkupLine(trouble)}先到“权限”页改好，新建会话再跑一次，拿那一次去评测。`;
+  return gap && `这次跑的时候，权限${gap}。${checkupLine(null)}想带改好的去，先到“权限”页改好，新建会话再跑一次。`;
+}
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
 export function readCodingWorks(archive: SessionArchive): CodingWork[] {
-  const gapOf = (runId: string) => { const solution = completedRuns(archive).find(run => run.report.runId === runId)?.solution; return solution ? deliveryGap(solution) : null; };
-  return sessionOutputs(archive).filter(output => usedInput(archive, output.runId, CODING_PROMPT)).map(output => ({ ...output, role: 'fees', requests: projectRequests(archive, output.runId), gap: gapOf(output.runId) }));
+  return sessionOutputs(archive).filter(output => usedInput(archive, output.runId, CODING_PROMPT)).map(output => ({ ...output, role: 'fees', requests: projectRequests(archive, output.runId), unready: unreadyWork(archive, output.runId) }));
 }
 /** 她的回复，和这次碰了哪些文件、最后一次测试。程序改得对不对，到评测时再用原来的测试跑一遍。 */
 export function CodingWorkView({ value, preferred = false }: { value: SessionWork; preferred?: boolean }) {
-  const { requests = [], gap = null } = value as Partial<CodingWork>, tests = lastTests(requests);
+  const { requests = [], unready = null } = value as Partial<CodingWork>, tests = lastTests(requests);
   const touched = requests.filter(item => item.kind === 'edit' || item.kind === 'delete');
   return <article className={`session-artifact${preferred ? ' preferred-artifact' : ''}`} data-run-id={value.runId}>
     <h3>保管费的修改</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
-    {gap && <p className="session-readonly">这次跑的时候，权限{gap}。照样能评测，可第十关带走的就是这份权限。想带改好的去，先到“权限”页改好，新建会话再跑一次。</p>}
+    {unready && <p className="session-readonly">{unready}</p>}
     <RawText text={value.raw} label="她的回复" className="her-reply" />
     {touched.length ? <ul aria-label="改、删文件的请求">{touched.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没改、没删文件。</p>}
     <p>{tests ? `她最后一次跑测试：${testsLine(tests)}。` : '这次她没跑测试。'}评测时会用交付底稿里原来的测试再跑一遍。</p>

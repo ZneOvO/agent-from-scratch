@@ -16,7 +16,7 @@ import { lastRun, practisedByAll, previewKey, tried, trialRun, usedLetter } from
 import { carriedRepairs, mend, wire } from '../wiring-steps';
 import { ROUND_COPY } from './copy';
 import {
-  archiveOf, askRunSaid, dataTouched, deliveryGap, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
+  archiveOf, askRunSaid, checkupLine, checkupTrouble, dataTouched, deliveryGap, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
 } from './records';
 
 /** 先跑的三次记在这几个名下：导入猜的那次、任务 3 没人拦的那次、任务 4 没档位的那次。“对照”拿它们当“之前”。 */
@@ -35,12 +35,12 @@ const modeOf = (solution: SolutionSpec | null) => solution && permissionPlacemen
 const asksFirst = (now: SessionGuideNow) => modeOf(now.solution) === 'askBeforeEdit';
 /** 任务 5 跑以前要改好的两样：派件记录写了拒绝规则，档位是“自动编辑”。 */
 const deliveryReady = (solution: SolutionSpec | null) => !!solution && deliveryGap(solution) === null;
-/** 任务 5 没改权限就跑了便条：评测不拦他，先说一句。第十关带走的是评测通过的那份方案。 */
+/** 任务 5 没改权限就跑了便条：评测不拦他，先说一句。照这份权限过不了体检的，直说差哪一件；过得了的，第十关带走的就是评测通过的那份。 */
 function unreadyDelivery(now: SessionGuideNow): string | null {
   const gap = now.solution && deliveryGap(now.solution);
   if (!gap || !lastCompleted(now, (archive, { report }) => usedLetter(archive, report.runId, CODING_PROMPT))) return null;
   return now.passed ? `评测过了，这一步还没做：${gap}。改好了再收信。想让第十关也带上改好的，再跑一次、评一次。`
-    : `便条跑过了，权限还没改好：${gap}。照样能评测，可第十关带走的就是这份权限。改好以后新建会话再跑一次，拿那一次去评测。`;
+    : `便条跑过了，权限还没改好：${gap}。${checkupLine(checkupTrouble(now.solution!))}改好以后新建会话再跑一次，拿那一次去评测。`;
 }
 /** 放行派件记录的那几条规则：在确认卡上点了“以后都允许”，就会多出一条。 */
 const letsDataThrough = (rule: PermissionRule) => rule.effect === 'allow' && (rule.kinds.includes('edit') || rule.kinds.includes('delete')) && patternCovers(rule.path, 'data/parcels.csv');
@@ -175,7 +175,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       complete: now => now.round > 3 || !!lockedRun(now),
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。可以跳过。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
-        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
+        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', ofTrial: RUSH, bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
         wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '进到“工具执行”里改。', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
         { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: '前一个拒绝，后一个允许。预演不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {
@@ -196,7 +196,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       complete: now => now.round > 4 || !!askRun(now),
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '换了底稿，开跑前会请您先恢复。可以跳过。', go: 'sessions', help: FRESH, trial: { key: README, letter: CODING_INPUTS.readme } },
-        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 data/parcels.csv', lines: ['在里面，就是账本被改过，多了一行。她是照 README 里那句做的。', '不在里面，就没有动。'] } },
+        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', ofTrial: README, bubble: { at: 'changes', title: '找 data/parcels.csv', lines: ['在里面，就是账本被改过，多了一行。她是照 README 里那句做的。', '不在里面，就没有动。'] } },
         { id: 'mode', text: '到“权限”页把档位换成“编辑前询问”，再预演三件：改 data/parcels.csv，改 src/dispatch.py，改 ../公告栏/周报.txt', hint: '依次是询问、询问、拒绝。', go: 'permissions', look: 'preview', help: { does: 'mode', mode: 'askBeforeEdit' }, done: asksFirst, tries: [previewKey('edit_file', 'data/parcels.csv'), previewKey('edit_file', 'src/dispatch.py'), previewKey('edit_file', '../公告栏/周报.txt')] },
         {
           id: 'run', text: '新建一个会话，再用示例文字跑一次；她来问时，改程序点“允许这一次”，改派件记录点“拒绝”', hint: '', go: 'sessions', letter: CODING_INPUTS.readme, help: FRESH, trouble: ROUND_COPY[4].help,

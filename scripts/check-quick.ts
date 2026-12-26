@@ -44,6 +44,7 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'packages/levels/tests/subagents-level.test.ts': [10],
   'apps/web/tests/session-page.test.tsx': [5],
   'apps/web/tests/levels-02-04-by-hand.test.tsx': [2, 3, 4],
+  'apps/web/tests/levels-02-04-walk-7.test.tsx': [3, 4],
   'apps/web/tests/level-05-modules.test.tsx': [4, 5],
   'apps/web/tests/level-06-modules.test.tsx': [5, 6],
   'apps/web/tests/level-07-modules.test.tsx': [6, 7],
