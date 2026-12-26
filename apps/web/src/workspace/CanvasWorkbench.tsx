@@ -714,8 +714,8 @@ function WorkbenchView(p: ViewProps) {
     return (states.find(([, node]) => node.state === 'failed') ?? states.find(([, node]) => node.state === 'interrupted') ?? states.find(([, node]) => node.state === 'unknown' && node.activations.length > 0))?.[0] ?? null;
   })();
   const runDiagnostics = (p.runtime ? p.run?.report?.diagnostics ?? [] : []).map(d => { const nodeId = d.nodeId ? p.run?.sourceMap.nodes.find(n => n.runtimeNodeId === d.nodeId)?.userNodeId ?? d.nodeId : d.severity === 'error' && d.source !== 'configuration' ? brokenNodeId : null; return { ...d, ...(nodeId ? { nodeId } : {}) }; });
-  // 错的那根线在模块外面，标在模块卡的那个口上，和第五关起一样。
-  const groups = p.draft.editorState.groups ?? [], placed = useMemo(() => placeProblems(p.draft.graph, groups, p.diagnostics), [p.draft.graph, groups, p.diagnostics]), faults = useMemo(() => portFaults(placed), [placed]);
+  // 错的那根线在模块外面，标在模块卡的那个口上，和第五关起一样；执行线断在两张卡之间，标在空着出口的那张上。
+  const { groups = [], displayNames } = p.draft.editorState, placed = useMemo(() => placeProblems(p.draft.graph, groups, p.diagnostics, displayNames), [p.draft.graph, groups, p.diagnostics, displayNames]), faults = useMemo(() => portFaults(placed), [placed]);
   const visibleDiagnostics = [...quantityDiagnostics, ...placed.filter(d => d.code !== 'TEACHING_SINGLETON'), ...runDiagnostics];
   /** 问题清单里点一条：定位到那张卡，打开它。漏在模块里面的，直接进去。 */
   const openProblem = (d: Diagnostic) => {

@@ -398,8 +398,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!changed) { setChecked(result.result); setConfiguration(result.configuration); }
     // 有几种接法编译查得过，跑起来却不对：照样标出来，先不跑。
     const wrong = wiringPage ? wiringProblems(exactSolution(draftRef.current), result.result.diagnostics, compacting, canvasView?.state.groups) : []; setFaults(wrong);
-    // 错在模块外面的那根线，标在模块卡上：双击是进到里面，要点“需检查”三个字看。
-    const look = wrong.some(item => item.port) ? '标着“需检查”的卡，双击看是哪里不对；是模块卡，就点“需检查”。' : '标着“需检查”的卡，双击看是哪里不对。';
+    // 错在模块外面的那根线，标在模块卡上：双击进去，左上角一样写着是哪里不对。
+    const look = '标着“需检查”的卡，双击看是哪里不对。';
     if (wrong.length && compacting) throw new NotReady(`压缩那一串还没接好。到“接线”，${look}`);
     if (!result.result.ok || !result.configuration || wrong.length) { setTab('kernel'); throw wiringPage ? new NotReady(`接线还跑不起来。${look}`) : new Error('接线还有问题，请看“接线”页右边的“需要修改”。'); }
     return result.configuration;
@@ -586,7 +586,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const anniversaryNow: SessionAnniversaryNow | null = board && boardNow ? { practice: boardNow.practice, rehearsals: boardNow.rehearsals, round: boardNow.round, busy: boardNow.busy, workspaceId: state.workspaceId, books: boardNow.books, book: key => board.book(key) } : null;
   // 演示里评测（test）通过了也往下走，看得到毕业页，只是不记通关。
   const roundPassed = !!lesson && !!boardNow && lesson.graduated(boardNow.round, !!demo?.active);
-  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
+  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), limits: definition.limits(budget, sessionBudgetPolicy(draft)), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
   /** 示例是要在新会话里跑的，选中的还是跑过的那个。 */

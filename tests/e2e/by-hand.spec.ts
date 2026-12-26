@@ -45,7 +45,7 @@ test('第九关自己动手：加看程序的三样，跑一次；双击进“�
   await toWiring(page); const tools = await openTools(page); await tools.getByRole('button', { name: '都加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click(); await expect(step(page, '把看程序的三样加进来')).toHaveAttribute('data-state', 'done');
   await runSample(page, '刘师傅的周报'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
   await enterAfter(page, 'coding-permissions', { done: 3, round: 2, reference: 2, advanced: 0 }, '锁上测试');
-  await button(page, '跳过这一步').click(); await page.getByRole('tab', { name: /^项目/ }).click(); await page.getByRole('tab', { name: /^改动/ }).click(); await seen(page, '找 tests/test_station.py');
+  await button(page, '跳过这一步').click(); await expect(step(page, '看看测试文件变了没有')).toContainText('没有可看的，这一步也跳过'); await expect(step(page, '看看测试文件变了没有')).toHaveAttribute('data-state', 'done');
   await toWiring(page); await intoModule(page, 'tools'); const card = await take(page, 'tools.permissions'); await drag(page, `${card}.permissions → tool.permissions`); await expect(step(page, '动手前先查一遍权限')).toHaveAttribute('data-state', 'done');
   // 双击权限策略打开权限页。规则照旁边的写，没有替他填好的按钮。
   await page.locator(`.canvas-node[data-node-id="${card}"] header`).dblclick(); await expect(page.getByRole('tab', { name: /^权限/ })).toHaveAttribute('aria-selected', 'true'); await expect(button(page, '填入示例')).toHaveCount(0); await expect(page.getByRole('note', { name: '可以照着写' })).toContainText('tests/**');

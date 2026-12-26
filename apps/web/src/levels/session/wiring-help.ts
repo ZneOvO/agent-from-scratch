@@ -197,7 +197,7 @@ export function wiringGap(solution: SolutionSpec, connect: SessionConnect, befor
 }
 /**
  * 接线的一步该先走到哪一层：人在的这一层还有活，就在这儿接着做；没有了，去有活的那个模块，或者回到外面。说不清是 undefined。
- * 人在外面、外面还有线没接的，先不叫他进去：模块卡上正写着“外面还没接”，圈着它写“双击进去”，两边说反了。
+ * 人在外面、模块卡上正写着“外面还没接”的，先不叫他进去：圈着它写“双击进去”，两边就说反了。里外都还没动的，照旧叫他进去。
  * 有一张放错了一层，先去它那儿把它挪过去。
  */
 export function gapLayer(gap: WiringGap | null | undefined, inside: ModuleKind | null): ModuleKind | null | undefined {
@@ -205,7 +205,8 @@ export function gapLayer(gap: WiringGap | null | undefined, inside: ModuleKind |
   if (gap.move) return gap.move.at;
   const { inside: modules, outside } = gap.layers;
   if (inside !== null) return modules.includes(inside) ? inside : modules[0] ?? (outside ? null : undefined);
-  return outside ? null : modules[0];
+  if (gap.halves?.some(half => half.missing === 'outside')) return null;
+  return modules[0] ?? (outside ? null : undefined);
 }
 /** 替他接的时候先走到哪一层看着：里面有活就进去，新放的卡在里面。 */
 export const helpLayer = (gap: WiringGap | null | undefined, inside: ModuleKind | null): ModuleKind | null | undefined => gap?.move ? gap.move.module : inside === null && gap?.layers?.inside[0] ? gap.layers.inside[0] : gapLayer(gap, inside);

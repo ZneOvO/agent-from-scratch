@@ -63,6 +63,8 @@ it('记进登记簿的“卡住了”，接到哪了就说还差的那一样：�
   const trouble = (home: readonly CanvasModule[], change: Parameters<typeof rewire>[1]) => at(2, rewire(base, wires => { wires.flow.nodes.push(newSessionCard(wires.flow, 'session.save', 'mine')); change(wires); }), home).trouble;
   // 已经拿出来、还没接的，不再叫他拿一张：放对了层，就叫它挡在“再转一圈”前面；拿在了外面，先说收进去。
   expect(trouble(inside, () => {})).toBe('里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。让它先经过“保存会话”，再去。它要记的“原始响应”，从外面接到模块上，再在里面接给它。');
+  // 照着亮的口，先把“原始响应”接给它了：也是拿出来了，不再叫他拿，也不再说这根还要接。
+  expect(trouble(inside, ({ input }) => input('mine', 'response', { nodeId: 'call', port: 'response' }))).toBe('里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。让它先经过“保存会话”，再去。');
   expect(trouble(groups, () => {})).toBe('“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。');
   expect(trouble(groups, ({ to }) => { to('got', 'next', 'mine'); to('mine', 'next', 'history/update'); })).toBe('“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。');
   expect(trouble(inside, ({ to }) => to('got', 'next', 'mine'))).toBe('它要记的“原始响应”，从外面接到模块上，再在里面接给它。');
@@ -89,7 +91,7 @@ it('第一次里外各接一段，亮的两个口：先亮外面那一段；接�
 });
 
 it('先跑的那次发出去、没人看的补充和下一任务：撤回是单独一步；跳过了没跑、撤回了、后来又跑过，都不催', () => {
-  const input = (kind: string, state: string, runId: string | null = null) => ({ inputId: `${kind}-${state}`, kind, state, runId }), a = (runs: string[], ...inputs: object[]) => ({ session: { agentSessionId: 'a', topic: 'mailing' }, reports: runs.map(runId => ({ runId })), inputs, history: { groups: [] }, evidence: [], consumptions: [] });
+  const input = (kind: string, state: string, runId: string | null = null) => ({ inputId: `${kind}-${state}`, kind, state, runId, consumedByRunId: null }), a = (runs: string[], ...inputs: object[]) => ({ session: { agentSessionId: 'a', topic: 'mailing' }, reports: runs.map(runId => ({ runId })), inputs, history: { groups: [] }, evidence: [], consumptions: [] });
   const step = (task: number, archive: object, key: string) => { const change = { trials: { ...trials, [key]: { runId: 'first', text: '' } }, archives: [archive] } as unknown as Partial<SessionGuideNow>, solution = roundSessionSolution(task - 1); return guide(task, solution, collected(solution).filter(group => group.module !== 'answer'), change).steps.find(item => item.step.id === 'withdraw')!; };
   expect(step(4, a(['first'], input('supplement', 'paused', 'first')), 'supplement')).toMatchObject({ done: false, hint: '它还在输入框上面，点它旁边的“撤回”。接好线再补。', step: { text: '把没人看的那句补充撤回', help: { does: 'withdraw', topic: 'mailing', kind: 'supplement' } } });
   expect(step(5, a(['first'], input('followUp', 'paused')), 'next')).toMatchObject({ done: false, step: { text: '把还在排队的自测卷撤回' } });
@@ -109,7 +111,14 @@ it('只看 A 以后，A 没跑成时引导怎么说：只在 B 上跑了，还�
   const definition = { ...sessionControlDefinition, rounds: sessionControlDefinition.rounds.map(round => ({ ...round, practised: (archive: { reports: unknown[] }) => archive.reports.length > 0 })) }, solution = roundSessionSolution(3);
   const session = (topic: string, ran: boolean) => ({ session: { agentSessionId: topic, topic }, reports: ran ? [{ runId: topic }] : [], inputs: [], history: { groups: [] }, evidence: [], consumptions: [] });
   const now = (...archives: object[]) => { const view = guide(3, solution, collected(solution), { definition, archives, looked: ['requests'] } as unknown as Partial<SessionGuideNow>); return view.steps[view.at]?.step.text ?? '做完了'; };
-  expect(now(session('mailing', false), session('timetable', true))).toBe('再在 A 上跑一次，和刚才比一比'); expect(now(session('timetable', true))).toBe('把会话 A 建回来'); expect(now(session('mailing', true), session('timetable', false))).toBe('做完了');
+  expect(now(session('mailing', false), session('timetable', true))).toBe('再在 A 上跑一次'); expect(now(session('timetable', true))).toBe('把会话 A 建回来'); expect(now(session('mailing', true), session('timetable', false))).toBe('做完了');
   // 名字随便改，认的是主题；B 删了，也要建回来：交付还要它。
   expect(now(session('mailing', false))).toBe('把会话 B 建回来');
+});
+
+it('先跑的那次跳过了，就没有可比的：“对照”收起来，提示也不叫他去比', () => {
+  const solution = roundSessionSolution(3), groups = collected(solution), session = (topic: string) => ({ session: { agentSessionId: topic, topic }, reports: [], inputs: [], history: { groups: [] }, evidence: [], consumptions: [] }), archives = ['mailing', 'timetable'].map(session);
+  const at = (load: object) => { const view = guide(3, solution, groups, { archives, looked: ['requests'], trials: { ...trials, load } } as unknown as Partial<SessionGuideNow>); return [view.steps[view.at]!.step.text, view.steps[view.at]!.hint, !!view.task.compare]; };
+  expect(at({ skipped: true })).toEqual(['再在 A 上跑一次', '', false]); expect(at({ runId: 'first', text: '' })).toEqual(['再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。', true]);
+  expect(guide(4, roundSessionSolution(4), collected(roundSessionSolution(4)), { archives } as unknown as Partial<SessionGuideNow>).task.compare).toBeUndefined();
 });

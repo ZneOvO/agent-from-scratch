@@ -16,8 +16,13 @@ import { sameCompactionOptions, trialColumns, trialKey } from '../src/levels/ses
 import { nextStep, reaction } from '../src/levels/session/level-06/progress';
 import { levelSixPage, readNotices } from '../src/levels/session/level-06/page';
 import { levelSixGuide } from '../src/levels/session/level-06/tasks';
+import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
+import { wiringGap } from '../src/levels/session/wiring-help';
+import { gatherModules } from '../src/editor/modules';
+import { foldSession, unfoldSession } from '../src/editor/session-canvas/fold';
 import { NoticeView } from '../src/levels/session/level-06/Notice';
+import { connectModuleWire } from '../../../packages/levels/src/module-wires';
 import { getSessionPage } from '../src/levels/session/pages';
 
 const pages: SessionPage[] = [];
@@ -108,6 +113,19 @@ describe('跟着五个任务走', () => {
     expect(near.container.textContent).toContain('下一次叫她之前，会先压缩（上次用了 9,800 token，超过阈值 9,600）'); expect(reaction({ ...at(4), status: page.control.contextStatus(keepNone) })).toBeNull(); cleanup();
     await page.runTask(await page.configure(solution(2), calls), '再读一份'); const status = page.control.contextStatus(solution(4))!; expect(status.estimated).toBe(true);
     const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
+  }, 60_000);
+  it('线接错的那次不算：改对以后，不叫人去调阈值，叫他重读一遍', async () => {
+    // “超过”也去叫她，从来不压缩：一次读到放不下，一次读完了没压缩。
+    // 照画布上接：在“上下文压缩”里，把“超过”也接到输出块“没超过”。
+    const graph = foldSession(solution(4)), board = connectModuleWire({ graph, groups: gatherModules(graph, []) }, { kind: 'control', from: { nodeId: 'context-check', port: 'over' }, to: { nodeId: 'module-compaction', port: 'under' } }, { fanIn: true, newId: () => 'new' }), wrong = unfoldSession(solution(4), board.graph) as SolutionSpec;
+    const { page, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);
+    await run(1); await run(1); const reread = () => levelSixGuide.tasks[3]!.steps.find(step => step.id === 'reread')!.done!(guideNow(page, 4)), again = async () => { await page.runTask(await page.configure(wrong, calls), nextRainInput(4, page.archive())); return page.run()!.status; };
+    expect(await again()).toBe('completed'); expect(repair('lower-threshold-idle', page, 4)).toBe(false); expect(reread()).toBe(false);
+    expect(await again()).toBe('failed'); expect(repair('lower-threshold', page, 4)).toBe(false); expect(reread()).toBe(false);
+    // 满了停下以后，线还没改：先指第 2 步，“卡住了”说得出是哪一根；改对了才轮到重读，中间不叫他调阈值。
+    const given = (value: SolutionSpec) => ({ ...guideNow(page, 4), solution: value, groups: board.groups }), at = (value: SolutionSpec) => { const view = sessionGuideView(levelSixGuide, { task: 4, looked: [], skipped: [], finished: false }, given(value)); return view.steps[view.at]!.step; };
+    expect(at(wrong)).toMatchObject({ id: 'wire-compact', text: '超过了，先压缩，再接着转' }); expect(wiringGap(wrong, 'compact', undefined, given(wrong).groups)!.wrong).toEqual([{ nodeId: 'context-check', kind: 'context.check', message: '“超过”接到了“没超过”，该接到“划分历史”的“进入”。' }]);
+    expect(at(solution(4)).id).toBe('reread');
   }, 60_000);
   it('重读完了却没自动压缩：插一步“把阈值调低一些”；看过了还是放不下：插“把阈值调低”', async () => {
     const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);

@@ -11,7 +11,7 @@ import { moduleOfCard } from '../../../../../packages/levels/src/modules';
 import { moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { StructuredValue } from './StructuredValue';
-import { diagnosticText, leftoverWireHint, PassageToFind, ToolResults, WireList } from './learner-views';
+import { diagnosticText, leftoverWireHint, nodeName, PassageToFind, ToolResults, WireList } from './learner-views';
 
 afterEach(cleanup);
 function doc(nodes: [string, string][], edges: [string, string, string, string, string, ('data' | 'control')?][]): CanvasDocument {
@@ -88,12 +88,22 @@ it('“连线”写的是画布上看得见的：收在模块里的写模块卡�
   const graph = demoGraph('build-loop'), value: CanvasDocument = { ...emptyCanvas(), graph }; value.editorState = { ...value.editorState, groups: gatherModules(graph, []) };
   const cut = vi.fn(), list = (nodeId: string, document = value) => { cleanup(); return [...render(<WireList document={document} nodeId={nodeId} onRemove={cut} />).container.querySelectorAll('li')]; }, texts = (nodeId: string, document = value) => list(nodeId, document).map(row => row.querySelector('span')!.textContent);
   expect(texts('call')).toContain('右边“工具请求”→ 工具执行的“工具请求”'); expect(texts('history')).toEqual(expect.arrayContaining(['左边“历史上下文”← 上下文组装的“消息列表”', '左边“再次执行”← 工具执行的“再转一圈”']));
-  expect(texts('tool')).toEqual(expect.arrayContaining(['左边“工具请求”← 输入块的“工具请求”', '左边“进入”← 输入块的“进入”', '右边“工具结果”→ 更新本轮上下文 2的“新增内容”'])); expect(texts('got')).toContain('右边“继续”→ 输出块的“再转一圈”');
+  expect(texts('tool')).toEqual(expect.arrayContaining(['左边“工具请求”← 输入块的“工具请求”', '左边“进入”← 输入块的“进入”', '右边“工具结果”→ “工具执行”里的更新本轮上下文的“新增内容”'])); expect(texts('got')).toContain('右边“继续”→ 输出块的“再转一圈”');
   // 没收成模块的，一个字都没变。
   expect(texts('call', { ...value, editorState: { ...value.editorState, groups: [] } })).toContain('右边“工具请求”→ Tool Use的“工具请求”');
   const row = list('call').find(item => item.textContent!.includes('工具执行'))!; fireEvent.click(row.querySelector('button')!); expect(cut).toHaveBeenCalledExactlyOnceWith('data/call:toolRequests/module-tools:toolRequests');
   // 只接了外面那一头的，也列得出来、断得开。
   const half = removeFromCanvas(value, [], ['data/module-tools:toolRequests/tool:toolRequests']); expect(half.graph.edges.some(edge => edge.id === 'call-tool')).toBe(false); expect(texts('call', half)).toContain('右边“工具请求”→ 工具执行的“工具请求”');
+});
+it('两张“更新本轮上下文”：设置和报错里说它在哪里，不写画布上没有的编号；只有一张的只写名字；分不清的才留着编号；起过名字的用起的名字', () => {
+  const graph = demoGraph('build-loop'), of = (level: 'call-tools' | 'build-loop', collected: boolean, names: Record<string, string> = {}): CanvasDocument => { const own = demoGraph(level), value = emptyCanvas(); return { ...value, graph: own, editorState: { ...value.editorState, displayNames: names, groups: collected ? gatherModules(own, []) : [] } }; };
+  const kept = of('build-loop', true), loose = of('build-loop', false); expect([nodeName(kept, 'got'), nodeName(kept, 'said'), nodeName(kept, 'call'), nodeName(kept, 'gone')]).toEqual(['“工具执行”里的更新本轮上下文', '外面的更新本轮上下文', 'LLM Call', '已删除的组件']);
+  expect(diagnosticText({ code: 'MISSING_INPUT', message: 'missing', nodeId: 'got', path: ['content'] }, kept)).toBe('“工具执行”里的更新本轮上下文 左边的“新增内容”还没连线。');
+  expect(diagnosticText({ code: 'CANVAS_ENTRY_MULTIPLE', message: 'two starts', nodeId: 'said', path: ['nodes', 'said', 'entry', 'got'] }, kept)).toContain('外面的更新本轮上下文 和 “工具执行”里的更新本轮上下文 前面都没有接执行线');
+  // 还没收成“工具执行”：两张都在外面，说接在谁后面；执行线也没接，才用编号。
+  expect([nodeName(loose, 'said'), nodeName(loose, 'got')]).toEqual(['更新本轮上下文（接在“LLM Call”后面）', '更新本轮上下文（接在“Tool Use”后面）']);
+  const bare = { ...loose, graph: { ...graph, edges: graph.edges.filter(edge => edge.kind === 'data') } }; expect([nodeName(bare, 'said'), nodeName(bare, 'got')]).toEqual(['更新本轮上下文 1', '更新本轮上下文 2']);
+  expect(nodeName(of('build-loop', true, { got: '记结果' }), 'got')).toBe('记结果'); expect(kept.editorState.displayNames).toEqual({});
 });
 it('在设置里断开，和在画布上删那根线，结果一模一样：第三、四关每一根都试一遍', () => {
   for (const level of ['call-tools', 'build-loop'] as const) {

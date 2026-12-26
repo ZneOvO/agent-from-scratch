@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, LimitSpec, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -79,6 +79,8 @@ export interface SessionGuideNow {
   readonly archive: SessionArchive | null; readonly archives: readonly SessionArchive[];
   /** 接线页上现在的方案，还没运行过也算。 */
   readonly solution: SolutionSpec | null;
+  /** 现在的运行上限。评测认“是不是现在的方案做的”，方案和它一起看（第五关任务 6）。 */
+  readonly limits?: LimitSpec;
   /** 这一轮还没接上的端口，就是接线页标着要接的那些。 */
   readonly pending: readonly SessionPortRef[];
   /** 接线页右边“需要修改”里点到名字的组件。 */
@@ -154,6 +156,8 @@ export interface SessionGuideStep {
   readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string; readonly only?: 'overflow' };
   /** 别的可以跳过的步骤。 */
   readonly skippable?: true;
+  /** 这一步看的就是先跑那次跑出了什么：写那次记在谁名下。那次跳过了就没有可看的，这一步跟着跳过。 */
+  readonly ofTrial?: string;
   /**
    * 看的一步，看过才打勾。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。
    * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、小本子），打开过，关上才算；
@@ -387,6 +391,8 @@ export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgre
 
 /** 先跑的那次跳过了，“比一比”那步为什么也打了勾。 */
 const NOTHING_TO_COMPARE = '先跑的那次跳过了，没有可比的，这一步也跳过。';
+/** 看那次跑出了什么的一步也一样。 */
+const NOTHING_TO_SEE = '先跑的那次跳过了，没有可看的，这一步也跳过。';
 
 export interface SessionGuideView {
   /** 现在的任务。先跑的那次跳过了，这里就没有 compare。 */
@@ -408,15 +414,17 @@ export interface SessionGuideView {
 export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGuideProgress, now: SessionGuideNow): SessionGuideView {
   const number = Math.min(Math.max(progress.task, 1), level.tasks.length), whole = level.tasks[number - 1]!;
   // 先跑的那次跳过了，后面就没有东西可比：“比一比”那步跟着跳过，“对照”也收起来。
-  const before = whole.compare?.trial ? now.trials[whole.compare.trial] : undefined, alone = !!before && 'skipped' in before, { compare: _compare, ...rest } = whole, task: SessionGuideTask = alone ? rest : whole;
+  const skippedTrial = (key: string | undefined) => { const trial = key ? now.trials[key] : undefined; return !!trial && 'skipped' in trial; };
+  const alone = skippedTrial(whole.compare?.trial), { compare: _compare, ...rest } = whole, task: SessionGuideTask = alone ? rest : whole;
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
   // 要进的模块被他删光了、没了：没有门可进，这一步不拦着他。
   const sight = moduleSight(now), helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, sight);
   // “收成模块”只看现在收着没有：做完了又撤销，也要再收一次才能进下一个任务，不然后面叫他进一个没有的模块。
   const undone = (step: SessionGuideStep) => { const help = moduleHelp(step.help); return help?.does === 'collect' && !moduleDone(help, sight); };
-  const uncompared = (step: SessionGuideStep) => alone && step.look === 'compare';
-  const tick = (step: SessionGuideStep) => !undone(step) && (did || uncompared(step) || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
+  // 跟着先跑那次一起跳过的步骤，写的就是这一句。别的是 null。
+  const along = (step: SessionGuideStep) => alone && step.look === 'compare' ? NOTHING_TO_COMPARE : skippedTrial(step.ofTrial) ? NOTHING_TO_SEE : null;
+  const tick = (step: SessionGuideStep) => !undone(step) && (did || !!along(step) || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
       : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
     || gone(moduleHelp(step.help)));
@@ -424,7 +432,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   // 条件还没到时，前面任务做好的东西缺了，就先补上。
   const repair = result ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
-  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : uncompared(step) ? NOTHING_TO_COMPARE : step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
+  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : along(step) ?? step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
   // 先跑的那次说的是接好以前的事：同一个主题的会话照这一轮跑成了，这句就收起来。

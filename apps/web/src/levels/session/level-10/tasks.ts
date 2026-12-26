@@ -101,7 +101,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'books', text: '打开一本意见簿看看', hint: '一本约 6,800 token，她的上下文最多 20,000。', look: 'books' },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: FRESH, trial: { key: ALONE, letter: BOOKS } },
-        { id: 'context', text: '看看这次发给模型的消息', hint: '', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
+        { id: 'context', text: '看看这次发给模型的消息', hint: '', go: 'sessions', look: 'context', ofTrial: ALONE, bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
       ],
     },
     {

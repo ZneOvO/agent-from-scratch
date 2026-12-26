@@ -42,7 +42,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
         { id: 'trial', text: '用这封信跑一次', hint: '点“示例文字”，填上的就是糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
-        { id: 'context', text: '看看她收到了什么', hint: '在右边的“上下文”里。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
+        { id: 'context', text: '看看她收到了什么', hint: '在右边的“上下文”里。', go: 'sessions', look: 'context', ofTrial: NOTICE, bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
       ],
     },
     {

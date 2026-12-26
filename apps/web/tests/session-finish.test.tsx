@@ -56,7 +56,7 @@ describe('通关以后', () => {
     fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect(tops()).toEqual([{ top: 0 }]);
     const button = screen.getByRole('button', { name: '选择作品并评测' }), result = screen.getByRole('region', { name: '作品评测结果' }), work = document.querySelector('[id^=artifact-]')!;
     expect(button.nextElementSibling).toBe(result); expect(result.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.session-work > p')!.textContent).toBe('任务 5 做好的练习卷和自测卷会显示在这里。评测只检查已经做好的作品，不会再调用模型。'); expect(document.querySelector('.session-work')!.textContent).not.toContain('第 5 轮');
+    expect(document.querySelector('.session-work > p')!.textContent).toBe('做好的练习卷和自测卷会显示在这里。评测只检查已经做好的作品，不会再调用模型。'); expect(document.querySelector('.session-work')!.textContent).not.toContain('第 5 轮');
     fireEvent.click(document.querySelector('.session-work > details:last-of-type button')!); await waitFor(() => expect(tops()).toEqual([{ top: 0 }, { top: 0 }]));
   }, 20_000);
   it('收好信才算完：完成页写学到了什么，按钮是“进入第六关”，真的往下走；引导和通关奖励里也有。收信以前，奖励里不放', async () => {

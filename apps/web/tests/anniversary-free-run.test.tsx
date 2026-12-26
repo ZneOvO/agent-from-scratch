@@ -56,7 +56,7 @@ describe('演示的“帮我做这一步”（第十一关）', () => {
 describe('毕业页的一排章', () => {
   it('每关的章是那关最后一个任务的章', () => {
     expect(COURSE_IDS).toHaveLength(11);
-    expect(COURSE_IDS.map(levelStamp)).toEqual(['开业大吉', '记住了', '查过再答', '一件没落', '各办各的', '一条没落', '各用各的', '照现在的规矩', '权限守着', '一起办完', '毕业']);
+    expect(COURSE_IDS.map(levelStamp)).toEqual(['开业大吉', '记住了', '先取后寄', '一件没落', '各办各的', '一条没落', '各用各的', '照现在的规矩', '权限守着', '一起办完', '毕业']);
     expect(levelStamp('not-a-level')).toBe('通关');
   });
 
