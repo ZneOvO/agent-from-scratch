@@ -53,6 +53,7 @@
 :is(.helper-timeline-track, .helper-legend) [data-kind="model"] { background:var(--person, var(--accent)); }
 :is(.helper-timeline-track, .helper-legend) [data-kind="tool"] { border:2px solid var(--person, var(--accent)); background:var(--bg-surface); box-sizing:border-box; }
 :is(.helper-timeline-track, .helper-legend) [data-kind="queued"] { border:2px dashed var(--person, var(--ink-muted)); background:transparent; box-sizing:border-box; }
+:is(.helper-timeline-track, .helper-legend) [data-kind="asked"] { border:1px solid var(--ink-muted); background:repeating-linear-gradient(135deg, var(--ink-muted) 0 1px, var(--bg-surface) 1px 5px); box-sizing:border-box; }
 .helper-legend [data-kind] { --person: var(--ink-2); }
 .helper-cross { position:absolute; top:-2px; transform:translateX(-50%); color:var(--danger-ink); font-size:13px; font-weight:700; }
 .helper-legend .helper-cross { position:static; transform:none; margin-left:8px; }

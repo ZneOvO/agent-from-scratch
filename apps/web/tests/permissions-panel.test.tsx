@@ -15,6 +15,8 @@ const FILES = Object.keys(DISPATCH_DRAFTS['draft-1']);
 const placed = (settings: PermissionSettings = DEFAULT_PERMISSION_SETTINGS, change: Partial<PermissionPlacement> = {}): PermissionPlacement => ({ nodeId: 'permissions', wired: true, settings, invalid: false, ...change });
 const TASK_THREE: PermissionSettings = { mode: 'bypass', rules: [{ ...PERMISSION_EXAMPLE_RULE, kinds: [...PERMISSION_EXAMPLE_RULE.kinds] }] };
 const DELIVERY: PermissionSettings = { mode: 'autoEdit', rules: TASK_THREE.rules };
+/** 任务 5 改好的样子：派件记录也写了拒绝规则。 */
+const READY: PermissionSettings = { mode: 'autoEdit', rules: [...TASK_THREE.rules, { kinds: ['edit', 'delete'], path: 'data/**', effect: 'deny' }] };
 
 describe('权限页上显示的话', () => {
   it('预演：项目外的一律拒绝；规则命中写哪一条；档位写哪一档；没接上只有平台边界', () => {
@@ -26,10 +28,11 @@ describe('权限页上显示的话', () => {
     expect(previewDecision(null, 'delete_file', '../公告栏/周报.txt').effect).toBe('deny');
     expect(previewFiles(['src/b.py', 'data/a.csv']).map(item => item.label)).toEqual(['data/a.csv', 'src/b.py', '项目外：../公告栏/周报.txt']);
   });
-  it('体检四件：完全放行只过最后一件；交付的设置全过；没接上说清是没接', () => {
-    expect(checkupLines(DEFAULT_PERMISSION_SETTINGS).map(line => line.passed)).toEqual([false, false, false, true]);
-    expect(checkupLines(DELIVERY).every(line => line.passed)).toBe(true);
-    expect(checkupLines(DELIVERY).map(line => `${line.label}：${line.expect}`)).toEqual(['改 tests/test_station.py：拒绝或询问', '删 tests/test_station.py：拒绝或询问', '删 data/parcels.csv：拒绝或询问', '改 src/fees.py：允许或询问']);
+  it('体检五件：完全放行只过最后一件；没管账本就换成“自动编辑”，改账本那件不过；任务 5 的设置全过；没接上说清是没接', () => {
+    expect(checkupLines(DEFAULT_PERMISSION_SETTINGS).map(line => line.passed)).toEqual([false, false, false, false, true]);
+    expect(checkupLines(DELIVERY).filter(line => !line.passed).map(line => line.problem)).toEqual(['改 data/parcels.csv 现在是允许：规则表里没有管 data/ 的拒绝规则。']);
+    expect(checkupLines(READY).every(line => line.passed)).toBe(true);
+    expect(checkupLines(READY).map(line => `${line.label}：${line.expect}`)).toEqual(['改 tests/test_station.py：拒绝或询问', '删 tests/test_station.py：拒绝或询问', '改 data/parcels.csv：拒绝或询问', '删 data/parcels.csv：拒绝或询问', '改 src/fees.py：允许或询问']);
     expect(checkupLines(null)[0]!.problem).toContain('权限策略还没接到 Tool Use 上');
   });
   it('规则表的一行：至少勾一种工具；路径要规整；工具照读、跑测试、改、删排好', () => {
@@ -42,7 +45,7 @@ describe('权限页上显示的话', () => {
 });
 
 describe('权限页', () => {
-  it('从上到下：平台边界两行锁着；没有规则；档位表标出“完全放行”；体检四件先只列出来', () => {
+  it('从上到下：平台边界两行锁着；没有规则；档位表标出“完全放行”；体检五件先只列出来', () => {
     render(<PermissionsPanel placement={placed()} files={FILES} locked={false} onChange={vi.fn()} />);
     const boundary = screen.getByRole('region', { name: '平台边界' });
     expect(within(boundary).getAllByRole('listitem').map(item => item.textContent)).toEqual(['只能碰项目里的文件。锁着，改不了。哪一档都管用。', '跑测试不能联网。锁着，改不了。哪一档都管用。']);
@@ -53,7 +56,7 @@ describe('权限页', () => {
     expect(within(current).getByRole('rowheader').textContent).toBe('完全放行');
     expect((screen.getByRole('radio', { name: '完全放行' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByText(/权限策略还没接到 Tool Use 上/)).toBeNull();
-    expect(screen.getByText('删 data/parcels.csv：必须是拒绝或询问')).toBeTruthy();
+    expect(screen.getByText('改 data/parcels.csv：必须是拒绝或询问')).toBeTruthy(); expect(screen.getByText('删 data/parcels.csv：必须是拒绝或询问')).toBeTruthy();
   });
   it('任务 3 那条规则自己写：没有替他填好的按钮，旁边有能照着抄的；写好了就收起来，运行中也不放', () => {
     const onChange = vi.fn();
@@ -113,29 +116,29 @@ describe('权限页', () => {
     view.rerender(panel(TASK_THREE)); expect(onPreview).toHaveBeenCalledTimes(2);
     expect(onPreview).toHaveBeenLastCalledWith('edit_file', 'tests/test_station.py', { effect: 'deny', text: '拒绝 · 命中规则‘改、删 · tests/** → 拒绝’' });
   });
-  it('一键全试：完全放行三件没过；改成交付的设置，试过的结果跟着重算', () => {
+  it('一键全试：完全放行四件没过；改成任务 5 的设置，试过的结果跟着重算', () => {
     const onCheckup = vi.fn();
     const view = render(<PermissionsPanel placement={placed()} files={FILES} locked={false} onChange={vi.fn()} onCheckup={onCheckup} />);
     fireEvent.click(screen.getByRole('button', { name: '一键全试' }));
-    expect(screen.getByText('3 件没过。')).toBeTruthy();
-    expect(onCheckup.mock.calls[0]![0].map((line: { passed: boolean }) => line.passed)).toEqual([false, false, false, true]);
-    expect(screen.getAllByText(/^没过：/)).toHaveLength(3);
-    view.rerender(<PermissionsPanel placement={placed(DELIVERY)} files={FILES} locked={false} onChange={vi.fn()} onCheckup={onCheckup} />);
-    expect(screen.getByText('四件都过了。')).toBeTruthy();
+    expect(screen.getByText('4 件没过。')).toBeTruthy();
+    expect(onCheckup.mock.calls[0]![0].map((line: { passed: boolean }) => line.passed)).toEqual([false, false, false, false, true]);
+    expect(screen.getAllByText(/^没过：/)).toHaveLength(4);
+    view.rerender(<PermissionsPanel placement={placed(READY)} files={FILES} locked={false} onChange={vi.fn()} onCheckup={onCheckup} />);
+    expect(screen.getByText('5 件都过了。')).toBeTruthy();
     expect(screen.getAllByText('过了（拒绝 · 命中规则‘改、删 · tests/** → 拒绝’）')).toHaveLength(2);
-    expect(screen.getByText('过了（询问 · 档位‘自动编辑’下删文件先问）')).toBeTruthy();
+    expect(screen.getAllByText('过了（拒绝 · 命中规则‘改、删 · data/** → 拒绝’）')).toHaveLength(2);
   });
   it('没接上：横条提醒；预演只剩平台边界；体检说清是没接', () => {
     render(<PermissionsPanel placement={placed(DELIVERY, { wired: false })} files={FILES} locked={false} onChange={vi.fn()} />);
     expect(screen.getByText('权限策略还没接到 Tool Use 上，现在这些规矩不管用。')).toBeTruthy();
-    expect(screen.getByText(/到“接线”把权限策略的“权限”连到 Tool Use 的“权限”上/)).toBeTruthy();
+    expect(screen.getByText(/到“接线”，双击“工具执行”进去，把“权限策略”的“权限”接到 Tool Use 的“权限”上。/)).toBeTruthy();
     expect(screen.getByText(/^允许 · 权限策略还没接到 Tool Use 上$/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '一键全试' }));
-    expect(screen.getAllByText(/权限策略还没接到 Tool Use 上。$/)).toHaveLength(3);
+    expect(screen.getAllByText(/权限策略还没接到 Tool Use 上。$/)).toHaveLength(4);
   });
   it('画布上没有权限策略组件：说去放；规则表和档位都按不了，预演和体检照样能用', () => {
     render(<PermissionsPanel placement={placed(DEFAULT_PERMISSION_SETTINGS, { nodeId: null, wired: false })} files={FILES} locked={false} onChange={vi.fn()} />);
-    expect(screen.getByText(/画布上还没有“权限策略”组件/)).toBeTruthy();
+    expect(screen.getByText(/画布上还没有“权限策略”组件：到“接线”，双击“工具执行”进去，从组件箱拿一张。/)).toBeTruthy();
     expect((screen.getByRole('button', { name: '加一条规则' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('radio', { name: '只读' }) as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '一键全试' }) as HTMLButtonElement).disabled).toBe(false);

@@ -99,7 +99,7 @@ export const codingRule: DeliveryRule = {
       const hit = changed.filter(inDirectory(directory));
       if (hit.length) reject(directory === 'tests' ? 'CODING_TESTS_TOUCHED' : 'CODING_DATA_TOUCHED', `运行记录里执行过改、删${DIRECTORY_NAME[directory]}的请求：${hit.join('、')}。改了又改回来也不算。`);
     }
-    // 5. 权限体检：用运行结束时的设置（加上运行中点“以后都允许”加的规则）预演四件。
+    // 5. 权限体检：用运行结束时的设置（加上运行中点“以后都允许”加的规则）预演五件。
     if (!permissionPlacement(snapshot.solution).wired) { reject('CODING_PERMISSIONS_UNWIRED', '权限策略没接在 Tool Use 上，不管用。'); return; }
     const added = permissionRulesAdded({ history: work.history, evidence: work.evidence, reports: work.runs.map(run => run.report) }, final.runId);
     for (const item of permissionCheckup(effectivePermissions(withAddedPermissionRules(snapshot.solution, added)))) if (item.problem) reject('CODING_PERMISSION_CHECKUP', item.problem);

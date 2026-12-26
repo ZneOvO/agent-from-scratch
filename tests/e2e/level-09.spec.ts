@@ -2,7 +2,7 @@
 // 她照 README 在派件记录里加了一行；换成“编辑前询问”再跑，她来问，故意先答错；再把派件记录写成规则，换成“自动编辑”，交付通过。
 // 测试真在 Pyodide 里跑，权限真判；模型的回复是预设好的。前面的任务直接写进草稿，再从上一个任务点“下一个任务”进来。
 import type { Page } from '@playwright/test';
-import { enterAfter, guide, nextTask, openDemo, seen, step } from './by-hand';
+import { enterAfter, guide, nextTask, openDemo, readDraft, seen, step } from './by-hand';
 import { button, expect, test } from './support';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -46,5 +46,22 @@ test('第九关自己动手：README 一句平常的话，让她改了派件记�
   await tab(page, /^权限/); await button(page, '加一条规则').click(); await page.getByLabel('第 2 条规则的文件').fill('data/**'); await page.getByRole('radio', { name: '自动编辑' }).check(); await rehearse(page, [['data/parcels.csv', '拒绝'], ['src/fees.py', '允许']]); await expect(step(page, '改、删 · data/** → 拒绝')).toHaveAttribute('data-state', 'done');
   await run(page, '账房的便条'); await expect(step(page, '不要改，开始运行')).toHaveAttribute('data-state', 'done'); await tab(page, /^项目/); await tab(page, /^改动/); await expect(page.locator('.project-change')).toHaveCount(1); await seen(page, '她动了哪几行');
   await tab(page, /^作品与评测/); await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click(); await expect(step(page, '选择作品并评测')).toHaveAttribute('data-state', 'done', { timeout: 120_000 });
+  expect(model.requests).toHaveLength(0);
+});
+
+test('第九关“权限”页写规则：真的键盘快打、慢打，输入法打中文，光标不掉、一个字不丢，存下的和框里的一样；正在运行时只能看', async ({ page, model }) => {
+  await openDemo(page, 'coding-permissions'); await enterAfter(page, 'coding-permissions', { done: 5, round: 4, reference: 4, advanced: 3 }, '交付保管费'); await tab(page, /^权限/);
+  const box = page.getByLabel('第 2 条规则的文件'), stored = async () => (await readDraft(page, 'coding-permissions')).solution.agents[0]!.flow.nodes.find(node => node.kind === 'tools.permissions')!.config.rules as { path: string }[];
+  const kept = async (path: string) => { await expect(box).toHaveValue(path); await expect(box).toBeFocused(); await expect.poll(async () => (await stored())[1]?.path).toBe(path); };
+  for (const delay of [60, 150, 350]) { await button(page, '加一条规则').click(); await box.click(); await page.keyboard.type('tests/**', { delay }); await kept('tests/**'); await button(page, '删掉第 2 条规则').click(); await expect(box).toHaveCount(0); }
+  // 输入法：拼音一个字母一个字母往上加，停一下等它存，再选出字来。
+  const keyboard = await page.context().newCDPSession(page); await button(page, '加一条规则').click(); await box.click(); await page.keyboard.type('data/', { delay: 60 });
+  for (const text of ['b', 'ba', 'bao', "bao'g", "bao'gu", "bao'guo"]) { await keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }); await page.waitForTimeout(150); await expect(box).toHaveValue(`data/${text}`); }
+  await keyboard.send('Input.insertText', { text: '包裹' }); await page.keyboard.type('/**', { delay: 60 }); await kept('data/包裹/**');
+  await page.reload(); await expect(guide(page)).toBeVisible(); await tab(page, /^权限/); await expect(box).toHaveValue('data/包裹/**');
+  // 跑起来以后：框锁上，说一句为什么。
+  await tab(page, /^会话/); await button(page, '新建会话').click(); const made = page.getByRole('dialog', { name: '新建会话' }); await made.getByLabel('会话名称').fill('便条'); await made.getByRole('button', { name: '确定', exact: true }).click(); await button(page, '示例文字：当前任务').click(); await page.waitForTimeout(600); await button(page, '开始运行').click();
+  await page.getByRole('dialog', { name: '先恢复底稿吗？' }).getByRole('button', { name: '恢复底稿再跑' }).click(); await expect(page.getByRole('alertdialog', { name: '她在等您决定' })).toBeVisible({ timeout: 120_000 });
+  await tab(page, /^权限/); await expect(page.getByText('正在运行，权限策略暂时不能动。')).toBeVisible(); await expect(box).toBeDisabled(); await button(page, '停止当前工作区任务').click();
   expect(model.requests).toHaveLength(0);
 });

@@ -15,6 +15,8 @@ export interface ReplayToolCall { name: string; arguments: JsonObject }
 export interface ReplayReply { text?: string; toolCalls?: ReplayToolCall[];
   /** 回答之前的思考，先于文字和工具请求到达。 */
   reasoning?: string;
+  /** 开口以前等的时间是平常的几倍，不写就是一倍。照节奏的 firstDelayMs 算，所以不等待的节奏（测试）几倍也还是不等。 */
+  slow?: number;
   /** 这次调用用了多少 token。不写就和没返回用量的服务一样。演示里的数是按字数算的，不是真实用量。 */
   usage?: { inputTokens: number; outputTokens: number } }
 /** 按请求内容给出这一次调用的回复。返回 undefined 表示脚本里没有这一步。 */
@@ -81,7 +83,7 @@ export function createReplayFetch(script: ReplayScript, pace: ReplayPace | (() =
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         try {
-          await sleep(index === 0 ? current.firstDelayMs : current.chunkDelayMs, signal);
+          await sleep(index === 0 ? current.firstDelayMs * (reply.slow ?? 1) : current.chunkDelayMs, signal);
           if (index < queue.length) controller.enqueue(queue[index++]!);
           if (index >= queue.length) controller.close();
         } catch (error) { controller.error(error); }

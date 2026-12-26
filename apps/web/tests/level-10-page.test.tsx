@@ -24,6 +24,7 @@ import { REACTION_KEYS, SCENE_KEYS, reactionFor, sceneFor } from '../src/story/l
 import { employeeFor } from '../src/story/employees';
 import { guidePendingPorts, sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
+import { withReaderCalls } from '../src/levels/session/help';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { ToolOffers } from '../src/levels/session/ToolOffers';
 import { getSessionPage } from '../src/levels/session/pages';
@@ -34,7 +35,7 @@ import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
-import { hireRunSaid, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -101,10 +102,20 @@ describe('第十关的页面', () => {
     expect(levelTenGuide.tasks[4]!.compare).toMatchObject({ before: '回放那次', after: '这次', beforeView: 'replay' });
     expect(levelTenGuide.finish).toBe('收工');
     expect(levelTenGuide.tasks[5]!.steps.at(-1)).toMatchObject({ id: 'finish', text: '收工，结束这一关' });
-    // 看的那几步：意见簿和回放是页面给的窗口，步骤上有按钮。导入加五个任务一共 24 步。
-    expect(levelTenGuide.tasks.map(task => task.steps.length)).toEqual([3, 4, 4, 5, 5, 3]);
+    // 看的那几步：意见簿和回放是页面给的窗口，步骤上有按钮。导入加五个任务一共 25 步。
+    expect(levelTenGuide.tasks.map(task => task.steps.length)).toEqual([3, 4, 4, 6, 5, 3]);
     const sights = levelTenGuide.tasks.flatMap(task => task.steps.flatMap(step => step.look ? [step.look] : []));
     expect(sights).toEqual(['books', 'context', 'compare', 'timeline', 'compare', 'compare', 'replay', 'preview', 'compare']);
+  });
+
+  it('任务 3：次数改回 6 次、存好了当场打勾，接着叫他去会话；“对照”右边写明是改回 6 次那次，不叫“这次”', () => {
+    const task = levelTenGuide.tasks[3]!, ids = task.steps.map(step => step.id); expect(ids).toEqual(['calls', 'trial', 'restore', 'again', 'stop', 'compare']);
+    const calls = (value: number) => withReaderCalls(solution(3), value), shown = (value: number, trials: SessionGuideNow['trials']) => { const guide = view(4, nowOf(calls(value), 3, { trials })); return [guide.steps[guide.at]!.step.id, guide.steps.filter(item => item.done).map(item => item.step.id)]; };
+    // 还没改过：后面那步不能先打上勾。
+    expect(shown(6, {})).toEqual(['calls', []]); expect(shown(1, {})).toEqual(['trial', ['calls']]);
+    for (const trial of [{ skipped: true as const }, { runId: 'run-9', text: '' }]) { expect(shown(1, { 'short-calls': trial })).toEqual(['restore', ['calls', 'trial']]); expect(shown(6, { 'short-calls': trial })).toEqual(['again', ['calls', 'trial', 'restore']]); }
+    expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回 6 次，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
+    expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回 6 次那次' });
   });
 
   it('台词都登记了：每个任务开始、收尾那句和三句随时说的都在，开场有两个选项，收尾就是通关那句', () => {
@@ -233,9 +244,11 @@ describe('第十关的页面', () => {
     ] });
     const before = runReport('run-1', { endedAt: '2026-12-19T10:00:20.000Z' });
     expect(togetherRunSaid(together, before)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 20 秒。');
+    // 任务 1 那次等站长点头等了 8 秒：不算。
+    expect(togetherRunSaid(together, { ...before, budget: { elapsedMs: 12_000 } } as RunReport)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 12 秒。');
     const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
     expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，都标着“被停下”，没有结果交给她。');
-    // 任务 3 第 4 步照这次停下打勾。任务 1、2 停过的不算：那时用的还是没催的那封信。
+    // 任务 3 点“停止”那一步照这次停下打勾。任务 1、2 停过的不算：那时用的还是没催的那封信。
     const letter = (runId: string, text: string) => ({ consumedByRunId: runId, text }), session = (inputs: object[], ...reports: RunReport[]) => ({ ...archiveWith(reports), inputs }) as unknown as SessionArchive, late = { ...stopped, runId: 'run-5', createdAt: '2026-12-19T10:09:00.000Z' }, short = runReport('run-4', { createdAt: '2026-12-19T10:05:00.000Z' });
     expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books)], stopped)] })).stop).toBe(false);
     expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books), letter('run-4', SUBAGENTS_INPUTS.urgent)], stopped, short)] })).stop).toBe(false);
@@ -317,6 +330,8 @@ describe('第十关：她一个人读三本，放不下', () => {
     const book = (slug: string): [string, Record<string, unknown>] => ['read_webpage', { url: `https://yizhan.example/year-end/${slug}` }];
     const { page, run } = await open({ her: [{ ...ask(book('matou-book'), book('shanjiao-book'), book('hewan-book')), usage: { input: 1325, output: 90 } }, { text: '会被丢掉', usage: { input: 21_652, output: 300 } }, { ...say('三本都看过了。'), usage: { input: 4851, output: 300 } }], fees: [], report: [] });
     const runId = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '导入'), archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!; expect(report.status).toBe('failed');
+    // 真的模型会一次把三本都要来：自动压缩看的是上一次，那时一本都还没进来。
+    expect(introSeen(archive, report)).toBe('她读到第 3 本，上下文放不下了。自动压缩没赶上：它看的是上一次递给她多少，那时才 1,325 token，没到 16,000 的线；3 本一起进来就超了。就算压缩，“提了几次”也会数不清。');
     render(<ContextView calls={sessionContextCalls(archive)} />); const context = screen.getByRole('region', { name: '上下文' }).textContent!;
     expect(context).toContain('第 2 次调用，共 2 次'); expect(context).toContain('21,652 token'); expect(context).toContain('工具结果'); expect(context).toContain('放不下，停在这里');
     fireEvent.click(screen.getByRole('button', { name: '上一次' })); expect(screen.getByRole('region', { name: '上下文' }).textContent).toContain('1,325 token'); expect(screen.getByRole('region', { name: '上下文' }).textContent).not.toContain('放不下'); cleanup();

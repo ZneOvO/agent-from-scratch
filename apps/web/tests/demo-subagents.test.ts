@@ -6,7 +6,7 @@ import type { HelperRun, Message, PermissionQuestion, RunReport, SolutionSpec } 
 import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayPace } from '../../../packages/integrations/src/replay';
-import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import { REPLAY_INSTANT, REPLAY_PACE } from '../../../packages/integrations/src/replay';
 import { EXAMPLE_SKILLS } from '../../../packages/levels/src';
 import { dispatchDraft } from '../../../packages/levels/src/dispatch-program';
 import { helperChanges, projectRequests, runHelpers, testsAfterMerges } from '../../../packages/levels/src/project-run';
@@ -91,7 +91,7 @@ describe('演示回放：第十关', () => {
     const alone = await run(start, BOOKS, '她一个人读');
     expect(alone.report.status).toBe('failed'); expect(alone.report.diagnostics.map(item => item.code)).toContain('CONTEXT_WINDOW_EXCEEDED');
     expect(h.requests.at(-1)!.messages.filter(message => message.role === 'tool')).toHaveLength(3);
-    expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。压缩也不行：“提了几次”会数不清。');
+    expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。自动压缩没赶上：它看的是上一次递给她多少，那时才 14,523 token，没到 16,000 的线；第 3 本一进来就超了。就算压缩，“提了几次”也会数不清。');
 
     // 任务 1：帮手页写一张「读书的」，工具定义里加上“派发子代理”，三本派出去，一个一个读。
     let solution = level.advance(start, 1);
@@ -177,7 +177,7 @@ describe('演示回放：第十关', () => {
     }
     const step = (task: number, id: string) => sessionHelp(levelTenGuide.tasks[task]!.steps.find(item => item.id === id)!);
     expect(step(3, 'stop')).toEqual({ does: 'stop', fresh: true, letter: URGENT });
-    expect(step(3, 'again')).toMatchObject({ does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls, then: { does: 'run', fresh: true, letter: URGENT } });
+    expect(step(3, 'restore')).toEqual({ does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }); expect(step(3, 'again')).toEqual({ does: 'run', fresh: true, letter: URGENT });
   });
 
   it('认不出来的请求交给别的关；没有“派发子代理”时她自己读；帮手派活单认得出来', () => {
@@ -191,5 +191,18 @@ describe('演示回放：第十关', () => {
     const helper = yearEnd({ model: 'm', tools: [{ type: 'function', function: { name: 'read_webpage', parameters: { type: 'object' } } }], messages: [{ role: 'system', content: '随便写的工牌' }, { role: 'user', content: slip }] });
     expect(helper!.toolCalls).toEqual([{ name: 'read_webpage', arguments: { url: YEAR_END_MATERIALS[YEAR_END_SLUGS[0]!].url } }]);
     expect(yearEnd({ model: 'm', tools: [], messages: [{ role: 'system', content: '工牌' }, { role: 'user', content: '读一本书' }] })).toBeUndefined();
+  });
+
+  it('任务 3 读书的帮手从开工到干完有五六秒，“停止”按得上；任务 1、2 还是两秒左右；测试的节奏照样不等', () => {
+    const tools = ['read_webpage', 'delegate'].map(name => ({ type: 'function', function: { name, parameters: { type: 'object' } } })), ask = (messages: Message[]) => yearEnd({ model: 'm', tools, messages })!;
+    /** 她收到这封信派了活，帮手从头读完一本：几次开口各等几倍、一共多少个字，照这个节奏要多久。 */
+    const lasts = (letter: string, pace: ReplayPace) => {
+      const slip = String((ask([{ role: 'user', content: letter }]).toolCalls![0]!.arguments as { task: string }).task), start: Message[] = [{ role: 'system', content: '工牌' }, { role: 'user', content: slip }], request = ask(start);
+      const read: Message[] = [...start, { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify(request.toolCalls![0]!.arguments) } }] }, { role: 'tool', tool_call_id: 'c1', content: JSON.stringify({ textContent: '意见簿' }) }];
+      return [request, ask(read)].reduce((sum, reply) => sum + pace.firstDelayMs * (reply.slow ?? 1) + [...reply.text ?? JSON.stringify(reply.toolCalls)].length / pace.chunkCharacters * pace.chunkDelayMs, 0);
+    };
+    expect(lasts(BOOKS, REPLAY_PACE)).toBeLessThan(3000); expect(lasts(URGENT, REPLAY_PACE)).toBeGreaterThan(5000); expect(lasts(URGENT, REPLAY_PACE)).toBeLessThan(7000);
+    // 做完任务 3 再看前面的，也不会跟着慢。
+    expect(lasts(BOOKS, REPLAY_PACE)).toBeLessThan(3000); expect(lasts(URGENT, REPLAY_INSTANT)).toBe(0);
   });
 });

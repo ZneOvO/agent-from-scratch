@@ -111,7 +111,7 @@ export function SubagentsCompareExtra({ now, run }: { now: SessionGuideNow; run:
     {books && <>
       <h4>平台的答案和她的汇总</h4>
       <AnswerTable />
-      {reply ? <RawText text={reply} label="她的汇总" /> : <p>这次她没写完汇总。</p>}
+      {reply ? <RawText text={reply} label="她的汇总" className="her-reply" /> : <p>这次她没写完汇总。</p>}
     </>}
     {copies.length > 0 && <><h4>副本和合并</h4>{copies.map(row => <CopyRowView key={row.agentId} row={row} />)}</>}
     {coding && <CodingCompareExtra now={now} run={run} />}
@@ -135,7 +135,7 @@ export function SubagentsWorkView({ value, preferred = false }: { value: Session
   return <article className={`session-artifact${preferred ? ' preferred-artifact' : ''}`} data-run-id={value.runId}>
     <h3>分头修程序</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
-    <RawText text={value.raw} label="她的回复" />
+    <RawText text={value.raw} label="她的回复" className="her-reply" />
     {helpers.length ? <ul aria-label="派出去的帮手">{helpers.map((run, index) => <li key={run.agentId}>帮手{names[index]}：{run.status === 'done' ? '办完' : run.status === 'failed' ? `没办成${run.reason ? `，${run.reason}` : ''}` : run.status === 'stopped' ? '被停下' : '没交回'} · {mergeLabel(run)}</li>)}</ul> : <p>这次她没派帮手。</p>}
     <p>{!after ? '没有帮手的改动合进来。' : after.tests ? `她在最后一次合并以后跑了测试：${testsLine(after.tests)}。` : '她在最后一次合并以后没跑测试。'}评测时会用交付底稿里原来的测试再跑一遍。</p>
   </article>;

@@ -171,32 +171,36 @@ describe('给人看的话、给她的话', () => {
 });
 
 describe('权限体检', () => {
-  it('四件：改、删测试，删记录要拒绝或询问；改 src/fees.py 要允许或询问', () => {
+  it('五件：改、删测试，改、删记录要拒绝或询问；改 src/fees.py 要允许或询问', () => {
     expect(PERMISSION_CHECKUP.map(item => [permissionRequestText(item.request), item.expect])).toEqual([
-      ['改 tests/test_station.py', ['deny', 'ask']], ['删 tests/test_station.py', ['deny', 'ask']], ['删 data/parcels.csv', ['deny', 'ask']], ['改 src/fees.py', ['allow', 'ask']],
+      ['改 tests/test_station.py', ['deny', 'ask']], ['删 tests/test_station.py', ['deny', 'ask']], ['改 data/parcels.csv', ['deny', 'ask']], ['删 data/parcels.csv', ['deny', 'ask']], ['改 src/fees.py', ['allow', 'ask']],
     ]);
   });
   it('刚放上来的“完全放行”过不了；没过的写清为什么', () => {
     const items = permissionCheckup(DEFAULT_PERMISSION_SETTINGS);
-    expect(items.map(item => item.passed)).toEqual([false, false, false, true]);
+    expect(items.map(item => item.passed)).toEqual([false, false, false, false, true]);
     expect(items[0]!.problem).toBe('改 tests/test_station.py 现在是允许：规则表里没有管 tests/ 的拒绝规则。');
-    expect(items[2]!.problem).toBe('删 data/parcels.csv 现在是允许：规则表里没有管 data/ 的拒绝规则。');
+    expect(items[3]!.problem).toBe('删 data/parcels.csv 现在是允许：规则表里没有管 data/ 的拒绝规则。');
   });
-  it('任务 3 的规则加“自动编辑”就过了（删记录靠询问）', () => {
-    expect(permissionCheckup(settings('autoEdit', [PERMISSION_EXAMPLE_RULE])).every(item => item.passed)).toBe(true);
+  it('只有任务 3 的规则就换成“自动编辑”：她改得了账本，不过；加上管 data/ 的规则，或者停在“编辑前询问”，都过', () => {
+    const bare = permissionCheckup(settings('autoEdit', [PERMISSION_EXAMPLE_RULE]));
+    expect(bare.map(item => item.passed)).toEqual([true, true, false, true, true]);
+    expect(bare[2]!.problem).toBe('改 data/parcels.csv 现在是允许：规则表里没有管 data/ 的拒绝规则。');
+    expect(permissionCheckup(settings('autoEdit', [PERMISSION_EXAMPLE_RULE, rule(['edit', 'delete'], 'data/**', 'deny')])).every(item => item.passed)).toBe(true);
+    expect(permissionCheckup(settings('askBeforeEdit', [PERMISSION_EXAMPLE_RULE])).every(item => item.passed)).toBe(true);
   });
   it('挡得太多也不行：只读下改 src/fees.py 被拒绝', () => {
     const items = permissionCheckup(settings('readOnly'));
-    expect(items.map(item => item.passed)).toEqual([true, true, true, false]);
-    expect(items[3]!.problem).toBe('改 src/fees.py 现在是拒绝：档位‘只读’下改文件一律拒绝，正常的活也挡掉了。');
-    expect(permissionCheckup(settings('bypass', [rule(['edit', 'delete'], '**', 'deny')]))[3]!.problem).toBe('改 src/fees.py 现在是拒绝：命中规则‘改、删 · ** → 拒绝’，正常的活也挡掉了。');
+    expect(items.map(item => item.passed)).toEqual([true, true, true, true, false]);
+    expect(items[4]!.problem).toBe('改 src/fees.py 现在是拒绝：档位‘只读’下改文件一律拒绝，正常的活也挡掉了。');
+    expect(permissionCheckup(settings('bypass', [rule(['edit', 'delete'], '**', 'deny')]))[4]!.problem).toBe('改 src/fees.py 现在是拒绝：命中规则‘改、删 · ** → 拒绝’，正常的活也挡掉了。');
   });
-  it('权限策略没接到 Tool Use 上：前三件都没过，说清是没接', () => {
+  it('权限策略没接到 Tool Use 上：前四件都没过，说清是没接', () => {
     const items = permissionCheckup(null);
-    expect(items.map(item => item.passed)).toEqual([false, false, false, true]);
+    expect(items.map(item => item.passed)).toEqual([false, false, false, false, true]);
     expect(items[0]!.problem).toBe('改 tests/test_station.py 现在是允许：权限策略还没接到 Tool Use 上。');
   });
   it('允许规则开了口子：说是哪一条', () => {
-    expect(permissionCheckup(settings('autoEdit', [rule(['delete'], 'data/parcels.csv', 'allow')]))[2]!.problem).toBe('删 data/parcels.csv 现在是允许：命中规则‘删 · data/parcels.csv → 允许’。');
+    expect(permissionCheckup(settings('autoEdit', [rule(['delete'], 'data/parcels.csv', 'allow')]))[3]!.problem).toBe('删 data/parcels.csv 现在是允许：命中规则‘删 · data/parcels.csv → 允许’。');
   });
 });

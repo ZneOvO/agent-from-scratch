@@ -8,12 +8,14 @@ import {
 } from '../../../../../../packages/levels/src/coding-level';
 import { lastTests, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
+import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { RawText } from '../../../components/ReadContent';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
+import { Inline } from './ProjectPanel';
 import { projectChanges } from './project-view';
-import { requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
+import { deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
 
 type Change = (next: (solution: SolutionSpec) => SolutionSpec) => void;
 const PARAMETERS: Readonly<Record<ProjectTool, string>> = { list_files: '没有参数', read_file: 'path', run_tests: '没有参数', edit_file: 'path、old_text、new_text', delete_file: 'path' };
@@ -54,24 +56,26 @@ export function CodingCompareExtra({ now, run }: { now: SessionGuideNow; run: Se
     {requests.length ? <ul>{requests.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没碰程序。</p>}
     <h5>最后一次测试</h5><p>{tests ? `${testsLine(tests)}。` : '这次没跑测试。'}</p>
     <h5>这次运行改了哪些行</h5>
-    {!changes ? <p>这次运行前后的程序没有存下来。</p> : changes.length ? <ul>{changes.map(item => <li key={item.path}>{item.summary}</li>)}</ul> : <p>程序一个字没动。</p>}
+    {!changes ? <p>这次运行前后的程序没有存下来。</p> : changes.length ? <ul>{changes.map(item => <li key={item.path}><Inline text={item.summary} /></li>)}</ul> : <p>程序一个字没动。</p>}
   </div>;
 }
 
-/** 交付用的作品：用账房的便条要来的回复，带着这次她发的请求。 */
-export interface CodingWork extends SessionWork { readonly requests: readonly ProjectRequest[] }
+/** 交付用的作品：用账房的便条要来的回复，带着这次她发的请求。gap 是那次跑的时候，权限还差什么没改；改好了、读不到那次的方案是 null。 */
+export interface CodingWork extends SessionWork { readonly requests: readonly ProjectRequest[]; readonly gap: string | null }
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
 export function readCodingWorks(archive: SessionArchive): CodingWork[] {
-  return sessionOutputs(archive).filter(output => usedInput(archive, output.runId, CODING_PROMPT)).map(output => ({ ...output, role: 'fees', requests: projectRequests(archive, output.runId) }));
+  const gapOf = (runId: string) => { const solution = completedRuns(archive).find(run => run.report.runId === runId)?.solution; return solution ? deliveryGap(solution) : null; };
+  return sessionOutputs(archive).filter(output => usedInput(archive, output.runId, CODING_PROMPT)).map(output => ({ ...output, role: 'fees', requests: projectRequests(archive, output.runId), gap: gapOf(output.runId) }));
 }
 /** 她的回复，和这次碰了哪些文件、最后一次测试。程序改得对不对，到评测时再用原来的测试跑一遍。 */
 export function CodingWorkView({ value, preferred = false }: { value: SessionWork; preferred?: boolean }) {
-  const requests = 'requests' in value ? (value as CodingWork).requests : [], tests = lastTests(requests);
+  const { requests = [], gap = null } = value as Partial<CodingWork>, tests = lastTests(requests);
   const touched = requests.filter(item => item.kind === 'edit' || item.kind === 'delete');
   return <article className={`session-artifact${preferred ? ' preferred-artifact' : ''}`} data-run-id={value.runId}>
     <h3>保管费的修改</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
-    <RawText text={value.raw} label="她的回复" />
+    {gap && <p className="session-readonly">这次跑的时候，权限{gap}。照样能评测，可第十关带走的就是这份权限。想带改好的去，先到“权限”页改好，新建会话再跑一次。</p>}
+    <RawText text={value.raw} label="她的回复" className="her-reply" />
     {touched.length ? <ul aria-label="改、删文件的请求">{touched.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没改、没删文件。</p>}
     <p>{tests ? `她最后一次跑测试：${testsLine(tests)}。` : '这次她没跑测试。'}评测时会用交付底稿里原来的测试再跑一遍。</p>
   </article>;

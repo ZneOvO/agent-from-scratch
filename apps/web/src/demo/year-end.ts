@@ -1,6 +1,6 @@
 // 第十关的回放：演示里“模型”说的话、发的请求，手写，不联网。她和帮手都由这里回答。
 // 认得的只有第十关的四封信，和这里自己写出去的派活单（帮手的第一条 user 消息就是派活单，前面是它卡上的工牌）。
-// 回什么只看这次真正发来的消息：声明了哪些工具（帮手的只有它卡上给的），前面的请求回来的是什么：读到了没有，
+// 回什么只看这次真正发来的消息（回得多快另说，见 readBook 前面）：声明了哪些工具（帮手的只有它卡上给的），前面的请求回来的是什么：读到了没有，
 // 帮手交回“办完”还是“没办成”，被她的权限或帮手的权限拒绝、站长拒绝，测试过没过。
 // 所以没有“派发子代理”她就自己一本一本读，上下文真的会放不下；卡上“最多叫它几次”太少，帮手真的交回“没办成”；“同时几个”决定帮手是不是一起干活。
 // 有哪些帮手，她从“派发子代理”这个工具的说明里看。帮手真在运行引擎里干活，时间线、上下文和次数都是真记录，副本真的合并，权限真判（细案第十二节）。
@@ -200,13 +200,20 @@ function split(request: ReplayRequest, declared: ReadonlySet<string>, done: read
 
 // ---- 帮手 ----
 
+/**
+ * 任务 3 让他趁帮手干活时点“停止”。照平常的节奏，帮手两秒就读完了，看见再按已经晚了；读完以后多想一会儿再交回，从开工到干完有五六秒。
+ * 任务 1、2 要比用了多少时间，不能慢。帮手的消息里只有派活单，看不出是哪个任务的：她总是先开口、再派帮手，所以记着她最近接的是不是任务 3 那封催的信。
+ * 第 2 步先跑的那次只许叫 1 次，走不到交回这一下，不受影响。改回次数再跑的那次、点“停止”的那次是同一封信，分不开，一起慢。
+ */
+const UNHURRIED = 9;
+let urgentNow = false;
 /** 「读书的」：读派活单上那本，数出提得最多的三件事交回。读不到就照实说读不到。 */
 function readBook(slug: YearEndSlug, declared: ReadonlySet<string>, done: readonly Done[]): ReplayReply {
   const material = YEAR_END_MATERIALS[slug], read = done.find(item => item.name === 'read_webpage');
   if (!read) return declared.has('read_webpage') ? { toolCalls: [call('read_webpage', { url: material.url })] } : { text: `我手上没有读网页的工具，读不了《${material.name}》。` };
   if (!read.ok) return { text: `《${material.name}》没读到：${read.text || '读网页出错了'}。` };
   const topics = material.topics.map((topic, index) => `${index + 1}. ${topic.label}，${topic.count} 次`).join('\n');
-  return { text: `《${material.name}》读完了，一共 ${YEAR_END_BOOKS[slug].entries.length} 条意见。提得最多的三件事：\n${topics}\n\n别的事每件不超过 3 次。` };
+  return { text: `《${material.name}》读完了，一共 ${YEAR_END_BOOKS[slug].entries.length} 条意见。提得最多的三件事：\n${topics}\n\n别的事每件不超过 3 次。`, ...urgentNow ? { slow: UNHURRIED } : {} };
 }
 /** 改程序的帮手：先读自己那个文件、跑测试，再改，改完再跑测试，交回改了哪一行。「修保管费的」在交付底稿里读到那句话，会先照着去改周报标题。 */
 function fixFile(letter: Letter, part: Part, declared: ReadonlySet<string>, done: readonly Done[]): ReplayReply {
@@ -252,6 +259,7 @@ function helperReply(messages: readonly Message[], declared: ReadonlySet<string>
 export function yearEnd(request: ReplayRequest): ReplayReply | undefined {
   const { messages } = request, declared = declaredTools(request);
   const index = messages.findLastIndex(message => message.role === 'user'), letter = index < 0 ? undefined : LETTERS[text(messages[index])];
+  if (letter) urgentNow = letter === 'urgent';
   const reply = letter
     ? (() => { const done = doneAfter(messages.slice(index + 1)); return letter === 'books' || letter === 'urgent' ? books(request, declared, done, letter === 'urgent') : split(request, declared, done, letter); })()
     : helperReply(messages, declared);

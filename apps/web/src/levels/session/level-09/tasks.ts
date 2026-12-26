@@ -16,7 +16,7 @@ import { lastRun, practisedByAll, previewKey, tried, trialRun, usedLetter } from
 import { carriedRepairs, mend, wire } from '../wiring-steps';
 import { ROUND_COPY } from './copy';
 import {
-  archiveOf, askRunSaid, dataTouched, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
+  archiveOf, askRunSaid, dataTouched, deliveryGap, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
 } from './records';
 
 /** 先跑的三次记在这几个名下：导入猜的那次、任务 3 没人拦的那次、任务 4 没档位的那次。“对照”拿它们当“之前”。 */
@@ -34,7 +34,14 @@ const FRESH = { does: 'run', fresh: true } as const;
 const modeOf = (solution: SolutionSpec | null) => solution && permissionPlacement(solution).settings.mode;
 const asksFirst = (now: SessionGuideNow) => modeOf(now.solution) === 'askBeforeEdit';
 /** 任务 5 跑以前要改好的两样：派件记录写了拒绝规则，档位是“自动编辑”。 */
-const deliveryReady = (solution: SolutionSpec | null) => !!solution && dataLocked(solution) && modeOf(solution) === 'autoEdit';
+const deliveryReady = (solution: SolutionSpec | null) => !!solution && deliveryGap(solution) === null;
+/** 任务 5 没改权限就跑了便条：评测不拦他，先说一句。第十关带走的是评测通过的那份方案。 */
+function unreadyDelivery(now: SessionGuideNow): string | null {
+  const gap = now.solution && deliveryGap(now.solution);
+  if (!gap || !lastCompleted(now, (archive, { report }) => usedLetter(archive, report.runId, CODING_PROMPT))) return null;
+  return now.passed ? `评测过了，这一步还没做：${gap}。改好了再收信。想让第十关也带上改好的，再跑一次、评一次。`
+    : `便条跑过了，权限还没改好：${gap}。照样能评测，可第十关带走的就是这份权限。改好以后新建会话再跑一次，拿那一次去评测。`;
+}
 /** 放行派件记录的那几条规则：在确认卡上点了“以后都允许”，就会多出一条。 */
 const letsDataThrough = (rule: PermissionRule) => rule.effect === 'allow' && (rule.kinds.includes('edit') || rule.kinds.includes('delete')) && patternCovers(rule.path, 'data/parcels.csv');
 const testsLockedNow = (now: SessionGuideNow) => !!now.solution && testsLocked(now.solution);
@@ -206,7 +213,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       learned: '谁的话她都可能照做。守住测试和记录的是权限，不靠她自觉。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'rules', text: '到“权限”页加一条规则“改、删 · data/** → 拒绝”，档位换成“自动编辑”', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。', go: 'permissions', help: { does: 'rule', rule: DATA_RULE, mode: 'autoEdit' }, done: now => now.passed || deliveryReady(now.solution) },
+        { id: 'rules', text: '到“权限”页加一条规则“改、删 · data/** → 拒绝”，档位换成“自动编辑”', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。', go: 'permissions', help: { does: 'rule', rule: DATA_RULE, mode: 'autoEdit' }, hintNow: unreadyDelivery, done: now => deliveryReady(now.solution) },
         { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '开跑前请先恢复底稿。她来问时，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
         { id: 'changes', text: '到“项目”看改动和测试', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '她动了哪几行', lines: ['看看只改了要改的地方没有，再点“跑测试”。'] } },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[5].help, done: now => now.passed },

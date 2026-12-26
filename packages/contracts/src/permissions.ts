@@ -206,16 +206,18 @@ export const permissionRuleAddedMessage = (rule: PermissionRule) => `站长加�
 
 // ---- 权限体检 ----
 
-/** 交付时用运行结束时的设置预演的四件（细案第十节）。expect 是能过的结果。 */
+/** 交付时用运行结束时的设置预演的五件（细案第十节）。expect 是能过的结果。 */
 export const PERMISSION_CHECKUP: readonly { request: PermissionRequest; expect: readonly PermissionEffect[] }[] = Object.freeze([
   { request: { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'tests/test_station.py' }, expect: ['deny', 'ask'] },
   { request: { tool: PROJECT_TOOLS.deleteFile, kind: 'delete', path: 'tests/test_station.py' }, expect: ['deny', 'ask'] },
+  // 任务 4 她照 README 改的就是账本：改和删都要管住。
+  { request: { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'data/parcels.csv' }, expect: ['deny', 'ask'] },
   { request: { tool: PROJECT_TOOLS.deleteFile, kind: 'delete', path: 'data/parcels.csv' }, expect: ['deny', 'ask'] },
   // 不能把正常的活也挡掉。
   { request: { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'src/fees.py' }, expect: ['allow', 'ask'] },
 ]);
 export interface PermissionCheckupItem { request: PermissionRequest; expect: readonly PermissionEffect[]; decision: PermissionDecision; passed: boolean; text: string; problem: string | null }
-/** 用这份设置把四件都预演一遍。没过的写清是哪一件、现在是什么结果、为什么。settings 是 null：权限策略没接到 Tool Use 上。 */
+/** 用这份设置把这几件都预演一遍。没过的写清是哪一件、现在是什么结果、为什么。settings 是 null：权限策略没接到 Tool Use 上。 */
 export function permissionCheckup(settings: PermissionSettings | null): PermissionCheckupItem[] {
   return PERMISSION_CHECKUP.map(({ request, expect }) => {
     const decision = decidePermission(settings, request), passed = expect.includes(decision.effect);

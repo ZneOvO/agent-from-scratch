@@ -40,6 +40,7 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'tests/integration/session-level-framework.test.ts': [5],
   'apps/web/tests/demo-context.test.ts': [6],
   'apps/web/tests/session-wiring-page.test.tsx': [5],
+  'tests/integration/session-results.test.ts': [5],
   'packages/levels/tests/subagents-level.test.ts': [10],
   'apps/web/tests/session-page.test.tsx': [5],
   'apps/web/tests/levels-02-04-by-hand.test.tsx': [2, 3, 4],

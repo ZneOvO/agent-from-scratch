@@ -20,8 +20,8 @@ const offered = (tool: ProjectTool): OfferedTool => ({
   put: (solution, value) => value ? withProjectToolEnabled(withProjectToolDeclaration(solution, tool, value), tool, true) : withProjectToolDeclaration(withProjectToolEnabled(solution, tool, false), tool, null),
 });
 const ABOUT = { read: '用多少次，程序都不会变。', write: '用一次，您这边的程序就真变了。' } as const;
-/** 任务 1 起给看程序的三样，任务 2 起再给改程序的两样。 */
-export const PROJECT_TOOL_OFFERS: readonly ToolOffer[] = PROJECT_TOOL_GROUPS.map(group => ({ id: `project-${group.id}`, how: 'add', from: group.round, title: `${group.title}：${group.tools.join('、')}`, about: ABOUT[group.id], tools: group.tools.map(offered) }));
+/** 任务 1 起给看程序的三样，任务 2 起再给改程序的两样。新给的排在前面：加进来的那组带着几个框，很长，排在它后面就藏到弹框最底下去了。 */
+export const PROJECT_TOOL_OFFERS: readonly ToolOffer[] = [...PROJECT_TOOL_GROUPS].reverse().map(group => ({ id: `project-${group.id}`, how: 'add', from: group.round, title: `${group.title}：${group.tools.join('、')}`, about: ABOUT[group.id], tools: group.tools.map(offered) }));
 export const levelNinePage: SessionLevelPage = {
   definition: codingDefinition, number: 9,
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},

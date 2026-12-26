@@ -1,6 +1,8 @@
 /* 第九关的项目页。颜色只用视觉规范里的变量。 */
 .project-panel { max-width:980px; padding:18px 22px 24px; line-height:1.7; }
 .project-lead { margin:0 0 12px; }
+/* 作品页、“对照”里她的回复是整句的话，长了折行；共用的原文框不折，右边会切掉。 */
+.session-workspace .raw-text.her-reply pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .project-toolbar { align-items:center; flex-wrap:wrap; margin:0 0 10px; }
 .project-confirm { color:var(--danger-ink); font-size:13px; }
 .project-note,.project-message { color:var(--ink-2); font-size:12px; }

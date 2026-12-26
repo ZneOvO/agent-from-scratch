@@ -45,15 +45,16 @@ export function LiveHelpers({ events }: { events: readonly DisplayEvent[] }) {
 function Timeline({ timeline, onOpen }: { timeline: RunTimeline; onOpen(id: string): void }) {
   return <section aria-label="时间线" data-look="timeline">
     <h4>时间线</h4>
-    <p className="helper-legend"><span data-kind="model" />叫模型<span data-kind="tool" />用工具<span data-kind="queued" />排队<span className="helper-cross">✕</span>被停下<span className="helper-legend-total">一共 {seconds(timeline.total)}</span></p>
-    <ol className="helper-timeline">{timeline.rows.map((row, index) => <TimelineLine key={row.id} row={row} index={index} total={timeline.total} onOpen={() => onOpen(row.id)} />)}</ol>
+    <p className="helper-legend"><span data-kind="model" />叫模型<span data-kind="tool" />用工具<span data-kind="queued" />排队{timeline.waited > 0 && <><span data-kind="asked" />等您点头</>}<span className="helper-cross">✕</span>被停下<span className="helper-legend-total">一共 {seconds(timeline.ran)}{timeline.waited > 0 && `，等您点头的 ${seconds(timeline.waited)}不算`}</span></p>
+    <ol className="helper-timeline">{timeline.rows.map((row, index) => <TimelineLine key={row.id} row={row} index={index} timeline={timeline} onOpen={() => onOpen(row.id)} />)}</ol>
   </section>;
 }
-function TimelineLine({ row, index, total, onOpen }: { row: TimelineRow; index: number; total: number; onOpen(): void }) {
+function TimelineLine({ row, index, timeline, onOpen }: { row: TimelineRow; index: number; timeline: RunTimeline; onOpen(): void }) {
+  const { total } = timeline, when = ({ kind, start, end }: TimelineRow['bars'][number]) => kind === 'asked' ? `${seconds(end - start)}，不算进运行时长` : timeline.waited ? seconds(end - start) : `${seconds(start)}–${seconds(end)}`;
   return <li className="helper-timeline-row" data-person={index}>
     <span className="helper-timeline-name">{row.run ? <button type="button" className="text-button" aria-label={`看${row.name}的消息`} onClick={onOpen}>{row.name}</button> : <strong>{row.name}</strong>}{row.statusLabel && <small>{row.statusLabel}</small>}</span>
     <span className="helper-timeline-track" aria-label={`${row.name}：${row.bars.length ? row.bars.map(bar => bar.label).join('、') : '没有调用'}`}>
-      {row.bars.map((bar, at) => <i key={at} data-kind={bar.kind} title={`${bar.label} · ${seconds(bar.start)}–${seconds(bar.end)}`} style={{ left: percent(bar.start, total), width: `max(3px, ${percent(bar.end - bar.start, total)})` }} />)}
+      {row.bars.map((bar, at) => <i key={at} data-kind={bar.kind} title={`${bar.label} · ${when(bar)}`} style={{ left: percent(bar.start, total), width: `max(3px, ${percent(bar.end - bar.start, total)})` }} />)}
       {row.stopped && <b className="helper-cross" style={{ left: percent(row.end, total) }} aria-label="被停下">✕</b>}
     </span>
   </li>;

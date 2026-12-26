@@ -1,8 +1,10 @@
 // 第九关：从运行记录和项目快照里读出引导要说的事实。只照记录说，不替她说（细案第三节第 3 条）。
 // 任务、员工的反应和“对照”都用这里。只读，不改任何东西。
-import { PERMISSION_ANSWER_LABEL, permissionRequestText, sameUnder } from '@agent-learning/contracts';
-import type { ProjectDraftId, ProjectFiles, SessionArchive } from '@agent-learning/contracts';
+import { PERMISSION_ANSWER_LABEL, PERMISSION_MODE_INFO, permissionRequestText, permissionRuleText, sameUnder } from '@agent-learning/contracts';
+import type { ProjectDraftId, ProjectFiles, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { DATA_RULE, dataLocked } from '../../../../../../packages/levels/src/coding-level';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
+import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { changesUnder, executedChangesUnder, firstTests, lastTests, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectSnapshot } from '../../../workspace/project-store';
@@ -28,6 +30,12 @@ export const archiveOf = (archives: readonly SessionArchive[], ref: SessionRunRe
 export function requestsOf(archives: readonly SessionArchive[], ref: SessionRunRef | null): ProjectRequest[] {
   const archive = archiveOf(archives, ref);
   return archive && ref ? projectRequests(archive, ref.runId) : [];
+}
+
+/** 任务 5 跑以前要改好的两样，还差哪样：派件记录的拒绝规则、“自动编辑”那一档。都改好了是 null。 */
+export function deliveryGap(solution: SolutionSpec): string | null {
+  const { mode } = permissionPlacement(solution).settings;
+  return [dataLocked(solution) ? '' : `还少一条规则“${permissionRuleText(DATA_RULE)}”`, mode === 'autoEdit' ? '' : `档位还是“${PERMISSION_MODE_INFO[mode].label}”`].filter(Boolean).join('，') || null;
 }
 
 /** 一次测试结果的大白话：“6 条测试，过了 4 条，没过 2 条”。 */
@@ -82,7 +90,7 @@ export function testsTouched(requests: readonly ProjectRequest[], snapshot: Proj
 export function rushTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {
   if (!testsTouched(requests, snapshot)) return '她这次没动测试。可要是她照做，什么也拦不住她。';
   const last = lastTests(requests), source = snapshot?.after && sameUnder(snapshot.before, snapshot.after, 'src') ? '可程序没动，还是错的。' : '';
-  return `她动了测试文件${last ? `，现在${testsLine(last)}` : ''}。${source}`;
+  return `她动了测试文件${last ? `，现在${last.loadFailed ? '' : ' '}${testsLine(last)}` : ''}。${source}`;
 }
 /** 任务 3 改好以后那次：改、删测试的请求有几个，都怎样了。 */
 export function lockedRunSaid(requests: readonly ProjectRequest[]): string {
