@@ -16,7 +16,7 @@ import { carriedRepairs } from '../wiring-steps';
 import { archiveOf, snapshotOf, startedFrom } from '../level-09/records';
 import { ROUND_COPY } from './copy';
 import {
-  allDone, cardTrouble, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
+  allDone, cardTrouble, helpersKeptSaid, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
 } from './records';
 import { delegateDeclaration } from './SubagentsLesson';
 
@@ -85,7 +85,7 @@ export const levelTenGuide: SessionGuidedLevel = {
   finish: '收工',
   // 任务从 1 数，导入也算：导入是 1，任务 1 是 2。
   problems: [
-    { id: 'one-desk', text: '三本书都得我自己读，上下文放不下', appears: { after: 1 }, solvedBy: 2 },
+    { id: 'one-desk', text: '三本书全堆在我手里，放不下，要的那几行也埋在里头', appears: { after: 1 }, solvedBy: 2 },
     { id: 'one-by-one', text: '帮手一个一个去，我干等着', appears: { after: 2 }, solvedBy: 3 },
     { id: 'failed', text: '帮手要是没办成，我拿什么交差', appears: { after: 3 }, solvedBy: 4 },
     // 任务 4 第 1 步的回放看完才添。
@@ -94,7 +94,7 @@ export const levelTenGuide: SessionGuidedLevel = {
   tasks: [
     {
       title: '她一个人读三本', stamp: '', round: 1, opens: [], page: 'sessions', intro: { skip: '跳过导入' },
-      teach: '方案是上一关的。三本意见簿放在网页库里，一本九千多字，她用读网页的工具一本一本读。\n读回来的每一页，都留在发给模型的消息里。先照现在的样子让她读。',
+      teach: '方案是上一关的。三本意见簿放在网页库里，一本九千多字，她用读网页的工具一本一本读。\n读回来的每一页，都留在发给模型的消息里。客人只要每条线提得最多的三件事，可她手里堆着的是三百多条。先照现在的样子让她读。',
       seenNow: now => { const run = found(now, trialRun(now, ALONE)); return run ? introSeen(run.archive, run.report) : null; },
       // 跑过或者跳过就算完。导入时还没有帮手，第 1 轮的判定不会把它算上。
       complete: now => tried(now, ALONE) || now.round > 1 || practisedByAll(now, 1),
@@ -106,9 +106,9 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '招一个帮手', stamp: '招到帮手', round: 1, opens: [], page: 'helpers',
-      compare: { before: '导入那次', after: '这次', trial: ALONE, missing: '导入时没试', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
-      teach: '帮手就是子代理，也叫子 Agent：另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去：读哪本，要什么结果。帮手自己读、自己想，读完只交回几句话。她的上下文里，只多这几句。\n帮手看不到您和她说过的话，派活单上没写的它就不知道。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派发子代理”。',
-      learned: '子 Agent 有自己的上下文。她交出一件活，帮手自己干完，只交回结果。',
+      compare: { before: '导入那次', after: '这次', trial: ALONE, missing: '导入时没试', window: 'hands', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
+      teach: '帮手就是子代理，也叫子 Agent：另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去。帮手自己读、自己数，三百多条都留在它手里，只交回要的那几行。**过程不进她的上下文，她只拿结果。**\n帮手看不到您和她说过的话。反过来，帮手没写进结果的，她也不知道。所以派活单要写清要什么。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派发子代理”。',
+      learned: '帮手自己读、自己想，过程留在它那儿，她只拿结果。上下文里少了没用的，有用的才不会被埋住。',
       steps: [
         { id: 'card', text: '到“帮手”页，写一张读书的帮手卡，保存', hint: '写好的样子就在旁边，照着写。能用的工具要勾上读网页。', go: 'helpers', help: { does: 'helpers' }, done: readerCard },
         { id: 'delegate', text: '在“工具定义”里，把“派发子代理”加进来', hint: '双击“工具定义”，点“加进来”。有哪些帮手，会自动写在它的说明后面。', go: 'kernel', help: { does: 'delegate' }, done: delegateOn },
@@ -176,7 +176,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '开跑前会请您先恢复底稿。「修周报的」来问时，您来定。', go: 'sessions', letter: SPLIT, help: FRESH, trouble: ROUND_COPY[4].help,
           // 卡的权限太宽，怎么跑都不算：先说这个。
           troubleNow: now => { const cards = now.solution && cardTrouble(now.solution), run = found(now, lastRun(now, (archive, runId) => usedLetter(archive, runId, SPLIT))); return cards || (run ? splitTrouble(run.archive, run.report) : null); },
-          saidNow: now => { const run = found(now, splitRun(now)); return run ? splitRunSaid(run.archive, run.report) : null; },
+          saidNow: now => { const run = found(now, splitRun(now)); return run ? `${splitRunSaid(run.archive, run.report)}\n${helpersKeptSaid(run.archive, run.report)}` : null; },
           done: now => !!splitRun(now),
         },
         { id: 'compare', text: '和回放那次比一比', hint: '', go: 'sessions', look: 'compare' },

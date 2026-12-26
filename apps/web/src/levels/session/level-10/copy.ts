@@ -1,5 +1,6 @@
 // 第十关页面上的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。
-// 员工说的话不在这里，在 src/story/level-10.ts。随手查照抄 docs/plans/browser-only/level-10-spec.md 第八节，要改先改那里。
+// 员工说的话不在这里，在 src/story/level-10.ts。随手查照抄 docs/plans/browser-only/level-10-spec.md 第八节，要改先改那里；
+// “什么时候不用派？”是后来加的，在 docs/plans/learner-experience/real-products-and-level-10-spec.md 第一节。
 import type { RoundCopy } from '../page';
 
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
@@ -60,6 +61,7 @@ export const LOOKUP = [
   { title: '副本是什么？合并冲突是什么？', text: '副本是派活那一刻程序的一份拷贝，帮手在里面改。交回时平台把改动合回来；两边改了同一段，平台不知道听谁的，就是冲突。' },
   { title: '停下她，帮手会怎样？', text: '一起停，排队的不再开始，迟到的结果不算。' },
   { title: '记忆会给帮手吗？', text: '不会整本给。派活时她点名带的那几条才给，最多 2 条。' },
+  { title: '什么时候不用派？', text: '帮手自己也要叫模型、也花 token；它没写进结果的，您和她都看不到。一两步就能做完的，她自己做更快。要翻一大堆、最后只要几句的，才值得派。' },
   { title: '她怎么知道有哪些帮手？', text: '“派发子代理”这个工具的说明后面，自动写着每个帮手的名字和“什么时候找它”。双击“工具定义”能看到。帮手卡改了，下次运行就跟着变。' },
   { title: '真实产品里是怎么做的？', text: 'Claude Code 的子 Agent 是一份说明（名字、什么时候用、工具、系统提示），跑同一套循环，只把结果交回主对话；深度研究同时派几路去查，最后汇总；Codex 这类工具同时开几个任务，各在自己的副本里改，改完合并。' },
 ] as const;

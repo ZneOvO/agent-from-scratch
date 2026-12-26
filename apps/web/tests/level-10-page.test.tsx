@@ -29,13 +29,14 @@ import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { ToolOffers } from '../src/levels/session/ToolOffers';
 import { getSessionPage } from '../src/levels/session/pages';
 import { ConflictReplayView } from '../src/levels/session/level-10/ConflictReplay';
+import { HandsCompareDialog } from '../src/levels/session/level-10/HandsCompare';
 import { reaction } from '../src/levels/session/level-10/progress';
 import { levelTenPage } from '../src/levels/session/level-10/page';
 import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
-import { hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { helpersKeptSaid, hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -85,13 +86,16 @@ describe('第十关的页面', () => {
     // 不用接线：组件箱里没有新的，“派发子代理”在工具定义里加。
     expect(levelTenPage.canvas!.shelf(1)).toEqual({}); expect(levelTenPage.canvas!.tools!.map(offer => [offer.id, offer.how, offer.from])).toEqual([['delegate', 'add', 1]]);
     expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
-    expect(levelTenPage.lookup).toHaveLength(11);
+    expect(levelTenPage.lookup).toHaveLength(12);
+    expect(levelTenPage.lookup!.find(item => item.title === '什么时候不用派？')!.text).toBe('帮手自己也要叫模型、也花 token；它没写进结果的，您和她都看不到。一两步就能做完的，她自己做更快。要翻一大堆、最后只要几句的，才值得派。');
+    // 任务 1 的“对照”自己一个窗口，别的任务还用原来的。
+    expect(levelTenGuide.tasks.map(task => task.compare?.window ?? null)).toEqual([null, 'hands', null, null, null, null]); expect(levelTenPage.compareWindows!.hands).toBe(HandsCompareDialog);
     expect(levelTenPage.rewards).toEqual(['帮手：委托与并行']);
   });
 
   it('引导的文字照细案：问题清单、盖章、导入三步、回放看完那句、收工；任务 4 的对照左栏放回放', () => {
     expect(levelTenGuide.problems!.map(item => [item.text, item.appears, item.solvedBy])).toEqual([
-      ['三本书都得我自己读，上下文放不下', { after: 1 }, 2], ['帮手一个一个去，我干等着', { after: 2 }, 3], ['帮手要是没办成，我拿什么交差', { after: 3 }, 4], ['两个帮手改同一份程序，会撞到一起', { task: 5, step: 'replay' }, 5],
+      ['三本书全堆在我手里，放不下，要的那几行也埋在里头', { after: 1 }, 2], ['帮手一个一个去，我干等着', { after: 2 }, 3], ['帮手要是没办成，我拿什么交差', { after: 3 }, 4], ['两个帮手改同一份程序，会撞到一起', { task: 5, step: 'replay' }, 5],
     ]);
     expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '一起办完']);
     expect(levelTenGuide.tasks[0]!.steps.map(step => [step.text, step.hint])).toEqual([
@@ -247,6 +251,17 @@ describe('第十关的页面', () => {
     expect(said({ status: 'failed', diagnostics: full })).toBe('2 个帮手交回了“没办成”。她的上下文放不下，停了，一句话都没来得及说。');
     expect(said({ status: 'cancelled' })).toBe('2 个帮手交回了“没办成”。这次没跑完，她还没来得及说。');
   });
+  it('任务 4 跑完那句照记录写：读过几个文件（同一个只算一个）、跑过几次测试，没读没跑就不写；她自己动过的也写上', () => {
+    const report = runReport('run-1', { helpers: [helperRun('helper-1', { result: '{}' }), helperRun('helper-2', { result: '{}' })] });
+    const at = '2026-12-19T10:00:01.000Z', record = { callId: 'call-1', runId: 'run-1', activationId: 'a', bindingId: 'b', kind: 'tool', status: 'completed', origin: 'test', requestedAt: at, completedAt: at, requestRef: { contentId: 'c', digest: 'd', mediaType: 'application/json', byteLength: 1 }, resultRef: null, finishReason: null, error: null };
+    const call = (agentId: string, project: string, path?: string, ok = true) => ({ envelope: { payload: { kind: 'call', runId: 'run-1' } }, content: { record: { ...record, agentId }, request: {}, response: { tool_call_id: 'call-1', callId: 'call-1', ...ok ? { status: 'success', value: { project, text: '…', callId: 'call-1', ...path ? { path } : {} } } : { status: 'error', error: { code: 'PROJECT_FILE_NOT_FOUND', source: 'tool', message: '没有这个文件', severity: 'error', path: [], retryable: false } } } } });
+    const said = (...evidence: object[]) => helpersKeptSaid({ ...archiveWith([report]), evidence } as unknown as SessionArchive, report);
+    const theirs = [call('helper-1', 'read_file', 'src/fees.py'), call('helper-1', 'read_file', 'src/fees.py'), call('helper-1', 'read_file', TEST_FILE), call('helper-1', 'run_tests'), call('helper-2', 'read_file', 'src/report.py'), call('helper-2', 'read_file', TEST_FILE), call('helper-2', 'run_tests'), call('helper-2', 'run_tests'), call('helper-2', 'read_file', 'src/none.py', false)];
+    expect(said(...theirs)).toBe('两个帮手一共读了 3 个文件、跑了 3 次测试，都留在它们那儿。她手里只多了两份交回的结果。');
+    expect(said(...theirs, call('main', 'read_file', 'src/fees.py'), call('main', 'run_tests'))).toBe('两个帮手一共读了 3 个文件、跑了 3 次测试，都留在它们那儿。她手里只多了两份交回的结果，和她自己读的 1 个文件、跑的 1 次测试。');
+    // 她还看了文件列表：不说“只”。
+    expect(said(call('helper-1', 'read_file', 'src/fees.py'), call('main', 'list_files'))).toBe('两个帮手一共读了 1 个文件，都留在它们那儿。她手里多了两份交回的结果。'); expect(said()).toBe('她手里只多了两份交回的结果。');
+  });
   it('任务 4：自己写的两张卡能改对方的文件，“卡住了”先说是卡的权限太宽，改好了才说别的', () => {
     const wide = structuredClone(solution(4)), roster = rosterPlacement(wide).roster, card = roster.helpers.find(item => item.name === REPORT)!; card.permissions = { mode: 'bypass', rules: [] };
     const trouble = (value: SolutionSpec) => view(5, nowOf(value, 4, { looked: ['replay'], tried: levelTenGuide.tasks[4]!.steps.flatMap(step => step.tries ?? []) })).steps.find(item => item.step.id === 'run')!.trouble;
@@ -340,7 +355,8 @@ describe('第十关：分头改程序那一趟', () => {
     const shown = view(5, now), step = shown.steps.find(item => item.step.id === 'run')!;
     expect(step.done).toBe(true);
     expect(shown.complete).toBe(true);
-    expect(step.said).toBe(`「${FEES}」「${REPORT}」的改动都合进来了。合并以后她跑了测试：8 条测试全过了。`);
+    // 帮手只跑过一次测试，没读过文件：照记录写。她自己跑的那次也在她手里，一起写上。
+    expect(step.said).toBe(`「${FEES}」「${REPORT}」的改动都合进来了。合并以后她跑了测试：8 条测试全过了。\n两个帮手一共跑了 1 次测试，都留在它们那儿。她手里只多了两份交回的结果，和她自己跑的 1 次测试。`);
     // 问题清单：回放看过以后添 ④，任务 4 做完划掉。
     expect(shown.problems.find(item => item.problem.id === 'collide')?.state).toBe('solved');
 
