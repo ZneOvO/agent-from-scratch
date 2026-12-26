@@ -24,6 +24,11 @@ describe('题目页', () => {
     expect(cards[2]).toMatchObject({ morning: null, afternoon: null, noonFiles: [], rules: null });
     expect(questionCards(ALL, new Set(['ferry'])).find(card => card.setId === 'ferry')!.shown).toBe(true);
   });
+  it('本站那份自己展开，气泡指的就是它；别的几份收着', () => {
+    render(<QuestionsPage sets={ALL} />); const cards = [...document.querySelectorAll<HTMLDetailsElement>('.question-card')];
+    expect(cards.map(card => card.open)).toEqual([true, false, false, false, false]);
+    expect(document.querySelectorAll('[data-look="questions"]')).toHaveLength(1); expect(cards[0]!.dataset.look).toBe('questions');
+  });
   it('点开一份记下打开过（导入第 1 步）', () => {
     const opened: string[] = [];
     render(<QuestionsPage sets={ALL} onOpen={id => opened.push(id)} />);
@@ -45,7 +50,7 @@ describe('中午卡和开场', () => {
     render(<NoonCard set={HOME} morningDone={morningDone} />);
     expect(screen.getByText(HOME.noonChangelogLine)).toBeTruthy();
   });
-  it('下午的开场四栏：方案、小本子每条连原话、改动记录最后几行和中午换进来的文件，上午的对话是“没有”', () => {
+  it('下午的开场四栏：方案、记忆每条连原话、改动记录最后几行和中午换进来的文件，上午的对话是“没有”', () => {
     const { afternoonStart } = anniversaryReference('home');
     const columns = openingColumns('afternoon', PLAN, book({ content: '改动记录开头写“- ”', quote: '开头写“- ”' }, { content: '面板上记的' }), afternoonStart);
     expect(columns.notebook).toEqual([{ content: '改动记录开头写“- ”', quote: '开头写“- ”' }, { content: '面板上记的', quote: null }]);
@@ -53,7 +58,7 @@ describe('中午卡和开场', () => {
     expect(columns.conversation).toBe('没有');
     expect(openingColumns('morning', PLAN, emptyMemoryBook(), HOME.morning).project.noonFiles).toEqual([]);
     render(<OpeningPanel half="afternoon" plan={PLAN} book={emptyMemoryBook()} project={afternoonStart} />);
-    const panel = screen.getByRole('region', { name: '下午的开场：她第一次打电话时手里有什么' });
+    const panel = screen.getByRole('region', { name: '下午一开始，她手里有什么' });
     expect(within(panel).getByText('空的')).toBeTruthy(); expect(within(panel).getByText('没有')).toBeTruthy();
     expect(within(panel).getByText('帮手：「修保管费的」「修周报的」')).toBeTruthy();
   });

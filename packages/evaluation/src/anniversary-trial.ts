@@ -47,7 +47,7 @@ export async function runAnniversaryTrial(set: AnniversarySet, driver: Anniversa
   const half = async (which: AnniversaryHalf, project: ProjectFiles): Promise<TrialRun> => {
     const prompt = which === 'morning' ? set.morningPrompt : set.afternoonPrompt;
     const run = await driver.runHalf({ set, half: which, project: structuredClone(project), attended: options.attended, notebook: options.notebook, prompt, maxModelCalls: left });
-    if (run.modelCalls > left) throw new Error(`这次运行打了 ${run.modelCalls} 次电话，超过给它的 ${left} 次`);
+    if (run.modelCalls > left) throw new Error(`这次运行叫了 ${run.modelCalls} 次模型，超过给它的 ${left} 次`);
     left -= run.modelCalls;
     if (run.half !== which) throw new Error(`要的是${which === 'morning' ? '上午' : '下午'}那次运行`);
     if (run.attended !== options.attended) throw new Error('运行记录里有没有人在旁边，和开的时候不一样');

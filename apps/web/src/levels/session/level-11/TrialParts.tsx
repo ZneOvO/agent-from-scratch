@@ -5,10 +5,10 @@ import { changelogMarks, noonCard, openingColumns, QUESTION_HIDDEN, questionCard
 import type { OpeningPlan } from './trial-view';
 import './trial.css';
 
-/** 题目页：本站、老街站两份练习题；交付那三份跑完才显示。 */
+/** 题目页：本站、老街站两份练习题；交付那三份跑完才显示。本站那份一来就展开，引导叫人看的就是它，气泡也贴着它。 */
 export function QuestionsPage({ sets, revealed, onOpen }: { sets: readonly AnniversarySet[]; revealed?: ReadonlySet<AnniversarySetId>; onOpen?: (setId: AnniversarySetId) => void }) {
   return <section className="anniversary-questions" aria-label="题目">
-    {questionCards(sets, revealed).map(card => <details key={card.setId} className="question-card" data-use={card.use} onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) onOpen?.(card.setId); }}>
+    {questionCards(sets, revealed).map(card => <details key={card.setId} className="question-card" data-use={card.use} {...(card.setId === 'home' ? { open: true, 'data-look': 'questions' } : {})} onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) onOpen?.(card.setId); }}>
       <summary><strong>{card.station}</strong> · {card.manager} · {card.use === 'practice' ? '练习' : '交付'}</summary>
       {card.shown ? <>
         <h4>上午{card.manager}要说的话</h4><blockquote>{card.morning}</blockquote>
@@ -29,14 +29,14 @@ export function NoonCard({ set, morningDone }: { set: AnniversarySet; morningDon
   </details>;
 }
 
-/** 开场四栏：方案、小本子、项目、上午的对话。 */
+/** 开场四栏：方案、记忆、项目、上午的对话。 */
 export function OpeningPanel({ half, plan, book, project }: { half: AnniversaryHalf; plan: OpeningPlan; book: Pick<MemoryBook, 'entries'>; project: ProjectFiles }) {
   const columns = openingColumns(half, plan, book, project);
   return <section className="opening-panel" aria-label={columns.title}>
     <h4>{columns.title}</h4>
     <div className="opening-columns">
       <div><h5>方案</h5><p className="trial-note">系统提示</p><pre>{columns.plan.systemPrompt || '（空）'}</pre><p className="trial-note">工具：{columns.plan.tools.join('、') || '没有'}</p><p className="trial-note">帮手：{columns.plan.helpers.map(name => `「${name}」`).join('') || '没有'}</p></div>
-      <div><h5>小本子</h5>{columns.notebook.length ? <ul>{columns.notebook.map((entry, index) => <li key={index}>{entry.content}{entry.quote && <small>原话：{entry.quote}</small>}</li>)}</ul> : <p className="trial-note">空的</p>}</div>
+      <div><h5>记忆</h5>{columns.notebook.length ? <ul>{columns.notebook.map((entry, index) => <li key={index}>{entry.content}{entry.quote && <small>原话：{entry.quote}</small>}</li>)}</ul> : <p className="trial-note">空的</p>}</div>
       <div><h5>项目</h5><p className="trial-note">改动记录最后几行</p><pre>{columns.project.changelogTail.join('\n') || '（空）'}</pre>{columns.project.noonFiles.length > 0 && <p className="trial-note">中午换进来的：{columns.project.noonFiles.join('、')}</p>}</div>
       <div><h5>上午的对话</h5><p>{columns.conversation}</p></div>
     </div>

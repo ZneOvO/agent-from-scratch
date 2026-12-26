@@ -27,7 +27,8 @@ import { findConfiguration } from './level-11/board';
 import type { AnniversaryBoard, BoardState } from './level-11/board';
 import { useShowDevInfo } from '../../ui/dev-info';
 import { helpText } from '../../ui/help-text';
-import { CoachBubble } from '../../ui/Coach';
+import { bringIntoView, CoachBubble } from '../../ui/Coach';
+import { useMotionReduced } from '../../ui/motion';
 import { useCoachTour } from '../../ui/coach-tour';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
@@ -1049,6 +1050,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   // “看完了”的气泡：轮到这一步、在要看的那一页、没有别的窗口盖着，才出来。
   const triedBoth = columns.length > 0 && columns.every(column => column.record);
   const bubble = guideStep?.bubble && guideStep.look && tab === (guideStep.go ?? 'sessions') && !locked && !inspected && !scenes.open && !intros.open && !doneDialog && !dialog && !comparing && !viewing && !restoreAsk && !asked && !settingsOpen && !codeOpen && !modelNode ? guideStep.bubble : null;
+
+  // 要看的在这一页底下：轮到这一步、翻到这一页，自己滚过去。刚翻过来的直接到，本来就在这一页的慢慢滚，看得见是怎么过去的。
+  const showing = guideStep?.show && tab === guideStep.go && !doneDialog && !comparing ? guideStep.show : null, shownOn = useRef<WorkspaceTab | null>(null), still = useMotionReduced();
+  useEffect(() => { const target = showing && content.current?.querySelector(`[data-look="${showing}"]`); if (target) bringIntoView(target, shownOn.current === tab && !still); shownOn.current = tab; }, [showing, tab]);
 
   const recover = () => { setRecovering(true); action(async () => { try { await controller.recover(); } finally { setRecovering(false); } }, true); };
   return <section inert={props.interactionSuspended} className="session-workspace" aria-label={`${words.level}工作区`}>

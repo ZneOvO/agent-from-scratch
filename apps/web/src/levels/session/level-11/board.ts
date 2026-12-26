@@ -134,14 +134,13 @@ export class AnniversaryBoard {
     await this.refreshBooks();
   }
   /**
-   * 引导照记录说话时要看的几本小本子：两份练习题各自那本（现在的样子），和每份练习题最近一次彩排那本。
+   * 引导照记录说话时要看的：两份练习题各自的记忆，现在的样子。
    * 存在状态里，引导不用等。跑完一次、清空、彩排完都重读。
    */
   private async refreshBooks(): Promise<void> {
-    const workspace = this.options.workspaceId, keys = new Set<string>(PRACTICE_SET_IDS.map(id => anniversaryBook(workspace, id)));
-    for (const id of PRACTICE_SET_IDS) { const last = latestRehearsal(this.state, id); if (last) keys.add(trialBook(workspace, id, 'rehearsal', last.rehearsalId)); }
+    const workspace = this.options.workspaceId, keys = PRACTICE_SET_IDS.map(id => anniversaryBook(workspace, id));
     try {
-      const books = await Promise.all([...keys].map(async key => [key, await this.options.memory.read(key)] as const));
+      const books = await Promise.all(keys.map(async key => [key, await this.options.memory.read(key)] as const));
       this.set({ books: Object.fromEntries(books) as Record<string, MemoryBook> });
     } catch { /* 读不到就照旧，下次再读 */ }
   }

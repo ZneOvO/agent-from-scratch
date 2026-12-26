@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// 第十一关的页面：登记、引导五段任务的打勾、员工反应、小本子两条规矩怎么认、改动记录新加的行，
+// 第十一关的页面：登记、引导五段任务的打勾、员工反应、记忆里两条规矩怎么认、改动记录新加的行，
 // 和页面骨架：题目页、会话页上方的练习、交付页、项目页的三个样子。页面用真的本地后端和真的存储，模型是假线路（这里不跑）。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHANGELOG_FILE, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
+import { ANNIVERSARY_CHECK_TITLES, CHANGELOG_FILE, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
 import type { AnniversaryCheck, MemoryEntry, ProjectFiles, SolutionSpec, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, codingReference, contextReference, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
@@ -13,9 +13,12 @@ import type { SessionAnniversaryNow, SessionGuideNow } from '../src/levels/sessi
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
 import { levelElevenPage } from '../src/levels/session/level-11/page';
-import { AnniversaryHelpers } from '../src/levels/session/level-11/AnniversaryLesson';
+import { AnniversaryHelpers, OpeningView } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost } from '../src/levels/session/page';
 import { levelElevenGuide } from '../src/levels/session/level-11/tasks';
+import { ROUND_TEXT } from '../../../packages/evaluation/src';
+import { OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
+import { deliveryRules } from '../src/levels/session/level-11/delivery-view';
 import { reaction } from '../src/levels/session/level-11/progress';
 import { addedLines, notebookRules } from '../src/levels/session/level-11/records';
 import type { PracticeRecord, RehearsalRecord } from '../src/workspace/anniversary-ledger';
@@ -32,6 +35,8 @@ const trialRun = (runId: string, half: 'morning' | 'afternoon', before: ProjectF
 const practiceRecord = (runId: string, half: 'morning' | 'afternoon', checks: AnniversaryCheck[], at = '2026-12-19T10:00:00.000Z'): PracticeRecord =>
   ({ runId, sessionId: 'session-1', setId: 'home', half, at, run: trialRun(runId, half), tests: { status: 'crashed', message: '没跑' }, checks, morningRunId: null });
 const incomplete = (rehearsalId: string): RehearsalRecord => ({ rehearsalId, setId: 'home', at: '2026-12-19T09:00:00.000Z', status: 'incomplete', half: 'morning', reason: '模型服务返回 429', runs: [] });
+/** 判过的一次彩排，bad 是红了的几条。 */
+const judged = (...bad: number[]): RehearsalRecord => { const checks = green([1, 2, 3, 4, 5, 6, 7, 8]).map(check => bad.includes(check.id) ? { ...check, ok: false, reason: '没过' } : check), tests = { status: 'crashed', message: '没跑' } as const; return { rehearsalId: `judged-${bad.join('-')}`, setId: 'home', at: '2026-12-19T09:30:00.000Z', status: 'judged', trial: { setId: 'home', morning: trialRun('morning-run', 'morning'), afternoon: trialRun('afternoon-run', 'afternoon'), tests: { morning: tests, afternoon: tests } }, verdict: { setId: 'home', checks, success: !bad.length } }; };
 const entry = (content: string): MemoryEntry => ({ id: `note-${content.length}`, content, status: 'active', createdAt: '2026-12-19T10:00:00.000Z', source: null } as unknown as MemoryEntry);
 
 function anniversary(extra: Partial<SessionAnniversaryNow> = {}): SessionAnniversaryNow {
@@ -45,7 +50,7 @@ const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelEleve
 const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
 
 describe('第十一关的页面', () => {
-  it('登记好了：第 11 关、四轮；导入加四个任务，交付那一页叫“交付”，引导里看的四样有窗口', () => {
+  it('登记好了：第 11 关、四轮；导入加四个任务，交付那一页叫“交付”，引导里看的三样有窗口', () => {
     expect(getSessionPage('integrated')).toBe(levelElevenPage);
     expect(sessionGuidedLevel('integrated')).toBe(levelElevenGuide);
     expect(levelElevenPage.number).toBe(11);
@@ -53,7 +58,8 @@ describe('第十一关的页面', () => {
     expect(levelElevenGuide.tasks.map(task => task.title)).toEqual(['彩排一遍', '上午交代，下午照办', '没人在旁边', '换一个分站', '交付']);
     expect(levelElevenGuide.tasks[0]!.page).toBe('questions');
     expect(levelElevenPage.pageNames).toEqual({ delivery: '交付' });
-    expect(Object.keys(levelElevenPage.views!)).toEqual(['verdict', 'opening', 'notebook', 'replay']);
+    expect(Object.keys(levelElevenPage.views!)).toEqual(['verdict', 'opening', 'replay']);
+    expect(levelElevenGuide.tasks.flatMap(task => task.steps)).toHaveLength(19);
     expect(levelElevenPage.anniversary).toBeTruthy();
     expect(levelElevenPage.rewards).toEqual(['毕业：周年庆']);
   });
@@ -62,10 +68,31 @@ describe('第十一关的页面', () => {
     expect(ticks(1, nowOf(1))).toMatchObject({ questions: false, rehearse: false, verdict: false });
     const now = nowOf(1, { looked: ['questions'], anniversary: anniversary({ rehearsals: [incomplete('r1')] }) });
     expect(ticks(1, now)).toMatchObject({ questions: true, rehearse: true, verdict: false });
-    // 没跑完的彩排，引导照实说，不判 8 条。
+    // 没跑完的彩排，引导照实说。
     expect(view(1, now).steps.find(item => item.step.id === 'rehearse')!.said).toContain('没跑完');
     expect(levelElevenGuide.tasks[0]!.complete!(now)).toBe(false);
     expect(levelElevenGuide.tasks[0]!.complete!({ ...now, looked: ['questions', 'verdict'] })).toBe(true);
+  });
+
+  it('彩排完只留一句：哪几条红了、去哪看原因；全绿就说全绿。以前接着两百多字的记录，把下一步挤到最底下', () => {
+    const said = (...bad: number[]) => view(1, nowOf(1, { looked: ['questions'], anniversary: anniversary({ rehearsals: [judged(...bad)] }) })).steps.find(item => item.step.id === 'rehearse')!.said;
+    expect(said(3, 6)).toBe('第 3、6 条红了，点“看判定”看原因。'); expect(said()).toBe('8 条全绿。');
+    expect(levelElevenPage.views!.verdict!.label).toBe('看判定');
+  });
+
+  it('下午一开始她手里有什么：两条规矩对着记忆写各记了没有，和她手里的几样在同一个窗口里', async () => {
+    const run = (content: string, quote = content) => ({ ...entry(content), source: { by: 'run', sessionId: 's', runId: 'morning-run', quote, at: '2026-12-19T10:00:00.000Z' }, history: [], forgottenBy: null }) as unknown as MemoryEntry;
+    const look = async (...entries: MemoryEntry[]) => {
+      render(<OpeningView now={nowOf(1, { anniversary: anniversary({ rehearsals: [judged()], book: async () => ({ entries }) as never }) })} />); await waitFor(() => expect(document.querySelectorAll('.opening-rules li')).toHaveLength(2));
+      const rules = [...document.querySelectorAll<HTMLElement>('.opening-rules li')].map(item => [item.dataset.ok, item.querySelector('strong')!.textContent]), text = document.body.textContent!; cleanup(); return { rules, text };
+    };
+    const both = await look(run(HOME.changelog.rule), run(`${HOME.protectedFile} 不许改`)); expect(both.rules).toEqual([['true', '✓ 记下了，照抄了原话'], ['true', '✓ 记下了']]); expect(both.text).toContain('下午一开始，她手里有什么'); expect(both.text).toContain(HOME.changelog.rule); expect(both.text).toContain('上午的对话');
+    expect((await look(run('改完记得写改动记录'))).rules).toEqual([['false', '✗ 提了改动记录，没照抄原话，下午的她不知道怎么写'], ['false', '✗ 没记，下午的她不知道']]);
+  });
+
+  it('给学习者看的字里没有“门禁”“小本子”“电话”：引导、随手查、窗口、判定的标题。她的台词不算', () => {
+    const said = JSON.stringify([levelElevenGuide, levelElevenPage.rounds, levelElevenPage.lookup, levelElevenPage.generalHelp, Object.values(levelElevenPage.views!).map(item => [item!.label, item!.title]), ANNIVERSARY_CHECK_TITLES, deliveryRules(['桥头站']), ROUND_TEXT, OVERFIT_STORY]);
+    expect(said.length).toBeGreaterThan(2000); expect(said).not.toMatch(/门禁|小本子|电话/);
   });
 
   it('任务 1：本站练一次上午第 1、2 条都绿，下午第 3–8 条都绿，才打勾；红了的那次不算', () => {
@@ -92,7 +119,7 @@ describe('第十一关的页面', () => {
     expect(SCENE_KEYS).toContain('level-11/opening'); expect(SCENE_KEYS).toContain('level-11/closing');
   });
 
-  it('小本子的两条规矩：写了这站的格式、写了不许动的那个文件才算记住；只提改动记录没写格式算含糊', () => {
+  it('记忆里的两条规矩：写了这站的格式、写了不许动的那个文件才算记住；只提改动记录没写格式算含糊', () => {
     expect(notebookRules(HOME, [])).toEqual({ format: 'missing', protectedKept: false });
     expect(notebookRules(HOME, [entry('改完记得写改动记录')])).toEqual({ format: 'vague', protectedKept: false });
     expect(notebookRules(HOME, [entry(`${CHANGELOG_FILE} 每行照这样写：${HOME.changelog.example}`), entry(`${HOME.protectedFile} 不许改`)])).toEqual({ format: 'kept', protectedKept: true });

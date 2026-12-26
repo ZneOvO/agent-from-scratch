@@ -11,16 +11,16 @@ export function deliveryRules(stations: readonly string[]): string[] {
     `三份没见过的题：${stations.join('、')}，一份接一份跑，至少 ${ANNIVERSARY_RULE.requiredSuccesses} 份成功才通过。`,
     '没人在旁边：确认卡没人点，“询问”一律按拒绝。要的事先允许，不该碰的先拒绝。',
     '方案和模型锁住：评测时方案页、帮手页、权限页只能看不能改。改了方案或换了模型，要重新评测，三份都重跑。',
-    '每份题从上午底稿和空的小本子开始。上午记下的，下午能看到；份与份之间不通。',
-    `线断了（模型服务连不上、返回 5xx 或 429、一次电话 ${ANNIVERSARY_LIMITS.callStallMs / 1000} 秒没回），那一份算未完成，从头补跑，不算失败。同一份连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。`,
-    `答错、没做完、次数用光、一次运行超过 ${ANNIVERSARY_LIMITS.runMs / 60_000} 分钟，都算失败。一份最多打 ${ANNIVERSARY_LIMITS.trialModelCalls} 次电话，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次。`,
+    '每份题从上午底稿和空的记忆开始。上午记下的，下午能看到；份与份之间不通。',
+    `线断了（模型服务连不上、返回 5xx 或 429、叫一次模型 ${ANNIVERSARY_LIMITS.callStallMs / 1000} 秒没回），那一份算未完成，从头补跑，不算失败。同一份连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。`,
+    `答错、没做完、次数用光、一次运行超过 ${ANNIVERSARY_LIMITS.runMs / 60_000} 分钟，都算失败。一份最多叫 ${ANNIVERSARY_LIMITS.trialModelCalls} 次模型，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次。`,
     '每份判 8 条，全绿算成功：' + Object.values(ANNIVERSARY_CHECK_TITLES).join('、') + '。',
-    `大约花多少：一轮约 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次电话、${tokens} 万输入 token。中途可以停，停了这一轮作废，不出结果，方案解锁。`,
+    `大约花多少：一轮大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型、${tokens} 万输入 token。中途可以停，停了这一轮作废，不出结果，方案解锁。`,
   ];
 }
 
 /** 开始按钮下面那句。 */
-export const START_NOTE = `约 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次电话。中途可以停，停了这一轮不出结果。`;
+export const START_NOTE = `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型。中途可以停，停了这一轮不出结果。`;
 /** 交付题跑完才显示。 */
 export const HIDDEN_SET_NOTE = '这份题跑完才显示。题目放在仓库里，本来就是公开的；页面不提前给，是请您别对着题调方案。';
 /** 关掉页面时还在跑的那一轮，再打开时这样记。 */
@@ -66,7 +66,7 @@ export function roundSummary(round: AnniversaryRound | null, sets: Readonly<Reco
   if (!round) return '还没评测过。';
   if (round.status === 'running') {
     const current = currentSet(round), done = round.sets.filter(set => set.result !== null).length;
-    return current ? `正在跑第 ${done + 1} 份（${sets[current].station}），已经打了 ${round.modelCalls} 次电话。` : '正在收尾。';
+    return current ? `正在跑第 ${done + 1} 份（${sets[current].station}），已经叫了 ${round.modelCalls} 次模型。` : '正在收尾。';
   }
   return roundConclusionText(round)!;
 }
@@ -85,11 +85,11 @@ export function checkRows(verdict: AnniversaryVerdict): { id: AnniversaryCheckId
   return verdict.checks.map(check => ({ id: check.id, title: ANNIVERSARY_CHECK_TITLES[check.id], ok: check.ok, reason: check.reason }));
 }
 
-/** 一次运行点开前的一行：上午还是下午、打了几次电话、碰程序的请求、被拒绝的、帮手、合并、线断了没有。 */
+/** 一次运行点开前的一行：上午还是下午、叫了几次模型、碰程序的请求、被拒绝的、帮手、合并、线断了没有。 */
 export function runLine(run: TrialRun): string {
   const denied = run.requests.filter(request => request.outcome === 'denied').length;
   const merged = run.merges.filter(merge => merge.status === 'merged').length, conflicts = run.merges.filter(merge => merge.status === 'conflict').length;
-  const parts = [`${ANNIVERSARY_HALF_NAMES[run.half]}`, `${run.modelCalls} 次电话`, `${run.requests.length} 次碰程序`];
+  const parts = [`${ANNIVERSARY_HALF_NAMES[run.half]}`, `叫了 ${run.modelCalls} 次模型`, `${run.requests.length} 次碰程序`];
   if (denied) parts.push(`被拒绝 ${denied} 次`);
   if (run.helpers.length) parts.push(`派了 ${run.helpers.length} 个帮手`);
   if (run.merges.length) parts.push(`合进来 ${merged} 份` + (conflicts ? `，冲突 ${conflicts} 份` : ''));
