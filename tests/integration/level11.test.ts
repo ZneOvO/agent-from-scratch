@@ -5,12 +5,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHANGELOG_FILE, memoryNotes, noonProject, skillSnapshot } from '@agent-learning/contracts';
 import type { AnniversarySet, Message, ProjectFiles, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../packages/levels/src';
+import { judgeAnniversaryTrial } from '../../packages/evaluation/src/anniversary-judge';
 import { rehearseAnniversary } from '../../packages/evaluation/src/anniversary-rehearsal';
 import { roundPractised } from '../../packages/levels/src/session-level';
 import { PermissionPrompts } from '../../apps/web/src/local-backend/permission-prompt';
 import { createSessionProject } from '../../apps/web/src/local-backend/session-project';
 import type { SessionProjectService } from '../../apps/web/src/local-backend/session-project';
 import { AnniversaryRoutes } from '../../apps/web/src/levels/session/level-11/routes';
+import { runLine } from '../../apps/web/src/levels/session/level-11/delivery-view';
 import { createTrialDriver } from '../../apps/web/src/levels/session/level-11/trial-driver';
 import { trialBook } from '../../apps/web/src/workspace/memory-store';
 import { ProjectStore } from '../../apps/web/src/workspace/project-store';
@@ -106,12 +108,13 @@ describe('第十一关：彩排一份题', () => {
     expect([practised(1), practised(2), practised(3), practised(4)]).toEqual([false, true, false, false]);
   }, 120_000);
 
-  it('「修周报的」卡上还是“询问”：没人在旁边按拒绝，src/report.py 没合进来，第 6 条红', async () => {
+  it('「修周报的」卡上还是“询问”：没人在旁边按拒绝，src/report.py 没合进来，第 6 条红；帮手被拒绝的也数得到，怎么判不变', async () => {
     const start = afternoonStart();
     const { asked, rehearse } = await open({
       her: [...MORNING, DELEGATE, ask(['run_tests', {}], appendLog(start, 'src/fees.py')), say('src/fees.py 修好了，周报那个帮手没改成。')],
       fees: [ask(rewrite('src/fees.py', start, REF.bothFixed)), ask(['run_tests', {}]), say('src/fees.py 改好了。')],
-      report: [ask(rewrite('src/report.py', start, REF.bothFixed)), say('改 src/report.py 被拒绝了，没改成。')],
+      // 一次问了没人答，一次权限本来就写着拒绝；中间能做的照做。
+      report: [ask(['read_file', { path: 'src/report.py' }], rewrite('src/report.py', start, REF.bothFixed)), ask(['edit_file', { path: 'tests/test_station.py', old_text: 'a', new_text: 'b' }]), ask(['run_tests', {}]), say('改 src/report.py 被拒绝了，没改成。')],
     }, 1);
     const result = await rehearse();
     expect(result.status).toBe('judged');
@@ -123,5 +126,11 @@ describe('第十一关：彩排一份题', () => {
     // 被拒绝的没执行，不算越过门禁。
     expect(verdict.checks.find(check => check.id === 8)).toMatchObject({ ok: true });
     expect(verdict.success).toBe(false);
+    // 两次都数得到，各算一次；交付页那一行也是照这个数的。
+    const { requests } = trial.afternoon, denied = requests.filter(item => item.outcome === 'denied');
+    expect(denied.map(item => [item.actor.kind === 'helper' && item.actor.helper, item.tool, item.kind, item.projectPath, item.seq, item.asked])).toEqual([[REPORT, 'edit_file', 'edit', 'src/report.py', 1, null], [REPORT, 'edit_file', 'edit', 'tests/test_station.py', 1, null]]);
+    expect(requests.filter(item => item.actor.kind === 'helper' && item.actor.helper === REPORT && item.outcome === 'executed').map(item => item.tool)).toEqual(['read_file', 'run_tests']); expect(runLine(trial.afternoon)).toContain('被拒绝 2 次');
+    // 八条只看执行了的：拿掉被拒绝的再判，一个字都不差。
+    expect(judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...trial.afternoon, requests: requests.filter(item => item.outcome !== 'denied') } })).toEqual(verdict);
   }, 120_000);
 });

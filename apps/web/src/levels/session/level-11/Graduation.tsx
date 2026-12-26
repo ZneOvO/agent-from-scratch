@@ -5,7 +5,7 @@ import type { WorkCardFacts } from './work-card';
 import './graduation.css';
 
 export const GRADUATION_LINE = '从一通电话开始，到能自己干完一整天的活。谢谢站长。';
-export const CARD_NOTE = '平台照你毕业时的方案画的，只用来展示，方案不能从图片里读回来。卡上没有 key、服务地址、记忆的内容和站长说的话。';
+export const CARD_NOTE = '平台照您毕业时的方案画的，只用来展示，方案不能从图片里读回来。卡上没有 key、服务地址、记忆的内容和站长说的话。';
 
 /** 一关的通关章：章上的字，和这一关通关了没有。 */
 export interface LevelStamp { level: number; title: string; stamp: string; passed: boolean }
