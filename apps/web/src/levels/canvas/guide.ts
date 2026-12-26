@@ -96,6 +96,8 @@ export interface GuideStep {
   readonly action?: { readonly label: string; readonly does: GuideAction };
   /** 做这一步之前先讲的一个新概念，屏幕中间一张卡片。第一次走到这里自动出，之后从这一步旁边能再打开。 */
   readonly card?: GuideCard;
+  /** 这一步头一回用到的组件：轮到这一步，先介绍它。写做事的那一种（见 ../guide/component-intros.ts 的 introPage）。 */
+  readonly meet?: readonly string[];
   /** 要学习者看一眼的地方：走到这一步、那块东西露出来了，就贴着它出气泡，点“看完了”才记下 id。done 用 saw(id) 判断。 */
   readonly look?: GuideLook;
   /** 设置里要填的那一栏，打开了就贴着它提醒一句。填好了自己收起来，不算步骤做没做到。 */
@@ -185,7 +187,8 @@ export interface GuideTask {
   readonly learned: string;
   /** 这个任务里组件箱有哪些组件，其中哪些是新来的。 */
   readonly opens: readonly string[]; readonly fresh: readonly string[];
-  /** 进这个任务时要介绍的组件，一个一页（访谈记录意见 5）。不写就是 fresh；第一关第一个任务的 LLM Call 不算新来的，也要介绍。 */
+  /** 进这个任务时要介绍的组件，一个一页（访谈记录意见 5）。不写就是 fresh；第一关第一个任务的 LLM Call 不算新来的，也要介绍。
+   * 一下来好几样的，这里写空的，拆到用到它的那几步上（GuideStep.meet）。 */
   readonly meet?: readonly string[];
   /** 这个任务怎么算跑通：第几轮练习，或者最后的通关检验。不用运行的任务不写。 */
   readonly run?: number | 'final';
@@ -218,7 +221,7 @@ export interface GuidedLevel {
   readonly levelId: string;
   readonly tasks: readonly GuideTask[];
   /** 前面任务做好的东西后来缺了，就在最前面插这些步。 */
-  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺，到第几个任务为止。 */ readonly from: number; readonly until?: number; needed(now: GuideSituation): boolean })[];
+  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺，到第几个任务为止。 */ readonly from: number; readonly until?: number; needed(now: GuideSituation): boolean; /** 提示要看画布现在的样子才说得准时，用它换掉 hint；说不出来是 null，照 hint 说。见 seam-hint.ts。 */ said?(now: GuideSituation): string | null })[];
   /** 组件箱底下的一句话。 */
   shelfNote(task: number): string;
   /** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试。顺着消息走的方向摆，线不绕弯。 */
@@ -313,7 +316,7 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
-  const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
+  const lost = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now)), said = lost?.said?.(now), repair: GuideStep | undefined = lost && said ? { ...lost, hint: said } : lost;
   const helps = task.steps.map(step => moduleHelp(step.help));
   const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => {
     const module = helps[index], done = index <= ran || step.done(now) || !!module && moduleGone(module, helps, moduleSight(now)), letter = !done && step.action?.does === 'letter' && step.trial?.letter?.text === now.letter ? step.trial?.letter : undefined;
@@ -324,6 +327,9 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   const teach = task.callsNote && now.maxModelCalls ? `${task.teach}\n${task.callsNote(now.maxModelCalls)}` : task.teach;
   return { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
+
+/** 现在该介绍哪几种组件：进这个任务要介绍的，加上轮到了的那一步用到的。先动手接了后面的，接上就补上。看过的由介绍那边跳过；任务做完就不再介绍。 */
+export const introsDue = ({ task, steps, at }: Pick<GuideView, 'task' | 'steps' | 'at'>): readonly string[] => at < 0 ? [] : [...task.meet ?? task.fresh, ...steps.flatMap(({ step, done }, index) => done || index === at ? step.meet ?? [] : [])];
 
 /** 判断模块的步骤要看的：画布上收着的模块，和这个任务里记下的几样（和看完的几处记在一起）。 */
 export const moduleSight = ({ groups, seen }: Pick<GuideSituation, 'groups' | 'seen'>): ModuleSight => ({ groups, marks: seen ?? [] });

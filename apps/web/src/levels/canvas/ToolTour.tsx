@@ -16,6 +16,14 @@ export function ToolTour({ dialog, confirmed }: { dialog: RefObject<HTMLElement 
   const tour = useCoachTour('tools', false);
   useEffect(() => { if (!confirmed) tour.offer(); }, []);
   useEffect(() => { if (confirmed) tour.finish(); }, [confirmed]);
+  // 没点“下一栏”，直接去填别的栏：介绍跟过去。点到、按 Tab 移到都算；有的浏览器点勾选框不给焦点，所以改了也算。
+  const open = tour.at !== null, go = tour.go;
+  useEffect(() => {
+    const window = dialog.current; if (!open || !window) return;
+    const follow = ({ target }: Event) => { const key = target instanceof Element ? target.closest('[data-coach]')?.getAttribute('data-coach') : null, at = STOPS.findIndex(stop => stop.key === key); if (at >= 0) go(at); };
+    window.addEventListener('focusin', follow); window.addEventListener('change', follow);
+    return () => { window.removeEventListener('focusin', follow); window.removeEventListener('change', follow); };
+  }, [open]);
   return <><button type="button" className="tool-tour" onClick={tour.replay}>逐栏介绍</button>
     {tour.at !== null && <CoachTour stops={STOPS} at={tour.at} find={key => dialog.current?.querySelector(`[data-coach="${key}"]`) ?? null} go={tour.go} finish={tour.finish} focus={tour.asked} />}</>;
 }

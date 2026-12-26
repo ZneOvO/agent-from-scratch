@@ -4,6 +4,13 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { canvasEdge, canvasNode } from '../../../../../tests/fixtures/canvas';
 import { emptyCanvas } from '../../editor/sharedcanvas/state';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
+import { demoGraph } from '../../demo/graphs';
+import { gatherModules } from '../../editor/modules';
+import { reconcile, removeFromCanvas } from '../../editor/sharedcanvas/module-edit';
+import { moduleOfCard } from '../../../../../packages/levels/src/modules';
+import { moduleWires } from '../../../../../packages/levels/src/module-wires';
+import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
+import { StructuredValue } from './StructuredValue';
 import { diagnosticText, leftoverWireHint, PassageToFind, ToolResults, WireList } from './learner-views';
 
 afterEach(cleanup);
@@ -75,4 +82,33 @@ it('引导让人找的那一段：点“看全文”以后标亮并滚到它，�
   fireEvent.click(view.getByRole('button', { name: '收起' })); expect(mark()).toBeNull(); fireEvent.click(view.getByRole('button', { name: /^看全文/ })); expect(mark()).toBeTruthy();
   for (const find of [null, '正文里没有这一句']) { view.rerender(ui(find)); expect(mark()).toBeNull(); expect(text()).toBe(body); }
   vi.restoreAllMocks();
+});
+
+it('“连线”写的是画布上看得见的：收在模块里的写模块卡，在模块里面看写输入块、输出块；断开给的是画布上那一段的编号', () => {
+  const graph = demoGraph('build-loop'), value: CanvasDocument = { ...emptyCanvas(), graph }; value.editorState = { ...value.editorState, groups: gatherModules(graph, []) };
+  const cut = vi.fn(), list = (nodeId: string, document = value) => { cleanup(); return [...render(<WireList document={document} nodeId={nodeId} onRemove={cut} />).container.querySelectorAll('li')]; }, texts = (nodeId: string, document = value) => list(nodeId, document).map(row => row.querySelector('span')!.textContent);
+  expect(texts('call')).toContain('右边“工具请求”→ 工具执行的“工具请求”'); expect(texts('history')).toEqual(expect.arrayContaining(['左边“历史上下文”← 上下文组装的“消息列表”', '左边“再次执行”← 工具执行的“再转一圈”']));
+  expect(texts('tool')).toEqual(expect.arrayContaining(['左边“工具请求”← 输入块的“工具请求”', '左边“进入”← 输入块的“进入”', '右边“工具结果”→ 更新本轮上下文 2的“新增内容”'])); expect(texts('got')).toContain('右边“继续”→ 输出块的“再转一圈”');
+  // 没收成模块的，一个字都没变。
+  expect(texts('call', { ...value, editorState: { ...value.editorState, groups: [] } })).toContain('右边“工具请求”→ Tool Use的“工具请求”');
+  const row = list('call').find(item => item.textContent!.includes('工具执行'))!; fireEvent.click(row.querySelector('button')!); expect(cut).toHaveBeenCalledExactlyOnceWith('data/call:toolRequests/module-tools:toolRequests');
+  // 只接了外面那一头的，也列得出来、断得开。
+  const half = removeFromCanvas(value, [], ['data/module-tools:toolRequests/tool:toolRequests']); expect(half.graph.edges.some(edge => edge.id === 'call-tool')).toBe(false); expect(texts('call', half)).toContain('右边“工具请求”→ 工具执行的“工具请求”');
+});
+it('在设置里断开，和在画布上删那根线，结果一模一样：第三、四关每一根都试一遍', () => {
+  for (const level of ['call-tools', 'build-loop'] as const) {
+    const graph = demoGraph(level), value: CanvasDocument = { ...emptyCanvas(), graph }; value.editorState = { ...value.editorState, groups: gatherModules(graph, []) }; let tried = 0;
+    for (const wire of moduleWires({ graph, groups: value.editorState.groups! }).wires) {
+      // 画布删线直接用 removeFromCanvas；设置里断开，还要过一遍 reconcile。
+      const deleted = removeFromCanvas(value, [], [wire.id]); expect(reconcile(value, { ...value, graph: deleted.graph, editorState: deleted.editorState }), wire.id).toEqual(deleted); tried++;
+      // 断的是哪一段就少哪一段，隔着模块口的另一段还在。
+      const left = moduleWires({ graph: deleted.graph, groups: deleted.editorState.groups! }).wires.map(item => item.id); expect(left).not.toContain(wire.id);
+      for (const end of [wire.from, wire.to]) if (moduleOfCard(end.nodeId)) expect(left.some(id => id.includes(`${end.nodeId}:${end.port}`)), wire.id).toBe(true);
+    }
+    expect(tried).toBeGreaterThan(8);
+  }
+});
+it('第四关的信连着格式一起数，说清哪些是格式；别的长文字照旧只说几个字', () => {
+  const { text, format } = LOOP_LETTERS.moving, line = (value: string) => { cleanup(); return render(<StructuredValue value={value} />).container.querySelector('.detail-long p')!.textContent; };
+  expect(line(text)).toBe(`共 ${text.length} 个字：前面 ${format.length} 个字是给程序看的格式，客人自己写的在后面`); expect(line('长'.repeat(400))).toBe('共 400 个字');
 });
