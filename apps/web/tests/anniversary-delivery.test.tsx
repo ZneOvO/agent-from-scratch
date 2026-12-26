@@ -38,7 +38,7 @@ async function finished(change?: Change): Promise<AnniversaryRound> {
 describe('交付页上显示的话', () => {
   it('评测说明：三份题的站名、没人在旁边、锁住什么、线断了怎么算、判定八条、大约花多少', () => {
     const lines = deliveryRules(SETS.map(set => set.station)).join('\n');
-    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '上午的周年庆测试全过', '改动都是权限放行的', `约 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次电话`, '停了这一轮作废']) expect(lines).toContain(text);
+    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '上午的周年庆测试全过', '改动都是权限放行的', `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型`, '停了这一轮作废']) expect(lines).toContain(text);
   });
   it('没评测过：三行都没开始，题目不显示，方案不锁', () => {
     const rows = setRows(null, ANNIVERSARY_SETS);
