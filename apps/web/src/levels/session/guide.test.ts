@@ -125,6 +125,34 @@ it('先跑的那次没跑成：这一步不打勾，换掉提示说那次不算�
   expect(shown(five, 3, [archive('随便', 'mailing', run('a', 'interrupted', 1))])).toEqual([false, '刚才那次没跑成，不算。再用示例文字跑一次。']); expect(shown(five, 3, [archive('随便', 'timetable', run('a', 'interrupted', 1))])).toEqual([false, '']);
 });
 
+it('上次没跑成，这一步要的那次又在跑：先不说上次，换回原来的提示；跑的是别的信、别的会话，照旧说；又没跑成，再说', () => {
+  const report = (runId: string, minute: number) => ({ runId, status: 'cancelled', createdAt: `2026-12-26T00:0${minute}:00.000Z`, diagnostics: [{ code: 'RUN_CANCELLED' }] });
+  /** 一个会话：用这封信跑过几次。running 是正在跑的那次，还没有报告；waiting 是那句话还没被读走。 */
+  const archive = (id: string, topic: string, text: string, done: ReturnType<typeof report>[], running?: string, waiting = false) => ({ session: { agentSessionId: id, topic }, reports: done, history: { groups: [] }, evidence: [], consumptions: [],
+    inputs: [...done.map(item => item.runId), ...running ? [running] : []].map(runId => waiting && runId === running ? { kind: 'initial', state: 'pending', text, consumedByRunId: null } : { kind: 'initial', state: 'consumed', text, consumedByRunId: runId }) }) as unknown as SessionArchive;
+  let steps = 0;
+  for (const [guide, definition] of LEVELS) guide.tasks.forEach((task, index) => {
+    const step = task.steps.find(item => item.trial && !item.trial.only); if (!step) return; steps++;
+    const { letter, topic = 'x' } = step.trial!, text = letter ?? '随便', broken = archive('old', topic, text, [report('a', 1)]);
+    const hint = (archives: SessionArchive[], running?: SessionGuideNow['running']) => sessionGuideView(guide, { task: index + 1, looked: [], finished: false }, now({ definition, solution: null, archives, ...running ? { running } : {} })).steps.find(item => item.step.id === step.id)!.hint;
+    const missed = expect.stringContaining('刚才那次没跑成'), name = `${guide.levelId} ${task.title}`, original = hint([]); expect(original, name).not.toContain('没跑成');
+    expect(hint([broken]), name).toEqual(missed);
+    // 新建会话再跑、在同一个会话里再跑、刚点了还没读走那句话。
+    const again = archive('new', topic, text, [], 'b'); expect(hint([broken, again], { agentSessionId: 'new', runId: 'b' }), name).toBe(original);
+    expect(hint([archive('old', topic, text, [report('a', 1)], 'b')], { agentSessionId: 'old', runId: 'b' }), name).toBe(original);
+    expect(hint([broken, archive('new', topic, text, [], 'b', true)], { agentSessionId: 'new', runId: 'starting-b' }), name).toBe(original);
+    // 跑的不是这一步要的那次，上次没跑成照旧说。
+    if (letter) expect(hint([broken, archive('new', topic, '别的信', [], 'b')], { agentSessionId: 'new', runId: 'b' }), name).toEqual(missed);
+    if (step.trial!.topic) expect(hint([broken, archive('new', '别的', text, [], 'b')], { agentSessionId: 'new', runId: 'b' }), name).toEqual(missed);
+    // 又没跑成。
+    expect(hint([broken, archive('new', topic, text, [report('b', 2)])]), name).toEqual(missed);
+  });
+  expect(steps).toBe(11);
+  // 第十一关的彩排：正在彩排的时候也不说上次。
+  const rehearse = (busy: boolean) => sessionGuideView(levelElevenGuide, { task: 1, looked: [], finished: false }, now({ definition: LEVELS.at(-1)![1], solution: null, archives: [], anniversary: { practice: [], rehearsals: [{ rehearsalId: 'r', setId: 'home', at: '2026-12-26T00:00:00.000Z', status: 'incomplete', half: 'morning', reason: '网络断了一下', runs: [] }], round: null, busy } as unknown as NonNullable<SessionGuideNow['anniversary']> })).steps.find(item => item.step.id === 'rehearse')!.hint;
+  expect(rehearse(false)).toBe('刚才那次没跑成，不算：网络断了一下。再点一次“彩排”。'); expect(rehearse(true)).toBe('大约叫 22 次模型。');
+});
+
 it('第五到第十一关没有一步能跳过：引导的字里不提“跳过”；先跑的那步没跑过就不打勾，后面看它、拿它来比的也不打勾', () => {
   const texts = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [], trials: string[] = [];
   for (const [guide, definition] of LEVELS) {

@@ -77,7 +77,8 @@ export const levelElevenGuide: SessionGuidedLevel = {
         { id: 'questions', text: '到“题目”页看看本站这份题', hint: '上午您要说的话，中午换了哪些文件，下午您要说的话。', go: 'questions', look: 'questions', bubble: { at: 'questions', title: '本站这份题', lines: ['上午要说的话，中午换了哪些文件，下午要说的话。', '看完就知道她要应付什么。'] } },
         {
           id: 'rehearse', text: '点“彩排”', hint: '大约叫 22 次模型。', go: 'sessions', help: { does: 'rehearse', setId: 'home' },
-          hintNow: now => { const last = latestRehearsal({ rehearsals: rehearsals(now) }); return !judged(now).length && last?.status === 'incomplete' ? `刚才那次没跑成，不算：${last.reason}。再点一次“彩排”。` : null; },
+          // 已经在重新彩排了，就不说上次。
+          hintNow: now => { if (now.anniversary?.busy) return null; const last = latestRehearsal({ rehearsals: rehearsals(now) }); return !judged(now).length && last?.status === 'incomplete' ? `刚才那次没跑成，不算：${last.reason}。再点一次“彩排”。` : null; },
           saidNow: now => rehearsalSaidNow(now, 'home') ?? rehearsalSaidNow(now),
           done: now => judged(now).length > 0,
         },

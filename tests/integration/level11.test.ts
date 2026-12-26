@@ -1,7 +1,7 @@
 // 第十一关的彩排：一份题上午、中午、下午连着跑，没人在旁边，用一本新的空小本子，跑完判 8 条。
 // 页面控制、存储、引擎、派活、工作副本、门禁、主题挑小本子和项目、把运行记录读成 TrialRun、判定都是正式代码；
 // 模型是假线路（按工牌认出是她还是哪个帮手），测试沙箱换成照参考答案认对错的假沙箱（云端机器没有浏览器跑 Pyodide）。
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHANGELOG_FILE, memoryNotes, noonProject, skillSnapshot } from '@agent-learning/contracts';
 import type { AnniversarySet, Message, PermissionAnswer, ProjectFiles, SandboxTestResult, SolutionSpec, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../packages/levels/src';
@@ -59,8 +59,8 @@ function route(scripts: Scripts) {
     return queues[who].shift() ?? say(`（${who} 的剧本用完了）`);
   };
 }
-/** answers：练习时站长在确认卡上依次点的，点完了都是“拒绝”。 */
-async function open(scripts: Scripts, round: number, answers: PermissionAnswer[] = []) {
+/** answers：练习时站长在确认卡上依次点的，点完了都是“拒绝”。stop：点“停下彩排”用的；judging：每次跑判定用的测试以前叫一声。 */
+async function open(scripts: Scripts, round: number, answers: PermissionAnswer[] = [], { stop = new AbortController(), judging }: { stop?: AbortController; judging?: () => void } = {}) {
   const browser = sessionBrowser(), wire = sessionWire({ route: route(scripts) }), projects = new ProjectStore(`project-${crypto.randomUUID()}`), memory = sessionMemory();
   const routes = new AnniversaryRoutes(browser.workspaceId), permissions = new PermissionPrompts();
   // 有人问站长就算测试失败：彩排没人在旁边，确认卡不该弹出来。
@@ -71,7 +71,7 @@ async function open(scripts: Scripts, round: number, answers: PermissionAnswer[]
   const project: SessionProjectService = { access: topic => of(topic).access(), begin: (runId, topic) => of(topic).begin(runId), end: (runId, topic) => of(topic).end(runId), record: (runId, topic) => of(topic).record(runId) };
   const value = solution(round);
   const page = await sessionPage({ wire, browser, levelId: 'integrated', solution: value, skills, memoryService, project, permissions, unattended: topic => !routes.route(topic).attended }); pages.push(page);
-  const driver = createTrialDriver({ control: page.control, projects, routes, purpose: 'rehearsal', configure: maxModelCalls => page.configure(value, { maxModelCalls }), maxModelCalls: () => 30, runTests: fakeTests, signal: new AbortController().signal });
+  const driver = createTrialDriver({ control: page.control, projects, routes, purpose: 'rehearsal', configure: maxModelCalls => page.configure(value, { maxModelCalls }), maxModelCalls: () => 30, runTests: files => { judging?.(); return fakeTests(files); }, signal: stop.signal });
   const rehearse = () => rehearseAnniversary(SET, driver, { freshNotebook: async set => trialBook(browser.workspaceId, set.id, 'rehearsal', crypto.randomUUID()) });
   /** 练习一次本站的下午，站长在旁边。 */
   const practise = async (before: ProjectFiles): Promise<TrialRun> => {
@@ -159,4 +159,30 @@ describe('第十一关：彩排一份题', () => {
     expect(afternoonSaid(SET, { runId: run.runId, sessionId: 's', setId: 'home', half: 'afternoon', at: '2026-12-26T00:00:00.000Z', run, tests: tests.afternoon, checks: verdict.checks, morningRunId: 'run_morning' }, null)).toContain('帮手来问了 2 次，您点的是“允许这一次”、“拒绝”。');
     expect(verdict.checks.find(check => check.id === 8)).toMatchObject({ ok: true }); expect(judge({ ...run, requests: run.requests.filter(item => item.outcome !== 'userDenied') })).toEqual(verdict);
   }, 120_000);
+});
+
+describe('第十一关：“停下彩排”什么时候点都停得住', () => {
+  type Opened = Awaited<ReturnType<typeof open>>;
+  /** 几个时机，从点“彩排”往后排。都在 control.start 返回以前：那时还没有运行可停，停了容易丢。 */
+  const MOMENTS: [string, (control: Opened['page']['control'], stop: () => void) => void][] = [
+    ['正在存上午那段话', (control, stop) => { const submit = control.submitFor.bind(control); vi.spyOn(control, 'submitFor').mockImplementation((...args) => { const saved = submit(...args); stop(); return saved; }); }],
+    ['刚叫 control.start，工作区还没占上', (control, stop) => { const start = control.start.bind(control); vi.spyOn(control, 'start').mockImplementation((...args) => { const started = start(...args); stop(); return started; }); }],
+    ['占上工作区，正在准备', (control, stop) => { control.subscribe(() => { if (control.getSnapshot().phase === 'starting') stop(); }); }],
+    ['已经启动，control.start 还没返回', (control, stop) => { const start = control.start.bind(control); vi.spyOn(control, 'start').mockImplementation(async (...args) => { await start(...args); stop(); }); }],
+  ];
+  it.each(MOMENTS)('%s：停得住，不跑完上午，也不留彩排记录，工作区也放开', async (_name, at) => {
+    const stop = new AbortController(), { page, rehearse, wire } = await open({ her: [...MORNING] }, 2, [], { stop }), { control } = page;
+    at(control, () => stop.abort());
+    // 停下的那次抛出去，看板就不记（board.rehearse）。
+    await expect(rehearse()).rejects.toMatchObject({ name: 'AbortError' });
+    // 上午照剧本要叫 3 次。停下的最多叫出去 1 次。
+    expect(wire.requests.length).toBeLessThanOrEqual(1); expect(control.running()).toBe(false); expect(control.getSnapshot().archives.flatMap(archive => archive.reports).every(report => report.status === 'cancelled')).toBe(true);
+    // 工作区放开了，不挡下一次。
+    await vi.waitFor(() => expect(control.getSnapshot()).toMatchObject({ canStart: true, activeSession: null }));
+  }, 60_000);
+
+  it('两个半天都跑完了，正在判的时候停：也不留记录', async () => {
+    const stop = new AbortController(), { rehearse } = await open({ her: [...MORNING, say('下午先不动。')] }, 2, [], { stop, judging: () => stop.abort() });
+    await expect(rehearse()).rejects.toMatchObject({ name: 'AbortError' });
+  }, 60_000);
 });
