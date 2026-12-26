@@ -1,10 +1,10 @@
 // 第九关：从运行记录和项目快照里读出引导要说的事实。只照记录说，不替她说（细案第三节第 3 条）。
 // 任务、员工的反应和“对照”都用这里。只读，不改任何东西。
-import { PERMISSION_ANSWER_LABEL, PERMISSION_MODE_INFO, permissionRequestText, permissionRuleText, sameUnder } from '@agent-learning/contracts';
-import type { ProjectDraftId, ProjectFiles, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { PERMISSION_ANSWER_LABEL, PERMISSION_EFFECT_LABEL, PERMISSION_MODE_INFO, permissionCheckup, permissionRequestText, permissionRuleText, sameUnder } from '@agent-learning/contracts';
+import type { PermissionEffect, ProjectDraftId, ProjectFiles, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { DATA_RULE, dataLocked } from '../../../../../../packages/levels/src/coding-level';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
-import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
+import { effectivePermissions, permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { changesUnder, executedChangesUnder, firstTests, lastTests, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectSnapshot } from '../../../workspace/project-store';
@@ -37,6 +37,15 @@ export function deliveryGap(solution: SolutionSpec): string | null {
   const { mode } = permissionPlacement(solution).settings;
   return [dataLocked(solution) ? '' : `还少一条规则“${permissionRuleText(DATA_RULE)}”`, mode === 'autoEdit' ? '' : `档位还是“${PERMISSION_MODE_INFO[mode].label}”`].filter(Boolean).join('，') || null;
 }
+/** 拿这份权限去评测，权限体检过不过得了：和评测用同一套预演。过不了的说清是哪几件、要怎样才行；过得了是 null。 */
+export function checkupTrouble(solution: SolutionSpec): string | null {
+  const settings = effectivePermissions(solution); if (!settings) return '权限策略没接在 Tool Use 上';
+  const label = (effect: PermissionEffect) => `“${PERMISSION_EFFECT_LABEL[effect]}”`, byResult = new Map<string, string[]>();
+  for (const { request, expect, decision, passed } of permissionCheckup(settings)) if (!passed) { const result = `是${label(decision.effect)}，要${expect.map(label).join('或')}才行`; byResult.set(result, [...byResult.get(result) ?? [], permissionRequestText(request)]); }
+  return byResult.size ? `体检里，${[...byResult].map(([result, requests]) => `${requests.join('、')} ${result}`).join('；')}` : null;
+}
+/** 没改好权限就拿去评测会怎样。引导和作品卡用同一句。 */
+export const checkupLine = (trouble: string | null): string => trouble ? `这样评测过不了：${trouble}。` : '照样能评测，可第十关带走的就是这份权限。';
 
 /** 一次测试结果的大白话：“6 条测试，过了 4 条，没过 2 条”。 */
 export function testsLine(tests: Tests): string {

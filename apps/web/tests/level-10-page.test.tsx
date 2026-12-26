@@ -113,7 +113,10 @@ describe('第十关的页面', () => {
     const calls = (value: number) => withReaderCalls(solution(3), value), shown = (value: number, trials: SessionGuideNow['trials']) => { const guide = view(4, nowOf(calls(value), 3, { trials })); return [guide.steps[guide.at]!.step.id, guide.steps.filter(item => item.done).map(item => item.step.id)]; };
     // 还没改过：后面那步不能先打上勾。
     expect(shown(6, {})).toEqual(['calls', []]); expect(shown(1, {})).toEqual(['trial', ['calls']]);
-    for (const trial of [{ skipped: true as const }, { runId: 'run-9', text: '' }]) { expect(shown(1, { 'short-calls': trial })).toEqual(['restore', ['calls', 'trial']]); expect(shown(6, { 'short-calls': trial })).toEqual(['again', ['calls', 'trial', 'restore']]); }
+    const ran = { 'short-calls': { runId: 'run-9', text: '' } }, skipped = { 'short-calls': { skipped: true as const } };
+    expect(shown(1, ran)).toEqual(['restore', ['calls', 'trial']]); expect(shown(6, ran)).toEqual(['again', ['calls', 'trial', 'restore']]);
+    // 先跑的那次跳过了：没有可比的，“比一比”跟着打勾，别的照旧。
+    expect(shown(1, skipped)).toEqual(['restore', ['calls', 'trial', 'compare']]); expect(shown(6, skipped)).toEqual(['again', ['calls', 'trial', 'restore', 'compare']]);
     expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回 6 次，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
     expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回 6 次那次' });
   });
