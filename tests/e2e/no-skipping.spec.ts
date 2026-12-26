@@ -28,10 +28,12 @@ test('第十关导入跑到一半点“停止”：不算，再新建一个会�
   await expect(at(page)).toContainText('新建一个会话，用示例文字跑一次'); await button(page, '帮我做这一步').click();
   // 还没叫到她就停：那句话没用掉。读上书了再停：要新建一个会话。两种都不算，刷新过也说得出来。
   await button(page, '停止').click({ timeout: 30_000 }); await expect(now(page)).toContainText(AGAIN, { timeout: 30_000 }); await noSkip(page); await shot(page, '10-导入-1-停下');
-  await button(page, '帮我做这一步').click(); await expect(page.locator('.chat-tools').first()).toBeVisible({ timeout: 30_000 }); await button(page, '停止').click(); await expect(now(page)).toContainText(`${AGAIN}。再新建一个会话，用示例文字跑一次。`, { timeout: 30_000 }); await shot(page, '10-导入-2-读到一半停下');
+  // 又跑起来了：正在跑的时候不说上次没跑成。
+  const rerunning = async () => { await expect(button(page, '停止')).toBeVisible({ timeout: 30_000 }); await expect(page.locator('.chat-tools').last()).toBeVisible({ timeout: 30_000 }); expect(await page.evaluate(() => { const step = document.querySelector('.guide-steps > li[aria-current=step]')!, stop = [...document.querySelectorAll('button')].some(item => item.textContent?.trim() === '停止'); return { stop, title: step.textContent!.includes('新建一个会话，用示例文字跑一次'), missed: step.textContent!.includes('没跑成') }; })).toEqual({ stop: true, title: true, missed: false }); };
+  await button(page, '帮我做这一步').click(); await rerunning(); await button(page, '停止').click(); await expect(now(page)).toContainText(`${AGAIN}。再新建一个会话，用示例文字跑一次。`, { timeout: 30_000 }); await shot(page, '10-导入-2-读到一半停下');
   await page.reload(); await expect(now(page)).toContainText(AGAIN, { timeout: 60_000 });
   // 导入那次读到第三本就放不下了，停在那儿也算跑过。
-  await button(page, '帮我做这一步').click(); await expect(step(page, '新建一个会话，用示例文字跑一次')).toHaveAttribute('data-state', 'done', { timeout: 60_000 }); await expect(at(page)).toContainText('看看这次发给模型的消息'); await shot(page, '10-导入-3-接着走'); expect(model.requests).toHaveLength(0);
+  await button(page, '帮我做这一步').click(); await rerunning(); await shot(page, '10-导入-4-重跑的时候'); await expect(step(page, '新建一个会话，用示例文字跑一次')).toHaveAttribute('data-state', 'done', { timeout: 60_000 }); await expect(at(page)).toContainText('看看这次发给模型的消息'); await shot(page, '10-导入-3-接着走'); expect(model.requests).toHaveLength(0);
 });
 
 test('第十一关彩排到一半点“停下彩排”：不算，再点一次“彩排”，判过了才往下走', async ({ page, model }) => {

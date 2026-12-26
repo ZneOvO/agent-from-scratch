@@ -1,6 +1,6 @@
 // 第十一关：彩排和评测真的怎么跑一次上午或下午（细案第六、七、十节）。runAnniversaryTrial 管一份题的先后和判定，这里管一次运行：
 // 把题里那份项目换进彩排用的那一格，事先定好这次用哪本小本子、没人在旁边，新开一个对话，用现在的方案跑站长那段话，
-// 跑完把运行记录读成 TrialRun。跑测试交给沙箱。停下（signal）时停掉正在跑的运行，等它收尾再抛出。
+// 跑完把运行记录读成 TrialRun。跑测试交给沙箱。停下（signal）什么时候来都算：停掉正在跑的运行，等它收尾再抛出；正在判的，判完也抛出。
 import type { AnniversaryHalfInput, AnniversaryTrialDriver } from '../../../../../../packages/evaluation/src/anniversary-trial';
 import { ANNIVERSARY_HALF_NAMES } from '@agent-learning/contracts';
 import type { ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
@@ -54,18 +54,25 @@ export function createTrialDriver(options: TrialDriverOptions): AnniversaryTrial
         const configuration = await options.configure(Math.max(1, Math.min(input.maxModelCalls, options.maxModelCalls())));
         signal.throwIfAborted();
         const task = await control.submitFor(session.agentSessionId, input.prompt, 'initial');
-        await control.start(configuration, task.inputId, session.agentSessionId);
-        const runId = control.getSnapshot().run?.connection.runId;
-        if (!runId || runId.startsWith('starting-')) throw new Error('这次运行没能开始。');
+        signal.throwIfAborted();
+        // 启动要等一会儿，等的时候也停得住：先听着，再启动。
         const stopRun = () => { void control.stop(); };
         signal.addEventListener('abort', stopRun, { once: true });
-        try { await finished(control, session.agentSessionId, runId); } finally { signal.removeEventListener('abort', stopRun); }
+        let runId: string | undefined;
+        try {
+          await control.start(configuration, task.inputId, session.agentSessionId);
+          // 工作区还没占上的时候停的，那时没有东西可停，启动好了补停一次。
+          if (signal.aborted) await control.stop();
+          runId = control.getSnapshot().run?.connection.runId;
+          if (!runId || runId.startsWith('starting-')) { signal.throwIfAborted(); throw new Error('这次运行没能开始。'); }
+          await finished(control, session.agentSessionId, runId);
+        } finally { signal.removeEventListener('abort', stopRun); }
         signal.throwIfAborted();
         const records = control.getSnapshot().archives.find(item => item.session.agentSessionId === session.agentSessionId)!;
         const after = (await projects.read(key)).files;
         return trialRunFromRecords(records, { runId, half: input.half, attended: false, before: input.project, after, solution: configuration.solution });
       } finally { routes.setTrial(null); }
     },
-    runTests: files => options.runTests(files),
+    async runTests(files) { signal.throwIfAborted(); const result = await options.runTests(files); signal.throwIfAborted(); return result; },
   };
 }

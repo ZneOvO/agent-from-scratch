@@ -70,6 +70,8 @@ export interface SessionGuideNow {
   readonly round: number;
   /** 选中的会话，和这一关的全部会话。 */
   readonly archive: SessionArchive | null; readonly archives: readonly SessionArchive[];
+  /** 正在跑的那次，刚点了还在启动的也算。没有在跑的不写。 */
+  readonly running?: SessionRunRef;
   /** 接线页上现在的方案，还没运行过也算。 */
   readonly solution: SolutionSpec | null;
   /** 现在的运行上限。评测认“是不是现在的方案做的”，方案和它一起看（第五关任务 6）。 */
@@ -325,11 +327,19 @@ export const trialRuns = (archives: readonly SessionArchive[], trial: NonNullabl
   .filter(archive => !trial.topic || archive.session.topic === trial.topic)
   .flatMap(archive => archive.reports.filter(report => !trial.letter || usedLetter(archive, report.runId, trial.letter)))
   .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-/** 先跑的那一步还没记下，最近一次又没跑成：换掉提示，说清那次不算，怎么再来一次。 */
+/** 这个会话里还留着这一步的那句话，没被读走。 */
+const letterKept = (archive: SessionArchive, trial: NonNullable<SessionGuideStep['trial']>) => (!trial.topic || archive.session.topic === trial.topic) && archive.inputs.some(input => input.kind === 'initial' && ['pending', 'paused'].includes(input.state) && (!trial.letter || input.text.trim() === trial.letter.trim()));
+/** 正在跑的那次正是这一步要的。刚点了、那句话还没读走的也算。 */
+function trialRunning(trial: NonNullable<SessionGuideStep['trial']>, { running, archives }: SessionGuideNow): boolean {
+  const archive = running && archives.find(item => item.session.agentSessionId === running.agentSessionId);
+  if (!archive || trial.topic && archive.session.topic !== trial.topic) return false;
+  return !trial.letter || usedLetter(archive, running.runId, trial.letter) || !archive.inputs.some(input => input.consumedByRunId === running.runId) && letterKept(archive, trial);
+}
+/** 先跑的那一步还没记下，最近一次又没跑成：换掉提示，说清那次不算，怎么再来一次。已经在重跑了就不说，等这次的结果。 */
 function trialMissed(step: SessionGuideStep, now: SessionGuideNow): string | null {
-  const { trial } = step; if (!trial || trial.only || tried(now, trial.key)) return null;
+  const { trial } = step; if (!trial || trial.only || tried(now, trial.key) || trialRunning(trial, now)) return null;
   // 还没叫到她就断了的，那句话没用掉，留在输入框上面：不用重新填，更不用新建会话。
-  const kept = now.archives.filter(archive => (!trial.topic || archive.session.topic === trial.topic) && archive.inputs.some(input => input.kind === 'initial' && ['pending', 'paused'].includes(input.state) && (!trial.letter || input.text.trim() === trial.letter.trim()))).flatMap(archive => archive.reports.at(-1) ?? []);
+  const kept = now.archives.filter(archive => letterKept(archive, trial)).flatMap(archive => archive.reports.at(-1) ?? []);
   const last = [...trialRuns(now.archives, trial), ...kept].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
   if (!last || trialCounts(last)) return null;
   return `刚才那次没跑成，不算。${kept.includes(last) ? '那句话还留着，点“开始运行”再跑一次。' : opensNew(step.help) ? '再新建一个会话，用示例文字跑一次。' : '再用示例文字跑一次。'}`;
