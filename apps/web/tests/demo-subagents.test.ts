@@ -91,7 +91,7 @@ describe('演示回放：第十关', () => {
     const alone = await run(start, BOOKS, '她一个人读');
     expect(alone.report.status).toBe('failed'); expect(alone.report.diagnostics.map(item => item.code)).toContain('CONTEXT_WINDOW_EXCEEDED');
     expect(h.requests.at(-1)!.messages.filter(message => message.role === 'tool')).toHaveLength(3);
-    expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。压缩也不行：“提了几次”会数不清。');
+    expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。自动压缩没赶上：它看的是上一次递给她多少，那时才 14,523 token，没到 16,000 的线；第 3 本一进来就超了。就算压缩，“提了几次”也会数不清。');
 
     // 任务 1：帮手页写一张「读书的」，工具定义里加上“派发子代理”，三本派出去，一个一个读。
     let solution = level.advance(start, 1);
@@ -177,7 +177,7 @@ describe('演示回放：第十关', () => {
     }
     const step = (task: number, id: string) => sessionHelp(levelTenGuide.tasks[task]!.steps.find(item => item.id === id)!);
     expect(step(3, 'stop')).toEqual({ does: 'stop', fresh: true, letter: URGENT });
-    expect(step(3, 'again')).toMatchObject({ does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls, then: { does: 'run', fresh: true, letter: URGENT } });
+    expect(step(3, 'restore')).toEqual({ does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }); expect(step(3, 'again')).toEqual({ does: 'run', fresh: true, letter: URGENT });
   });
 
   it('认不出来的请求交给别的关；没有“派发子代理”时她自己读；帮手派活单认得出来', () => {

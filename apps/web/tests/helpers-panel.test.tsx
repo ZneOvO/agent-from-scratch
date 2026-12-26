@@ -14,7 +14,7 @@ import { DelegateCard } from '../src/levels/session/page/ChatParts';
 import { toolLine } from '../src/levels/session/page/tool-lines';
 import { CopiesView } from '../src/levels/session/level-10/CopiesView';
 import { copyRuns } from '../src/levels/session/level-10/copy-view';
-import { delegateReturn, helperRowNames, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
+import { delegateReturn, helperRowNames, ranAt, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
 import { helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, UNPLACED_NOTE, withExamples } from '../src/levels/session/level-10/helpers-view';
 
 afterEach(cleanup);
@@ -158,6 +158,22 @@ describe('会话页上的帮手', () => {
       ['她', 'model,tool,model', false], ['帮手「读书的」', 'model,tool,model', false], ['帮手「读书的」第 2 次', 'queued,model', true],
     ]);
     expect(timeline.rows[2]!.bars[0]).toMatchObject({ kind: 'queued', start: 1000, end: 3000 });
+  });
+  it('停下来等您点头的那一段单独画，不算进一共多少秒；帮手的排队、交回也跟着对上', () => {
+    // 「修周报的」第 3 秒来问，您过了 40 秒才点。这时「修保管费的」还在干。运行时长没算这 40 秒，帮手的开始、交回记的也是运行时长。
+    const calls = [call('main', 'model', 0, 1000, 'model'), call('helper-a', 'model', 1000, 2000), call('helper-a', 'tool', 2000, 3000), call('helper-a', 'model', 3000, 6000), call('helper-b', 'model', 1000, 3000), call('helper-b', 'tool', 43_000, 43_500, 'edit_file'), call('helper-b', 'model', 43_500, 45_000), call('helper-c', 'model', 45_000, 46_000), call('main', 'model', 46_000, 47_000, 'model')];
+    const report = { ...REPORT, status: 'completed', endedAt: at(47_000), budget: { elapsedMs: 7000 }, calls, helpers: [helperRun('helper-a', '修保管费的', { endedAt: 3000 }), helperRun('helper-b', '修周报的'), helperRun('helper-c', '读书的', { startedAt: 5000, endedAt: 6000 })] } as unknown as RunReport, timeline = runTimeline(report)!;
+    expect(timeline).toMatchObject({ total: 47_000, ran: 7000, waited: 40_000 }); expect(timeline.rows.map(row => row.end)).toEqual([47_000, 6000, 45_000, 46_000]);
+    expect(timeline.rows.map(row => row.bars.filter(bar => bar.kind === 'asked' || bar.kind === 'queued').map(bar => [bar.label, bar.start, bar.end]))).toEqual([[], [], [['等您点头', 3000, 43_000]], [['排队', 1000, 45_000]]]);
+    expect([2000, 23_000, 43_500, 47_000].map(ms => ranAt(timeline, ms))).toEqual([2000, 3000, 3500, 7000]);
+    render(<HelperRuns archive={{ ...ARCHIVE, reports: [report] } as unknown as SessionArchive} />); const shown = screen.getByRole('region', { name: '时间线' });
+    expect(shown.querySelector('.helper-legend')!.textContent).toBe('叫模型用工具排队等您点头✕被停下一共 7.0 秒，等您点头的 40 秒不算'); expect(shown.querySelector('i[data-kind="asked"]')!.getAttribute('title')).toBe('等您点头 · 40 秒，不算进运行时长');
+    expect([...shown.querySelectorAll('i[data-kind="tool"]')].map(item => item.getAttribute('title'))).toEqual(['用工具 · 2.0 秒–3.0 秒', '改文件 · 3.0 秒–3.5 秒'].map((text, index) => index ? text : text.replace('用工具', '读文件')));
+    // 您没点，直接停下：等到停下为止，叉也画在停下的地方。
+    const cut = runTimeline({ ...report, status: 'cancelled', endedAt: at(13_000), budget: { elapsedMs: 3000 }, calls: calls.slice(0, 5), helpers: [helperRun('helper-a', '修保管费的', { endedAt: 3000 }), helperRun('helper-b', '修周报的', { status: 'stopped', endedAt: 3000, result: null })] } as unknown as RunReport)!;
+    expect(cut).toMatchObject({ total: 13_000, ran: 3000, waited: 10_000 }); expect(cut.rows[2]).toMatchObject({ end: 13_000, stopped: true, bars: [{ kind: 'model' }, { kind: 'asked', start: 3000, end: 13_000 }] });
+    // 没等过您的，照旧：没有这一段，也不多说一句。
+    cleanup(); render(<HelperRuns archive={ARCHIVE} />); expect(document.querySelector('.helper-legend')!.textContent).toBe('叫模型用工具排队✕被停下一共 8.0 秒');
   });
   it('点了停止、出了错：帮手算到这次运行结束为止，一共多少秒还是对的', () => {
     // 以前存下的，停下的帮手结束时间记成了 1970 年起的毫秒数。

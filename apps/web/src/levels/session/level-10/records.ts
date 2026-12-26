@@ -1,8 +1,9 @@
 // 第十关：从运行记录里读出引导要说的事实。只照记录说，不替她说（细案第三节第 3 条）：
 // 她派了几张单子、派给谁、哪几张在同一次回复里；每个帮手什么时候开始、什么时候交回、叫了几次模型、上下文用了多少、交回的是“办完”还是“没办成”；
 // 合并了哪些文件；哪些请求被谁的权限拒绝了。任务、员工的反应和“对照”都用这里。只读，不改任何东西。
-import { DELEGATE_TOOL, isHelperAgent, PERMISSION_ERROR, PERMISSION_RECORD, ProjectToolResultSchema, ToolResultSchema } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, isHelperAgent, PERMISSION_ERROR, PERMISSION_RECORD, ProjectToolResultSchema, thresholdTokens, ToolResultSchema } from '@agent-learning/contracts';
 import type { HelperRun, RunReport, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { automaticThreshold } from '../../../../../../packages/authoring/src';
 import { lastTests, mergedHelpers, projectRequests, runHelpers, testsAfterMerges } from '../../../../../../packages/levels/src/project-run';
 import { rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
@@ -13,8 +14,9 @@ import type { YearEndSlug } from '../../../../../../packages/levels/src/year-end
 import { usedLetter } from '../guide';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
 import { sessionOutputs } from '../presentation';
+import { runSteps } from '../run-steps';
 import { archiveOf, testsLine } from '../level-09/records';
-import { helperRequestContent, helperRequests, helperRowNames, runLimits, runWorkbench } from './helper-runs';
+import { helperRequestContent, helperRequests, helperRowNames, runConfiguration, runLimits, runWorkbench } from './helper-runs';
 
 /** 一本意见簿约 6,800 token（细案第五节）。上下文还剩不到这么多，再读一本就放不下。 */
 export const BOOK_TOKENS = 6_800;
@@ -45,7 +47,7 @@ export const usedBooksLetter = (archive: SessionArchive, runId: string) => archi
 export const overflowed = (report: RunReport | null) => !!report?.diagnostics.some(item => item.code === OVERFLOW);
 /** 帮手都交回“办完”（至少派了一个）。 */
 export const allDone = (helpers: readonly HelperRun[]) => helpers.length > 0 && helpers.every(run => run.status === 'done');
-/** 停下过一次运行，当时至少一个帮手在干活，记录里是“被停下”（细案第九节任务 3 第 4 步）。 */
+/** 停下过一次运行，当时至少一个帮手在干活，记录里是“被停下”（任务 3 点“停止”那一步）。 */
 export const stoppedWithHelpers = (report: RunReport) => report.status === 'cancelled' && (report.helpers ?? []).some(run => run.status === 'stopped' && run.startedAt !== null);
 /** 任务 3 里最近一次停下过、当时帮手在干活的运行。任务 1、2 停过的不算：任务 3 是从第一次用催的那封信跑起的。 */
 export function lastStopped(now: Pick<SessionGuideNow, 'archives'>): { archive: SessionArchive; report: RunReport } | null {
@@ -89,6 +91,17 @@ function herInputs(archive: SessionArchive, runId: string): number[] {
 const windowOf = (archive: SessionArchive, runId: string) => runLimits(archive, runId)?.contextWindowTokens ?? null;
 
 /**
+ * 放不下停下的那次，第六关接好的自动压缩为什么没管用：它看的是上一次递给她多少，没到线就放她接着读，下一本一进来就超了。
+ * 不是这种情形（压缩过了还放不下、旧记录读不到线在哪）就只说压缩也不行。
+ */
+function whyNotTidied(archive: SessionArchive, report: RunReport, read: number, tidied: number): string {
+  if (tidied) return `自动压缩了 ${tidied} 次，还是放不下。压成摘要，“提了几次”也数不清。`;
+  const window = windowOf(archive, report.runId), solution = runConfiguration(archive, report.runId)?.solution, percent = solution ? automaticThreshold(solution) : null;
+  const line = window && percent !== null ? thresholdTokens(window, percent) : null, last = window ? runSteps(archive, report.runId, window).findLast(step => step.kind === 'call' && !step.over) : undefined, sent = last?.kind === 'call' ? last.tokens : null;
+  if (line === null || sent === null || sent > line) return '压缩也不行：“提了几次”会数不清。';
+  return `自动压缩没赶上：它看的是上一次递给她多少，那时才 ${thousands(sent)} token，没到 ${thousands(line)} 的线；第 ${read} 本一进来就超了。就算压缩，“提了几次”也会数不清。`;
+}
+/**
  * 引导里跑完以后只留一句最要紧的（later-levels-tasks.md 第六节甲12）：用了多少、读了哪几本、各干多久，会话页右边那一栏里都有。
  * 导入那次：读到第几本放不下；半路自己压缩了写压缩了几次。压缩为什么也不行，跟在后面。
  */
@@ -99,7 +112,8 @@ export function introSeen(archive: SessionArchive, report: RunReport): string {
   if (!overflowed(report) && !read.length) return '这次她一本也没读。';
   if (!overflowed(report) && tidied) return `她读了 ${read.length} 本，读到快满，自动压缩了 ${tidied} 次。压成摘要，“提了几次”就数不清了。`;
   const room = most !== null && window ? window - most : null, full = room !== null && room < BOOK_TOKENS && read.length < YEAR_END_SLUGS.length;
-  return `${overflowed(report) ? `她读到第 ${Math.max(read.length, 1)} 本，上下文放不下了。` : `这次她只读了 ${read.length} 本${full ? '，再读一本就放不下' : ''}。`}压缩也不行：“提了几次”会数不清。`;
+  if (overflowed(report)) { const at = Math.max(read.length, 1); return `她读到第 ${at} 本，上下文放不下了。${whyNotTidied(archive, report, at, tidied)}`; }
+  return `这次她只读了 ${read.length} 本${full ? '，再读一本就放不下' : ''}。压缩也不行：“提了几次”会数不清。`;
 }
 
 // ---- 帮手 ----
@@ -122,10 +136,10 @@ export function hireRunSaid(archive: SessionArchive, report: RunReport, intro: {
   ].filter(Boolean).join('');
 }
 
-/** 这次运行用了多久（毫秒）。没记下开始或结束是 null。 */
+/** 这次运行用了多久（毫秒），等站长点头的时间不算。没记下开始或结束是 null。 */
 export function runDuration(report: RunReport): number | null {
   const start = Date.parse(report.startedAt ?? report.createdAt), end = report.endedAt ? Date.parse(report.endedAt) : NaN;
-  return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : null;
+  return Number.isFinite(start) && Number.isFinite(end) ? report.budget?.elapsedMs ?? Math.max(0, end - start) : null;
 }
 const overlap = (a: HelperRun, b: HelperRun) => a.startedAt !== null && b.startedAt !== null && a.endedAt !== null && b.endedAt !== null && a.startedAt < b.endedAt && b.startedAt < a.endedAt;
 /** 每次回复只派了一张，派了不止一张：帮手还是一个接一个。 */
@@ -163,7 +177,7 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
   const mine = bookNames(booksRead(archive, report.runId)), cut = overflowed(report) ? `${mine ? `她自己去读${mine}，又放不下` : '她的上下文放不下'}，停了，一句话都没来得及说。` : report.status !== 'completed' ? '这次没跑完，她还没来得及说。' : null;
   return `${failed.length} 个帮手交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : cut ? cut : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
 }
-/** 任务 3 第 4 步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
+/** 任务 3 点“停止”那一步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
 export function stopSaid(report: RunReport): string {
   const stopped = (report.helpers ?? []).filter(run => run.status === 'stopped'), working = stopped.filter(run => run.startedAt !== null).length, queued = stopped.length - working;
   return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，都标着“被停下”，没有结果交给她。`;

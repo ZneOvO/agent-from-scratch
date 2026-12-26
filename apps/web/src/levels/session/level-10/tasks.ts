@@ -77,7 +77,7 @@ function deliveredRun(now: SessionGuideNow): SessionRunRef | null {
     return !snapshot || startedFrom(snapshot, 'delivery-10');
   });
 }
-/** 任务 3 第 3 步：用催的那封信跑完，派出去的帮手都办完了，不是先跑的那次。 */
+/** 任务 3 第 4 步：用催的那封信跑完，派出去的帮手都办完了，不是先跑的那次。 */
 const allDoneRun = (now: SessionGuideNow) => { const trial = trialRun(now, SHORT); return lastRun(now, (archive, runId) => usedLetter(archive, runId, URGENT) && allDone(helpersOf(archive, runId)) && runId !== trial?.runId); };
 
 export const levelTenGuide: SessionGuidedLevel = {
@@ -140,15 +140,16 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '有人没办成', stamp: '照实交差', round: 3, opens: [], page: 'helpers',
-      compare: { before: '第 2 步那次', after: '这次', runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
+      compare: { before: '第 2 步那次', after: '改回 6 次那次', runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
       teach: '一次运行里一共能叫几次模型是有数的。她叫的、每个帮手叫的、重派以后叫的，都从这一个数里扣，会话页右边那根条分颜色标着。\n每张帮手卡上还写着最多叫它几次，用完它就停，交回“没办成”和原因。这句话由平台照记录写，帮手编不出一句“读完了”。\n先故意让帮手不够用，看看会怎样。',
       seenNow: now => { const run = found(now, trialRun(now, SHORT)); return run ? shortTrialSeen(run.archive, run.report) : null; },
       learned: '帮手没办成，平台照实交回原因。每个帮手有自己的上限，用不光大家的次数。停下她，帮手一起停。',
       steps: [
         { id: 'calls', text: '到“帮手”页，把「读书的」的“最多叫它几次”改成 1，保存', hint: '读一本书至少要叫两次模型：一次要书，一次写结果。', go: 'helpers', help: { does: 'calls', calls: 1 }, done: now => tried(now, SHORT) || readerCallsNow(now) === 1 },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: FRESH, trial: { key: SHORT, letter: URGENT } },
-        // 替做一下做完：先改回 6 次再保存，紧接着新建会话跑。
-        { id: 'again', text: '改回 6 次，保存，新建一个会话再跑一次', hint: '', go: 'helpers', letter: URGENT, help: { does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls, then: { ...FRESH, letter: URGENT } }, done: now => !!allDoneRun(now) },
+        // 存好了当场打勾，接着才叫他去会话：合成一步的时候，存好了还写着“去帮手”，看着像没存上。
+        { id: 'restore', text: '到“帮手”页，把「读书的」改回 6 次，保存', hint: '', go: 'helpers', help: { does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }, done: now => !!allDoneRun(now) || tried(now, SHORT) && (readerCallsNow(now) ?? 0) > 1 },
+        { id: 'again', text: '新建一个会话，用示例文字再跑一次', hint: '还是那封信。', go: 'sessions', letter: URGENT, help: { ...FRESH, letter: URGENT }, done: now => !!allDoneRun(now) },
         {
           id: 'stop', text: '新建一个会话再跑一次，帮手干活的时候点“停止”', hint: '看看帮手是不是一起停。', go: 'sessions', letter: URGENT, help: { does: 'stop', fresh: true, letter: URGENT }, trouble: ROUND_COPY[3].help,
           saidNow: now => { const stopped = lastStopped(now); return stopped ? stopSaid(stopped.report) : null; },
