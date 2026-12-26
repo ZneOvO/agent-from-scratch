@@ -25,6 +25,7 @@ import { diskLibrary } from './demo-fixture';
 import type { SessionGuideNow, SessionRunRef } from '../src/levels/session/guide';
 import { handsCompare, peekEntries, saidText } from '../src/levels/session/level-10/hands';
 import { HandsCompareDialog } from '../src/levels/session/level-10/HandsCompare';
+import { runWorkbench } from '../src/levels/session/level-10/helper-runs';
 import { levelTenGuide } from '../src/levels/session/level-10/tasks';
 
 beforeAll(async () => {
@@ -163,6 +164,13 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
   it('几个帮手用得差很多：写从多少到多少，不拿一个数代表', async () => {
     helper = (task, turn) => ({ ...threeRows(task, turn), ...turn ? { usage: { input: task.includes(url(MATOU)) ? 4520 : 6880, output: 50 } } : {} });
     expect(compareOf(alone, await post.run('差得多', hired)).went).toContain('每个帮手拿着一整本，约 4,500 到 6,900 token，');
+  }, 30_000);
+
+  it('开着思考的模型：她手里的总数和“各人的上下文”、引导那句一样，写明里面有她的思考；帮手的也对得上', async () => {
+    helper = (task, turn) => ({ ...threeRows(task, turn), reasoning: '先看单子上写的是哪一本，再一条一条数。' });
+    const after = await post.run('开着思考', [{ ...hired[0]!, reasoning: '三本互不相干，一起派出去。' }, { ...hired[1]!, reasoning: '都交回了，汇总。' }]), archive = post.archives().find(item => item.session.agentSessionId === after.agentSessionId)!, report = post.report(after), table = runWorkbench(archive, report, 20_000);
+    const value = compareOf(alone, after); expect(titles(value.after)[0]).toBe('系统提示、工具定义、您的信、她写的派活单、她的思考');
+    expect(value.after!.total).toBe(1984); expect([value.after!.total, ...value.helpers.map(item => item.hand!.total)]).toEqual(table.map(row => row.maxInputTokens)); expect(value.after!.pieces.reduce((sum, piece) => sum + piece.tokens, 0)).toBe(1984);
   }, 30_000);
 
   it('有帮手没办成：写没办成和原因，不说九行都到手了', async () => {

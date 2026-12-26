@@ -1,7 +1,7 @@
 // 第十关任务 1 的“对照”：她手里的东西（docs/plans/learner-experience/real-products-and-level-10-spec.md 第一节）。
 // 两次运行，各看最后一次递给她的：一共多少 token、一段一段是什么；再看帮手手里拿着什么。画在 HandsCompare.tsx。
 // 数字、条数、哪几本都照运行记录算，那几句总结跟着记录变，不成立的不说。只读存档，不发请求。
-import { DELEGATE_TOOL, isHelperAgent, ModelResponseSchema, ModelRequestSchema, SUMMARY_PREFIX } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, isHelperAgent, ModelResponseSchema, ModelRequestSchema, reasoningText, SUMMARY_PREFIX } from '@agent-learning/contracts';
 import type { HelperRun, Message, ModelRequest, ModelResponse, RunReport, SessionArchive } from '@agent-learning/contracts';
 import { YEAR_END_BOOKS, YEAR_END_MATERIALS, YEAR_END_SLUGS } from '../../../../../../packages/levels/src/year-end';
 import type { YearEndSlug } from '../../../../../../packages/levels/src/year-end';
@@ -80,9 +80,9 @@ function helperBooks(run: HelperRun): YearEndSlug[] {
 }
 const PIECES: readonly ContextPartId[] = ['summary', 'toolResult', 'skillBody', 'memoryTool'];
 interface Sent { readonly request: Pick<ModelRequest, 'messages' | 'tools'>; readonly usage: ModelResponse['usage']; readonly firstRequest: Pick<ModelRequest, 'messages'> }
-/** 递过去的一次，变成一段一段：各占多少照“上下文”面板的算法分，思考不算。 */
+/** 递过去的一次，变成一段一段：各占多少照“上下文”面板的算法分。 */
 function piecesOf(sent: Sent, rest: (messages: readonly Message[]) => string, fresh: readonly HelperRun[] = [], older: readonly HelperRun[] = []): Pick<Hand, 'total' | 'estimated' | 'pieces'> {
-  const { request, usage, firstRequest } = withoutReasoning(sent), used = contextUsage(request, usage, firstRequest), shares = new Map<Message, number>();
+  const { request, usage, firstRequest } = sent, used = contextUsage(request, usage, firstRequest), shares = new Map<Message, number>();
   for (const part of used.parts) if (PIECES.includes(part.id)) messageTokens(part).forEach((tokens, index) => shares.set(part.messages[index]!, tokens));
   const calls = new Map(request.messages.flatMap(message => message.role === 'assistant' ? (message.tool_calls ?? []).map(call => [call.id, call] as const) : []));
   const pieces = request.messages.flatMap((message, index): HandPiece[] => {
@@ -103,12 +103,12 @@ function piecesOf(sent: Sent, rest: (messages: readonly Message[]) => string, fr
 }
 const says = (messages: readonly Message[], test: (tool: string) => boolean) => messages.some(message => message.role === 'assistant' && (message.tool_calls ?? []).some(call => test(call.function.name)));
 const talks = (messages: readonly Message[]) => says(messages, tool => tool !== DELEGATE_TOOL) || messages.some(message => message.role === 'assistant' && !!message.content?.trim());
-const herRest = (messages: readonly Message[]) => ['系统提示', '工具定义', '您的信', ...says(messages, tool => tool === DELEGATE_TOOL) ? ['她写的派活单'] : [], ...talks(messages) ? ['她说的话'] : []].join('、');
+const herRest = (messages: readonly Message[]) => ['系统提示', '工具定义', '您的信', ...says(messages, tool => tool === DELEGATE_TOOL) ? ['她写的派活单'] : [], ...talks(messages) ? ['她说的话'] : [], ...messages.some(message => message.role === 'assistant' && reasoningText(message)) ? ['她的思考'] : []].join('、');
 const helperRest = (messages: readonly Message[]) => ['工牌', '工具定义', '派活单', ...talks(messages) ? ['它说的话'] : []].join('、');
 
 // ---- 谁手里有什么 ----
 
-/** 这次运行最后一次递给她的。放不下停掉的那次也算。会话删了、一次都没叫到她是 null。 */
+/** 这次运行最后一次递给她的，数和右边“上下文”面板、引导那句是同一个（带着思考）。放不下停掉的那次也算。会话删了、一次都没叫到她是 null。 */
 export function herHand(archives: readonly SessionArchive[], ref: SessionRunRef | null): Hand | null {
   const archive = archiveOf(archives, ref), report = reportOf(archives, ref);
   if (!archive || !report) return null;
@@ -117,13 +117,14 @@ export function herHand(archives: readonly SessionArchive[], ref: SessionRunRef 
   const window = runLimits(archive, report.runId)?.contextWindowTokens ?? null, laid = piecesOf(sent, herRest, report.helpers, archive.reports.flatMap(item => item === report ? [] : item.helpers ?? []));
   return { ...laid, window, over: overflowed(report) || window !== null && laid.total > window, tidied: (archive.context?.compactions ?? []).filter(item => item.runId === report.runId && item.trigger === 'automatic').length };
 }
-/** 每个帮手最后一次被叫到时手里的东西。 */
+/** 每个帮手最后一次被叫到时手里的东西。一共多少用平台记下的“上下文最多”（思考不算），和“各人的上下文”对得上：帮手不压缩，最后一次就是最多的一次。 */
 export function helperHands(archive: SessionArchive, report: RunReport): HelperHand[] {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers);
   return helpers.map((run, index) => {
     const requests = isHelperAgent(run.agentId) ? helperRequests(archive, run.agentId).filter(item => item.envelope.payload.runId === report.runId) : [], last = requests.at(-1);
     const request = ModelRequestSchema.safeParse(last && helperRequestContent(last).request), response = ModelResponseSchema.safeParse(last?.content.response);
-    const laid = request.success ? piecesOf({ request: request.data, usage: response.success ? response.data.usage : null, firstRequest: request.data }, helperRest) : null;
+    const plain = request.success ? withoutReasoning({ request: request.data, usage: response.success ? response.data.usage : null, firstRequest: request.data }) : null;
+    const laid = plain && piecesOf({ ...plain, usage: plain.usage && { ...plain.usage, inputTokens: run.maxInputTokens ?? plain.usage.inputTokens } }, helperRest);
     return { id: run.agentId, name: names[index]!, books: bookNames(helperBooks(run)), run, back: run.result ? delegateReturn(run.result) : null, hand: laid && { ...laid, window: run.windowTokens, over: run.windowTokens !== null && laid.total > run.windowTokens, tidied: 0 } };
   });
 }
