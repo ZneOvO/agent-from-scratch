@@ -65,25 +65,34 @@ describe('两张卡之间的执行线断了', () => {
   const gaps = (at: ModuleBoard, level: 3 | 4 = 4) => placeProblems(at.graph, at.groups, compile(at, level)).map(item => `${item.nodeId}.${item.path.at(-1)}：${item.message}`);
   it('断在模块里面：标里面空着“继续”的那张，说在哪个模块里、该接到哪；不标外面的循环历史', () => {
     const at = cut('tool.next', 'got.enter'); expect(compile(at).map(item => item.nodeId)).toEqual(['history']); // 编译报的是循环历史
-    expect(gaps(at)).toEqual(['tool.next：“工具执行”里面，“Tool Use”的“继续”还没接到下一个组件。把它接到“更新本轮上下文”的“进入”，那个口空着。']);
+    expect(gaps(at)).toEqual(['tool.next：“工具执行”里的“Tool Use”的“继续”还没接到下一个组件。把它接到“更新本轮上下文”的“进入”，那个口空着。']);
     expect(portFaults(placeProblems(at.graph, at.groups, compile(at)))).toEqual([]);
   });
   it('里面跳过了一张：说的是被跳过的那张，前后都没接', () => {
-    expect(gaps(connect('tool.next', 'module-tools.again'))).toEqual(['got.next：“工具执行”里面，“更新本轮上下文”的“继续”没接执行线，“进入”也没接，走不到它。']);
+    expect(gaps(connect('tool.next', 'module-tools.again'))).toEqual(['got.next：“工具执行”里的更新本轮上下文的“继续”没接执行线，“进入”也没接，走不到它。']);
   });
   it('断在外面：标前一张；“再转一圈”接错了、照提示改回去以后，剩下的就差“循环历史 → LLM Call”这一根', () => {
-    const fixed = connect('module-tools.again', 'history.repeat', connect('module-tools.again', 'call.enter')), told = ['history.next：循环历史的“继续”还没接到下一个组件。把它接到 LLM Call 的“进入”，那个口空着。'];
+    const fixed = connect('module-tools.again', 'history.repeat', connect('module-tools.again', 'call.enter')), told = ['history.next：“循环历史”的“继续”还没接到下一个组件。把它接到“LLM Call”的“进入”，那个口空着。'];
     expect(gaps(fixed)).toEqual(told); expect(gaps(cut('history.next', 'call.enter'))).toEqual(told); expect(compile(connect('history.next', 'call.enter', fixed))).toEqual([]);
-    expect(gaps(cut('predicate.false', 'output.enter'))).toEqual(['predicate.false：“是否有工具请求”的“无请求”还没接到下一个组件。把它接到实际输出的“进入”，那个口空着。']);
+    expect(gaps(cut('predicate.false', 'output.enter'))).toEqual(['predicate.false：“是否有工具请求”的“无请求”还没接到下一个组件。把它接到“实际输出”的“进入”，那个口空着。']);
   });
   it('断了好几根：一处一条，不猜该接到哪；一头空着的都没有，照编译的说', () => {
-    expect(gaps(cut('tool.next', 'got.enter', cut('history.next', 'call.enter')))).toEqual(['tool.next：“工具执行”里面，“Tool Use”的“继续”还没接到下一个组件。', 'history.next：循环历史的“继续”还没接到下一个组件。']);
+    expect(gaps(cut('tool.next', 'got.enter', cut('history.next', 'call.enter')))).toEqual(['tool.next：“工具执行”里的“Tool Use”的“继续”还没接到下一个组件。', 'history.next：“循环历史”的“继续”还没接到下一个组件。']);
     const at = connect('predicate.false', 'call.enter', connect('history.next', 'output.enter')), found = compile(at); expect(found.length).toBeGreaterThan(0); expect(placeProblems(at.graph, at.groups, found)).toEqual(found);
   });
   it('第三关收着的只有“上下文组装”，里面没有执行线；外面只接了一半的，也说清差哪一根', () => {
     const third = demoGraph('call-tools'), whole: ModuleBoard = { graph: third, groups: gatherModules(third, []) }; expect(whole.groups.map(item => item.module)).toEqual(['context']); expect(compile(whole, 3)).toEqual([]);
-    expect(gaps(cut('tool.next', 'output.enter', whole), 3)).toEqual(['tool.next：“Tool Use”的“继续”还没接到下一个组件。把它接到实际输出的“进入”，那个口空着。']);
-    expect(gaps(cut('call.next', 'tool.enter', whole), 3)).toEqual(['call.next：LLM Call 的“继续”还没接到下一个组件。把它接到“Tool Use”的“进入”，那个口空着。']);
+    expect(gaps(cut('tool.next', 'output.enter', whole), 3)).toEqual(['tool.next：“Tool Use”的“继续”还没接到下一个组件。把它接到“实际输出”的“进入”，那个口空着。']);
+    expect(gaps(cut('call.next', 'tool.enter', whole), 3)).toEqual(['call.next：“LLM Call”的“继续”还没接到下一个组件。把它接到“Tool Use”的“进入”，那个口空着。']);
+  });
+  it('一个模块都没收：也标空着“继续”的那张；两张“更新本轮上下文”，说清是接在谁后面的那张；起过名字的用起的名字', () => {
+    const loose: ModuleBoard = { graph, groups: [] }, third: ModuleBoard = { graph: demoGraph('call-tools'), groups: [] };
+    expect(gaps(cut('tool.next', 'got.enter', loose))).toEqual(['tool.next：“Tool Use”的“继续”还没接到下一个组件。把它接到“更新本轮上下文”的“进入”，那个口空着。']);
+    expect(gaps(cut('said.next', 'predicate.enter', loose))).toEqual(['said.next：更新本轮上下文（接在“LLM Call”后面）的“继续”还没接到下一个组件。把它接到“是否有工具请求”的“进入”，那个口空着。']);
+    expect(gaps(cut('got.next', 'history.repeat', loose))).toEqual(['got.next：更新本轮上下文（接在“Tool Use”后面）的“继续”还没接到下一个组件。把它接到“循环历史”的“再次执行”，那个口空着。']);
+    expect(gaps(cut('tool.next', 'output.enter', third), 3)).toEqual(['tool.next：“Tool Use”的“继续”还没接到下一个组件。把它接到“实际输出”的“进入”，那个口空着。']);
+    expect(gaps(cut('said.next', 'predicate.enter'))[0]).toMatch(/^said\.next：外面的更新本轮上下文的“继续”/);
+    const at = cut('tool.next', 'got.enter'); expect(placeProblems(at.graph, at.groups, compile(at), { tool: '跑腿', got: '记结果' }).map(item => item.message)).toEqual(['“工具执行”里的“跑腿”的“继续”还没接到下一个组件。把它接到“记结果”的“进入”，那个口空着。']);
   });
 });
 describe('错在里面的', () => {
@@ -94,7 +103,7 @@ describe('错在里面的', () => {
     expect(portFaults(run(cut('got.next', 'module-tools.again')))[0]!.inside).toBe(true);
     expect(said(cut('tool.results', 'got.content'))).toEqual(['got：MISSING_INPUT']); expect(said(cut('module-tools.toolRequests', 'tool.toolRequests'))).toEqual(['tool：MISSING_INPUT']); expect(said(cut('current.text', 'compose.currentInput'))).toEqual(['compose：MISSING_INPUT']);
   });
-  it('没收成模块的，编译怎么报就怎么标；刚才标在模块卡上的，模块撤销了就不留着', () => {
+  it('没收成模块的，漏了数据线，编译怎么报就怎么标；刚才标在模块卡上的，模块撤销了就不留着', () => {
     const loose = { ...cut('call.toolRequests', 'module-tools.toolRequests'), groups: [] }, found = compile(loose); expect(found.map(item => item.nodeId)).toEqual(['tool']); expect(placeProblems(loose.graph, [], found)).toEqual(found);
     const swapped = connect('predicate.false', 'history.repeat', connect('module-tools.again', 'output.enter')); expect(placeProblems(swapped.graph, [], strayModuleWires(swapped.graph, groups))).toEqual([]);
   });
