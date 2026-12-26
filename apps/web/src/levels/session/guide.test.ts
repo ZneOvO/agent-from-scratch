@@ -122,14 +122,14 @@ it('先跑的那次跳过了，拿它来比的“比一比”跟着跳过，“�
 
 it('先跑的那次跳过了，看那次跑出了什么的一步也跟着跳过；真的跑过的照旧要看', () => {
   const seen: string[] = [];
-  for (const [guide, definition] of LEVELS.slice(1)) guide.tasks.forEach((task, index) => task.steps.forEach((step, at) => {
+  for (const [guide, definition] of LEVELS) guide.tasks.forEach((task, index) => task.steps.forEach((step, at) => {
     if (!step.ofTrial) return;
     seen.push(`${guide.levelId} ${task.title} ${step.id}`); expect(task.steps[at - 1]!.trial?.key).toBe(step.ofTrial);
     const row = (trials: SessionGuideNow['trials']) => sessionGuideView(guide, { task: index + 1, looked: [], skipped: [], finished: false }, now({ definition, solution: null, trials })).steps.find(item => item.step.id === step.id)!;
     expect(row({ [step.ofTrial]: { skipped: true } })).toMatchObject({ done: true, said: '先跑的那次跳过了，没有可看的，这一步也跳过。' });
     expect(row({ [step.ofTrial]: { runId: 'run-1', text: '' } })).toMatchObject({ done: false, said: null }); expect(row({}).done).toBe(false);
   }));
-  expect(seen).toEqual(['skills-resources 先听听她怎么写 context', 'coding-permissions 锁上测试 changes', 'coding-permissions 先问站长 changes', 'subagents 她一个人读三本 context']);
+  expect(seen).toEqual(['session-control 接着上次办 look-load', 'skills-resources 先听听她怎么写 context', 'coding-permissions 锁上测试 changes', 'coding-permissions 先问站长 changes', 'subagents 她一个人读三本 context']);
 });
 
 it('预演要试的几件都试过才打勾，别的件不算', () => {
