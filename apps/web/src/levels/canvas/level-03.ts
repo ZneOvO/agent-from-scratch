@@ -142,7 +142,7 @@ export const levelThree: GuidedLevel = {
       ],
     },
     {
-      title: '先后由您定', stamp: ['查过再答'], run: 'final', letter: TOOL_LETTERS.timetable,
+      title: '先后由您定', stamp: ['先取后寄'], run: 'final', letter: TOOL_LETTERS.timetable,
       teach: '以前先后是系统看着数据线替您排的。下一关有岔路，系统排不了，得您来定。\n先拿两根执行线练手，下一关就靠它排先后。\n接好以后换一封信：客人要的是另一份资料，工具目录不用改，她会自己换网址。',
       learned: '数据线管把什么交给谁，执行线管接下来轮到谁。工具目录写对了，换一个网址也能取对。',
       stuck: '网址的说明里，是不是写死了《寄信须知》的网址？',

@@ -1,8 +1,12 @@
 // 第二到第四关点了运行，错的那根线在模块外面：标在外面那张模块卡的那个口上，说清差哪一头、该接到哪，不把人带到里面去。
 // 怎么看是外面还是里面错了，用第五关起的那一套（../session/module-faults.ts）；这里只管把画布编译报的几种，换成它认得的说法。
+// 两张卡之间的执行线断了，编译只说哪两张前面没接，常常报到不相干的卡上：换成标空着出口的那张。
 import type { CanvasGraph, CanvasModule, Diagnostic } from '@agent-learning/contracts';
+import { canvasStarts, isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
+import { MODULES } from '../../../../../packages/levels/src/modules';
+import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
 import type { ModulePortFault } from '../../editor/sharedcanvas/ModuleViews';
-import { moduleFaults } from '../session/module-faults';
+import { endText, moduleFaults } from '../session/module-faults';
 import type { WiringProblem } from '../session/wiring-problems';
 
 /** 标在模块卡的口上的那一种。话已经是给学习者看的，照原样写。 */
@@ -22,6 +26,20 @@ const told = ({ nodeId, port, message, missing }: WiringProblem): Diagnostic => 
 /** 模块的执行口，外面接错了地方的几处。循环历史还没放上来的（第三关），没有该接的地方，不说。 */
 const strayed = (graph: CanvasGraph, groups: readonly CanvasModule[], unreachable: readonly string[]): WiringProblem[] => graph.nodes.some(node => node.kind === 'history.loop') ? moduleFaults(graph, groups).astray(new Set(unreachable)) : [];
 
+/** 做事的卡，哪个出口还没接到下一个。只空着一处、只有一张没人接，才说该接到哪；不然不猜。 */
+function openExits(graph: CanvasGraph, groups: readonly CanvasModule[]): Diagnostic[] {
+  // 循环从循环历史转起来，没有循环就从 LLM Call 开始：它前面本来就不用接。
+  const start = graph.nodes.find(node => node.kind === 'history.loop') ?? graph.nodes.find(node => node.kind === 'llm.call');
+  const waiting = canvasStarts(graph).filter(id => id !== start?.id), taken = new Set(graph.edges.map(({ from }) => `${from.nodeId}.${from.port}`));
+  const exits = graph.nodes.filter(node => !isDataOnlyKind(node.kind)).flatMap(node => (teachingComponent(node.kind, node.version)?.ports ?? []).flatMap(({ name: port, type, direction }) => type === 'control' && direction === 'output' && !taken.has(`${node.id}.${port}`) ? [{ nodeId: node.id, port }] : []));
+  const next = exits.length === 1 && waiting.length === 1 ? waiting[0]! : undefined;
+  return exits.map(exit => {
+    const inside = moduleHolding(groups, exit.nodeId), alone = waiting.includes(exit.nodeId), to = next && !alone && moduleHolding(groups, next) === inside ? endText(graph, { nodeId: next, port: 'enter' }, inside).replace(/^(?=\w)/u, ' ') : undefined;
+    const said = alone ? '没接执行线，“进入”也没接，走不到它。' : `还没接到下一个组件。${to ? `把它接到${to}，那个口空着。` : ''}`;
+    return { code: 'EXIT_COVERAGE', source: 'configuration', severity: 'error', retryable: false, path: [exit.port], nodeId: exit.nodeId, message: `${inside ? `“${MODULES[inside].name}”里面，` : ''}${endText(graph, exit, inside)}${said}` };
+  });
+}
+
 /** 编译查得过、可是“再转一圈”没转回循环历史的：跑起来不对，点运行时照样标出来。 */
 export const strayModuleWires = (graph: CanvasGraph, groups: readonly CanvasModule[]): Diagnostic[] => strayed(graph, groups, []).map(told);
 
@@ -37,11 +55,13 @@ export function placeProblems(graph: CanvasGraph, groups: readonly CanvasModule[
     return half ? once([half]) : [item];
   });
   if (!order.length) return rest;
-  // 先说只接了一头的，再说接错了地方的；都不是，才照编译的说。
+  // 先说只接了一头的，再说接错了地方的，再说两张卡之间断了的；都不是，才照编译的说。
   const halves = once(graph.nodes.flatMap(node => CONTROLS.flatMap(port => faults.half(node.id, port) ?? [])));
   if (halves.length) return [...rest, ...halves];
   const wrong = once(strayed(graph, groups, order.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : [])));
-  return wrong.length ? [...rest, ...wrong] : [...rest, ...order.filter(item => item.code !== MODULE_PORT)];
+  if (wrong.length) return [...rest, ...wrong];
+  const gaps = openExits(graph, groups);
+  return [...rest, ...(gaps.length ? gaps : order.filter(item => item.code !== MODULE_PORT))];
 }
 /** 其中标在模块卡上的几处：哪张卡的哪个口。画布照它把那个口标红。 */
 export const portFaults = (diagnostics: readonly Diagnostic[]): readonly ModulePortFault[] => diagnostics.flatMap(({ code, nodeId, path, message }) => code === MODULE_PORT && nodeId ? [{ nodeId, port: String(path[0]), message, inside: path[1] === 'inside' }] : []);

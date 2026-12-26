@@ -21,7 +21,7 @@ const line = (from: string, out: string, to: string, into: string): GuideWire =>
 const said = (name: string): GuidePort => ({ ...port(APPEND, name), takes: port(MODEL, 'response') }), got = (name: string): GuidePort => ({ ...port(APPEND, name), takes: port(USE, 'results') });
 // 前三关搭好的数据线。
 const badgeIn = line(SYSTEM, 'text', COMPOSE, 'system'), letterIn = line(INPUT, 'text', COMPOSE, 'currentInput'), pastIn = line(HISTORY, 'messages', COMPOSE, 'history');
-const stackIn = line(COMPOSE, 'messages', MODEL, 'messages'), formIn = line(TOOLS, 'tools', MODEL, 'tools'), requestOut = line(MODEL, 'toolRequests', USE, 'toolRequests');
+const stackIn = line(COMPOSE, 'messages', MODEL, 'messages'), formIn = line(TOOLS, 'tools', MODEL, 'tools'), requestOut = line(MODEL, 'toolRequests', USE, 'toolRequests'), resultOut = line(USE, 'results', OUTPUT, 'toolResults');
 // 任务 1 的数据线：原来的消息放进循环历史；她的工具请求和工具结果各加进本轮新增上下文，由循环历史接在后面；出口改放她的回信。
 const stackToLoop = line(COMPOSE, 'messages', LOOP, 'initial'), loopToModel = line(LOOP, 'messages', MODEL, 'messages');
 const responseIn: GuideWire = { from: port(MODEL, 'response'), to: said('content') }, resultsIn: GuideWire = { from: port(USE, 'results'), to: got('content') }, appendBack = line(ROUND, 'messages', LOOP, 'update');
@@ -186,6 +186,8 @@ export const levelFour: GuidedLevel = {
     { from: 1, ...wire('repair-request', '把工具请求那根线接回去', 'LLM Call 的“工具请求”→ Tool Use 的“工具请求”。', requestOut), said: seamHint(requestOut), needed: ({ graph }) => !wired(graph, requestOut), done: () => false },
     // 任务 1 起消息改由循环历史递过去，这根只在导入里管；带着搭好的圈进来的，不用它。
     { from: INTRO, until: INTRO, ...wire('repair-stack', '把备好的消息接回电话线', '消息组装的“消息列表”→ LLM Call 的“消息列表”。', stackIn), said: seamHint(stackIn), needed: ({ graph }) => !wired(graph, stackIn) && !wired(graph, loopToModel), done: () => false },
+    // 任务 1 起出口换成她的回信，这根也只在导入里管。
+    { from: INTRO, until: INTRO, ...wire('repair-result', '把取回的资料接回出口', 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。', resultOut), said: seamHint(resultOut), needed: ({ graph }) => !wired(graph, resultOut) && !wired(graph, loopToModel), done: () => false },
     { id: 'repair-confirm', from: 1, text: '重新确认工具定义', hint: '工具定义改过，还没确认。双击它，点“编辑工具定义”，四项填好再点“确认工具定义”。', help: { does: 'tool' }, needed: ({ tool }) => !tool, done: () => false },
     // 第三关带来的两根执行线，导入时断了一根就跑不起来。一根都没有的，系统照旧看着数据线排，不用管。
     { id: 'repair-carried-chain', from: INTRO, until: INTRO, text: '把执行线接回去', hint: '执行线断了，有的组件轮不到。要接的那一根会发亮。', help: { does: 'chain', wires: TOOL_CHAIN }, needed: ({ graph }) => graph.edges.some(edge => edge.kind === 'control') && !flows(graph), done: () => false },

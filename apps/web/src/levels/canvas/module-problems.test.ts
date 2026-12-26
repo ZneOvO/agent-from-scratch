@@ -11,8 +11,8 @@ import { demoGraph } from '../../demo/graphs';
 import { gatherModules } from '../../editor/modules';
 import { placeProblems, portFaults, strayModuleWires } from './module-problems';
 
-const registry = createCapabilityRegistry(), rules = publishedPackages.find(item => item.level.id === 'build-loop')!.level;
-const compile = ({ graph }: ModuleBoard) => compileCanvasForExecution(graph, { ...rules.authoring.rules, availableCapabilities: teachingComponentsForLevel(4).map(c => ({ id: c.kind, version: c.version })), limits: canvasExplorationLimits(rules.challenge.limits, 4) }, registry,
+const registry = createCapabilityRegistry(), rulesOf = (id: string) => publishedPackages.find(item => item.level.id === id)!.level;
+const compile = ({ graph }: ModuleBoard, level: 3 | 4 = 4) => compileCanvasForExecution(graph, { ...rulesOf(level === 3 ? 'call-tools' : 'build-loop').authoring.rules, availableCapabilities: teachingComponentsForLevel(level).map(c => ({ id: c.kind, version: c.version })), limits: canvasExplorationLimits(rulesOf(level === 3 ? 'call-tools' : 'build-loop').challenge.limits, level) }, registry,
   { fixedInput: canvasFixedInput('hello', []), bindingDescriptions: graph.bindings.filter(b => b.kind === 'model').map(b => ({ bindingId: b.bindingId, capabilities: { streaming: 'known' as const, toolCalls: 'known' as const, jsonOutput: 'known' as const }, diagnostics: [] })) }).diagnostics;
 const graph = demoGraph('build-loop'), board: ModuleBoard = { graph, groups: gatherModules(graph, []) }, { groups } = board;
 /** 点一次运行，画布上标出来的几处。 */
@@ -58,6 +58,32 @@ describe('“再转一圈”接错了地方', () => {
   it('两根对调，编译查得过：点运行照样标出来', () => {
     const swapped = connect('predicate.false', 'history.repeat', connect('module-tools.again', 'output.enter'));
     expect(compile(swapped)).toEqual([]); expect(said(swapped)).toEqual([`module-tools.again：“再转一圈”接到了实际输出的“进入”，${fix}`]);
+  });
+});
+describe('两张卡之间的执行线断了', () => {
+  /** 标在哪张卡上、怎么说。 */
+  const gaps = (at: ModuleBoard, level: 3 | 4 = 4) => placeProblems(at.graph, at.groups, compile(at, level)).map(item => `${item.nodeId}.${item.path.at(-1)}：${item.message}`);
+  it('断在模块里面：标里面空着“继续”的那张，说在哪个模块里、该接到哪；不标外面的循环历史', () => {
+    const at = cut('tool.next', 'got.enter'); expect(compile(at).map(item => item.nodeId)).toEqual(['history']); // 编译报的是循环历史
+    expect(gaps(at)).toEqual(['tool.next：“工具执行”里面，“Tool Use”的“继续”还没接到下一个组件。把它接到“更新本轮上下文”的“进入”，那个口空着。']);
+    expect(portFaults(placeProblems(at.graph, at.groups, compile(at)))).toEqual([]);
+  });
+  it('里面跳过了一张：说的是被跳过的那张，前后都没接', () => {
+    expect(gaps(connect('tool.next', 'module-tools.again'))).toEqual(['got.next：“工具执行”里面，“更新本轮上下文”的“继续”没接执行线，“进入”也没接，走不到它。']);
+  });
+  it('断在外面：标前一张；“再转一圈”接错了、照提示改回去以后，剩下的就差“循环历史 → LLM Call”这一根', () => {
+    const fixed = connect('module-tools.again', 'history.repeat', connect('module-tools.again', 'call.enter')), told = ['history.next：循环历史的“继续”还没接到下一个组件。把它接到 LLM Call 的“进入”，那个口空着。'];
+    expect(gaps(fixed)).toEqual(told); expect(gaps(cut('history.next', 'call.enter'))).toEqual(told); expect(compile(connect('history.next', 'call.enter', fixed))).toEqual([]);
+    expect(gaps(cut('predicate.false', 'output.enter'))).toEqual(['predicate.false：“是否有工具请求”的“无请求”还没接到下一个组件。把它接到实际输出的“进入”，那个口空着。']);
+  });
+  it('断了好几根：一处一条，不猜该接到哪；一头空着的都没有，照编译的说', () => {
+    expect(gaps(cut('tool.next', 'got.enter', cut('history.next', 'call.enter')))).toEqual(['tool.next：“工具执行”里面，“Tool Use”的“继续”还没接到下一个组件。', 'history.next：循环历史的“继续”还没接到下一个组件。']);
+    const at = connect('predicate.false', 'call.enter', connect('history.next', 'output.enter')), found = compile(at); expect(found.length).toBeGreaterThan(0); expect(placeProblems(at.graph, at.groups, found)).toEqual(found);
+  });
+  it('第三关收着的只有“上下文组装”，里面没有执行线；外面只接了一半的，也说清差哪一根', () => {
+    const third = demoGraph('call-tools'), whole: ModuleBoard = { graph: third, groups: gatherModules(third, []) }; expect(whole.groups.map(item => item.module)).toEqual(['context']); expect(compile(whole, 3)).toEqual([]);
+    expect(gaps(cut('tool.next', 'output.enter', whole), 3)).toEqual(['tool.next：“Tool Use”的“继续”还没接到下一个组件。把它接到实际输出的“进入”，那个口空着。']);
+    expect(gaps(cut('call.next', 'tool.enter', whole), 3)).toEqual(['call.next：LLM Call 的“继续”还没接到下一个组件。把它接到“Tool Use”的“进入”，那个口空着。']);
   });
 });
 describe('错在里面的', () => {

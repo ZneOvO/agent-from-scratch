@@ -71,8 +71,16 @@ it('第四关：收成“工具执行”以后，断线、接错都标在外面�
     wire('工具执行 输出 再转一圈', `${to} 输入 enter`); await refused(); expect(red()).toEqual(['module-tools']); expect(faulty()).toEqual(['再转一圈']); expect(problems()).toEqual([`“再转一圈”接到了${name}的“进入”，新添的几条没人收走。到外面，把它接到循环历史的“再次执行”。`]);
     await press('撤销'); await waitFor(() => expect(problems()).toEqual([]));
   }
+  // 里面两张卡之间断了一根：标的是模块卡，不是外面的循环历史；双击进去停在空着“继续”的 Tool Use，说清接到哪。
+  const gap = '“工具执行”里面，“Tool Use”的“继续”还没接到下一个组件。把它接到“更新本轮上下文”的“进入”，那个口空着。';
+  enter('tools'); await inspect('tool'); await disconnect('右边“继续”'); await shut(); back(); await refused(); expect(red()).toEqual(['module-tools']); expect(problems()).toEqual([gap]);
+  enter('tools'); await waitFor(() => expect(find('.component-details')).toBeTruthy()); expect(red()).toEqual(['tool']); expect(find('.component-details')!.textContent).toContain(gap); await shut();
+  wire('tool 输出 next', 'got 输入 enter'); await waitFor(() => expect(problems()).toEqual([])); back();
+  // “再转一圈”接到 LLM Call，顶掉了“循环历史 → LLM Call”。照提示改回去以后，说清就差这一根。
+  wire('工具执行 输出 再转一圈', 'call 输入 enter'); wire('工具执行 输出 再转一圈', 'history 输入 repeat'); await refused(); expect(red()).toEqual(['history']); expect(problems()).toEqual(['循环历史的“继续”还没接到下一个组件。把它接到 LLM Call 的“进入”，那个口空着。']);
+  wire('history 输出 next', 'call 输入 enter'); await waitFor(() => expect(problems()).toEqual([]));
   // 漏在里面的，点“需检查”就进去。
-  enter('tools'); await inspect('tool'); expect(rows()).toContain('左边“工具请求”← 输入块的“工具请求”'); await shut(); await inspect('got'); await disconnect('输出块的“再转一圈”'); await shut(); back();
+  enter('tools'); await inspect('tool'); expect(rows()).toContain('左边“工具请求”← 输入块的“工具请求”'); expect(rows()).toContain('右边“工具结果”→ “工具执行”里的更新本轮上下文的“新增内容”'); await shut(); await inspect('got'); expect(find('.component-details h2')!.textContent).toBe('“工具执行”里的更新本轮上下文'); await disconnect('输出块的“再转一圈”'); await shut(); back();
   await refused(); expect(problems()).toEqual(['“工具执行”的“再转一圈”，里面还没接。']); fireEvent.click(find('.canvas-module-failing')!); await waitFor(() => expect(bar()).toContain('工具执行')); expect(screen.queryByRole('dialog', { name: '工具执行' })).toBeNull();
 }, 120_000);
 

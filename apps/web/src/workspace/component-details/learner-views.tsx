@@ -4,8 +4,9 @@ import type { CanvasEndpoint } from '@agent-learning/contracts';
 import { MODULES, moduleOfCard, modulePort } from '../../../../../packages/levels/src/modules';
 import { moduleHolding, moduleWires } from '../../../../../packages/levels/src/module-wires';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
-import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
+import { portName } from '../../editor/sharedcanvas/visual-model';
 import { selfWires, selfWireText } from '../../levels/guide/self-wire';
+import { cardNamer } from '../../levels/session/card-names';
 import { Reasoning } from '../../components/Reasoning';
 import { bringIntoView } from '../../ui/Coach';
 import { StructuredValue } from './StructuredValue';
@@ -20,14 +21,10 @@ const object = (value: unknown): Loose => value && typeof value === 'object' && 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 const roleNames: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
 
-/** “LLM Call”, or “LLM Call 2” when the canvas holds more than one of the kind, unless renamed. */
-export function nodeName(document: CanvasDocument, nodeId: string) {
-  const node = document.graph.nodes.find(n => n.id === nodeId);
-  if (!node) return '已删除的组件';
-  const named = document.editorState.displayNames[nodeId];
-  if (named) return named;
-  const same = document.graph.nodes.filter(n => n.kind === node.kind);
-  return same.length > 1 ? `${componentTitle(node.kind)} ${same.findIndex(n => n.id === nodeId) + 1}` : componentTitle(node.kind);
+/** 设置、报错里怎么叫一张卡。画布的卡上没有编号，同一种有好几张时说它在哪里，和第五关起的“卡住了”一样；起过名字的，用起的名字。 */
+export function nodeName({ graph, editorState }: CanvasDocument, nodeId: string) {
+  const node = graph.nodes.find(n => n.id === nodeId);
+  return node ? cardNamer(graph, editorState.groups ?? [], editorState.displayNames)(nodeId, node.kind) : '已删除的组件';
 }
 
 /** With `onRemove`, each wire gets a “断开” button: overlapping wires are hard to click on the canvas.
@@ -42,7 +39,7 @@ export function WireList({ document, nodeId, onRemove, disabled }: { document: C
   const other = ({ nodeId: id, port }: CanvasEndpoint) => {
     const module = moduleOfCard(id), at = module && modulePort(module, port);
     if (at) return `${home !== module ? MODULES[module].name : at.direction === 'input' ? '输入块' : '输出块'}的“${at.name}”`;
-    const holder = moduleHolding(groups, id); return `${holder && holder !== home ? `${MODULES[holder].name}里面` : ''}${nodeName(document, id)}的“${portName(kind(id), port)}”`;
+    const holder = moduleHolding(groups, id), name = nodeName(document, id); return `${holder && holder !== home && !name.startsWith(`“${MODULES[holder].name}”里的`) ? `${MODULES[holder].name}里面` : ''}${name}的“${portName(kind(id), port)}”`;
   };
   const cut = (id: string, label: string) => onRemove && <button type="button" className="detail-wire-remove" disabled={disabled} aria-label={`断开：${label}`} onClick={() => onRemove(id)}>断开</button>;
   return <ul className="detail-wires">
