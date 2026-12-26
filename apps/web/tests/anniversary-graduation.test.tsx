@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第十一关毕业页和毕业作品卡：卡照方案自动画，列工具、帮手、门禁、小本子、通关日期、交付三份、模型；不写 key、服务地址、小本子内容、站长的话。
+// 第十一关毕业页和毕业作品卡：卡照方案自动画，接线图和接线页收好模块以后一样；列工具、帮手、权限、记忆、通关日期、交付三份、模型；不写 key、服务地址、记忆内容、站长的话。
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
@@ -8,8 +8,13 @@ import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSetti
 import { lastRound } from '../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../packages/levels/src/session-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
+import { foldSession } from '../src/editor/session-canvas/fold';
+import { findModules, MODULES, moduleCardId } from '../../../packages/levels/src/modules';
+import { clearOf } from '../src/editor/sharedcanvas/curves';
+import { layoutDiagram, nameLines } from '../src/levels/session/level-11/card-diagram';
+import type { CardDiagram } from '../src/levels/session/level-11/card-diagram';
 import { GRADUATION_LINE, GraduationPage, WorkCard } from '../src/levels/session/level-11/Graduation';
-import { cardDate, workCardFacts, workCardSvg } from '../src/levels/session/level-11/work-card';
+import { cardDate, workCardFacts, workCardPng, workCardSvg } from '../src/levels/session/level-11/work-card';
 
 afterEach(cleanup);
 
@@ -26,10 +31,47 @@ const DELIVERY = [{ station: '桥头站', result: '成功' }, { station: '渡口
 // 连接里就算带着地址和 key 也只读服务商和模型名。
 const CONNECTION = { provider: 'DeepSeek', model: 'deepseek-chat', endpoint: 'https://secret.example/v1', apiKey: 'sk-should-not-appear' };
 
+/** 图上每张卡的名字，照读的顺序。 */
+const cardsOn = (svg: string) => [...new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('g[data-card]')].map(card => [...card.querySelectorAll('text')].map(line => line.textContent).join(''));
+const diagramOf = (solution: SolutionSpec) => workCardFacts({ solution, levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }).diagram;
+/** 学习者多放了几张：头一张接在“工具定义”后面，别的没接线。 */
+const more = (diagram: CardDiagram, ...names: string[]): CardDiagram => ({
+  nodes: [...diagram.nodes, ...names.map((name, index) => ({ id: `extra-${index}`, kind: 'llm.call', name, module: null }))],
+  edges: [...diagram.edges, { id: 'extra', kind: 'data', from: { nodeId: diagram.nodes.find(node => node.kind === 'tools.define')!.id, port: 'tools' }, to: { nodeId: 'extra-0', port: 'tools' } }],
+});
+
 describe('毕业作品卡', () => {
+  it('接线图照接线页收好模块以后的样子：四个模块各一张，一共十一样，名字写全', () => {
+    const svg = workCardSvg(workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }));
+    expect(cardsOn(svg).sort()).toEqual(['上下文组装7 样', '工具执行6 样', '答复处理4 样', '上下文压缩4 样', '工具定义', 'LLM Call', '实际输出', '本轮新增上下文', '循环历史', '是否有工具请求', '更新本轮上下文'].sort());
+    expect(svg).not.toContain('…');
+  });
+  it('线按收起来以后的样子连：方案里跨过两张卡的，图上都有一根；模块里面的不画，两张卡之间只画一根', () => {
+    const solution = graduated(), graph = foldSession(solution), groups = findModules(graph), at = (id: string) => { const group = groups.find(item => item.nodeIds.includes(id)); return group ? moduleCardId(group.module) : id; };
+    const wanted = [...new Set(graph.edges.map(edge => [at(edge.from.nodeId), at(edge.to.nodeId)]).filter(([from, to]) => from !== to).map(pair => pair.join(' → ')))];
+    expect(groups.map(group => MODULES[group.module].name)).toHaveLength(4);
+    expect(layoutDiagram(diagramOf(solution), 0.6).wires.map(wire => `${wire.from} → ${wire.to}`).sort()).toEqual(wanted.sort());
+  });
+  it.each([['毕业时的方案', []], ['多放了三张', ['LLM Call', '保存会话', '更新本轮上下文']], ['多放了二十张', Array.from({ length: 20 }, (_, index) => index % 2 ? '检查下一任务' : '本轮用户消息')]] as [string, string[]][])('%s：卡片不重叠，线不穿过别的卡，整张在图框里', (_, names) => {
+    const base = diagramOf(graduated()), diagram = names.length ? more(base, ...names) : base, { boxes, wires, x, y, width, height } = layoutDiagram(diagram, 0.6);
+    expect(boxes).toHaveLength(diagram.nodes.length);
+    for (const box of boxes) {
+      expect(box.lines.join('').replaceAll(' ', '')).toBe(diagram.nodes.find(node => node.id === box.id)!.name.replaceAll(' ', ''));
+      for (const other of boxes) if (other !== box) expect(box.x + box.width <= other.x || other.x + other.width <= box.x || box.y + box.height <= other.y || other.y + other.height <= box.y, `${box.id} 压着 ${other.id}`).toBe(true);
+      for (const wire of wires) if (![wire.from, wire.to].includes(box.id)) expect(clearOf(wire.points, [box]), `${wire.from} → ${wire.to} 穿过 ${box.id}`).toBe(true);
+    }
+    // 多放了很多张也看得清：放进图框要缩到多小，不小于六成。
+    expect(Math.min(540 / width, 340 / height)).toBeGreaterThan(0.6);
+    for (const point of [...boxes, ...wires.flatMap(wire => wire.points)]) expect(point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height).toBe(true);
+  });
+  it('长的名字换行，词不拆开；一张没有也画得出来', () => {
+    expect(nameLines('是否有工具请求')).toEqual(['是否有', '工具请求']); expect(nameLines('本轮用户消息')).toEqual(['本轮用户', '消息']); expect(nameLines('LLM Call')).toEqual(['LLM Call']); expect(nameLines('')).toEqual([]); expect(nameLines('本轮新增上下文').join('')).toBe('本轮新增上下文');
+    expect(workCardSvg({ diagram: { nodes: [], edges: [] }, tools: [], helpers: [], gate: null, notebook: false, levels: [], delivery: [], model: null })).toContain('方案里还没有组件。');
+  });
   it('照方案读出组件、连线、工具、帮手和钥匙、门禁档位和规则条数、小本子接了没有', () => {
     const solution = graduated(), facts = workCardFacts({ solution, levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION });
-    expect(facts.diagram.nodes.length).toBe(solution.agents[0]!.flow.nodes.length);
+    // 卡里的设置一样都不带：系统提示、工具说明都不在里面。
+    expect(facts.diagram.nodes.every(node => Object.keys(node).sort().join() === 'id,kind,module,name')).toBe(true);
     expect(facts.diagram.edges.length).toBeGreaterThan(0);
     expect(facts.helpers.map(helper => helper.name)).toEqual(['修保管费的', '修周报的']);
     expect(facts.helpers[0]!.keys.length).toBe(HELPER_EXAMPLES.fees.keys.length);
@@ -40,11 +82,9 @@ describe('毕业作品卡', () => {
     expect(facts.model).toEqual({ provider: 'DeepSeek', model: 'deepseek-chat' });
     expect(facts.levels[10]).toEqual({ title: '第 11 关', passedAt: null });
   });
-  it('没派活的方案帮手一栏是空的；组件照接线页的顺序排', () => {
-    const solution = graduated(false), facts = workCardFacts({ solution, levels: LEVELS, delivery: [], connection: null });
+  it('没派活的方案帮手一栏是空的', () => {
+    const facts = workCardFacts({ solution: graduated(false), levels: LEVELS, delivery: [], connection: null });
     expect(facts.helpers).toEqual([]); expect(facts.model).toBeNull();
-    const last = solution.agents[0]!.flow.nodes.at(-1)!.id;
-    expect(workCardFacts({ solution, order: [last], levels: [], delivery: [], connection: null }).diagram.nodes[0]!.id).toBe(last);
   });
   it('画出来的卡里有方案和成绩，没有 key、服务地址', () => {
     const svg = workCardSvg(workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }));
@@ -54,8 +94,8 @@ describe('毕业作品卡', () => {
     expect(new DOMParser().parseFromString(svg, 'image/svg+xml').getElementsByTagName('parsererror')).toHaveLength(0);
   });
   it('名字里的尖括号、引号会转义；日期写成 YYYY-MM-DD', () => {
-    const svg = workCardSvg({ diagram: { nodes: [{ id: 'a', name: '<script>"x"' }], edges: [] }, tools: [], helpers: [], gate: null, notebook: false, levels: [], delivery: [], model: null });
-    expect(svg).not.toContain('<script>'); expect(svg).toContain('&lt;script&gt;');
+    const svg = workCardSvg({ diagram: { nodes: [{ id: 'a', kind: 'llm.call', name: '<script>"x"', module: null }], edges: [] }, tools: [], helpers: [], gate: null, notebook: false, levels: [], delivery: [], model: null });
+    expect(svg).not.toContain('<script>'); expect(cardsOn(svg)).toEqual(['<script>"x"']);
     expect(cardDate('2026-12-19T12:00:00.000Z')).toMatch(/^2026-12-(19|20)$/); expect(cardDate(null)).toBeNull(); expect(cardDate('坏的')).toBeNull();
   });
 });
@@ -70,6 +110,13 @@ describe('毕业页', () => {
     expect(screen.getByText('第 4 关 · 没通关')).toBeTruthy();
     for (const name of ['看毕业作品卡', '去自由试运行', '回关卡列表']) fireEvent.click(screen.getByRole('button', { name }));
     expect(clicks).toEqual(['card', 'free', 'levels']);
+  });
+  it('存成图片画的和页面上看的是同一张：用 data: 地址，页面的安全策略不许图片用 blob:', async () => {
+    const facts = workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }), drawn: string[] = [];
+    render(<WorkCard facts={facts} onBack={() => undefined} />);
+    vi.stubGlobal('Image', class { onerror = () => {}; set src(value: string) { drawn.push(value); queueMicrotask(() => this.onerror()); } });
+    try { await expect(workCardPng(workCardSvg(facts))).rejects.toThrow('卡画不出来。'); } finally { vi.unstubAllGlobals(); }
+    expect(drawn).toEqual([screen.getByRole('img').getAttribute('src')]);
   });
   it('作品卡页“存成图片”在浏览器里画成 PNG 存到本机，失败照实说', async () => {
     const facts = workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION });

@@ -1,6 +1,6 @@
 // 第十一关毕业页和毕业作品卡。细案第十三节。
 import { useMemo, useState } from 'react';
-import { saveCard, workCardPng, workCardSvg } from './work-card';
+import { cardSource, saveCard, workCardPng, workCardSvg } from './work-card';
 import type { WorkCardFacts } from './work-card';
 import './graduation.css';
 
@@ -40,7 +40,7 @@ export function WorkCard({ facts, onBack, toPng = workCardPng, save = saveCard }
     try { save(await toPng(svg)); setState('saved'); } catch (error) { setState({ error: error instanceof Error ? error.message : '存不成图片。' }); }
   }
   return <section className="work-card" aria-label="毕业作品卡">
-    <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="毕业作品卡：接线图、工具、帮手、权限、记忆、十一关的通关日期、交付三份的结果和用的模型" />
+    <img src={cardSource(svg)} alt="毕业作品卡：接线图、工具、帮手、权限、记忆、十一关的通关日期、交付三份的结果和用的模型" />
     <p className="work-card-note">{CARD_NOTE}</p>
     <div className="graduation-actions">
       <button type="button" className="primary" disabled={state === 'saving'} onClick={() => void savePng()}>{state === 'saving' ? '正在存' : '存成图片'}</button>
