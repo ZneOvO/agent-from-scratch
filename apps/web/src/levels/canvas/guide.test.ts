@@ -209,7 +209,7 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX.filter(kind => kind !== 'input.history'), [ANSWER, BADGE, LETTER, STACK]) }))).toBe('add-history');
   expect(at2(3, now({ ...ready, history: 2 }))).toBe('run');
   expect(at2(4, now({ ...ready, history: 2 }))).toBe('repair-remember-2');
-  // 任务 3 先照现在的样子跑一次，跑过或者跳过才写格式。
+  // 任务 3 先照现在的样子跑一次，跑过才写格式。
   expect(at2(4, now({ ...ready, history: 4 }))).toBe('try-form');
   expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'] }))).toBe('format');
   expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
@@ -252,10 +252,10 @@ it('存下的问答按轮次接成聊天记录，缺一轮就不接', () => {
   expect(historyThrough(savedAnswers(state), 3)).toBeNull(); expect(historyThrough(savedAnswers({ answers: { 1: ['坏的'] } } as JsonObject), 1)).toBeNull();
 });
 
-it('第二关导入：跑第一封、换下一封再跑、看本轮详情；跳过也算跑过；不插前面任务的步', () => {
+it('第二关导入：跑第一封、换下一封再跑、看本轮详情；不给跳过；不插前面任务的步', () => {
   const start = { ...on, system: '', staff: '小满', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) };
   expect([now(start), now({ ...start, tried: ['badge'] }), now({ ...start, tried: ['badge', 'count'] }), now({ ...start, tried: ['badge', 'count'], seen: ['look'] })].map(item => at2(1, item))).toEqual(['try-badge', 'try-count', 'look', 'done']);
-  expect(two.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(two, 1)).toBe('导入'); expect(taskName(two, 2)).toBe('任务 1'); expect(taskCount(two)).toBe(4);
+  expect(two.tasks[0]!.intro).toBe(true); expect(taskName(two, 1)).toBe('导入'); expect(taskName(two, 2)).toBe('任务 1'); expect(taskCount(two)).toBe(4);
   const second = two.tasks[0]!.steps[1]!;
   expect(second.trial).toEqual({ key: 'count', letter: COMPOSE_LETTERS.count }); expect(second.action?.does).toBe('letter');
   // 对照：工牌对导入的第一封，聊天记录对第二封，格式对任务 3 第一步。
@@ -374,7 +374,7 @@ const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, syste
 /** “上下文组装”收着。 */
 const packed: CanvasModule[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }];
 
-it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过；旧画布上没有模块的也一样', () => {
+it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；不给跳过；旧画布上没有模块的也一样', () => {
   for (const groups of [packed, []]) {
     const steps = [
       now({ ...before, groups, system: '你叫小满。请按 JSON 格式回复登记单。' }),
@@ -385,7 +385,7 @@ it('第三关导入三步：进到“上下文组装”里删登记单格式、�
     expect(steps.map(item => at3(1, item))).toEqual(['clear-format', 'try-mailing', 'look', 'done']);
   }
   const [first] = three.tasks[0]!.steps; expect(three.tasks[0]!.steps).toHaveLength(3); expect(first!.text).toBe('进到“上下文组装”里，把工牌上登记单的格式要求删掉');
-  expect(three.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(three, 2)).toBe('任务 1'); expect(taskCount(three)).toBe(4);
+  expect(three.tasks[0]!.intro).toBe(true); expect(taskName(three, 2)).toBe('任务 1'); expect(taskCount(three)).toBe(4);
   expect(formatCleared(now({ system: '按 JSON 写' }))).toBe(false); expect(formatCleared(now({ system: plain }))).toBe(true);
 });
 it('第三关任务 1：放工具定义、确认、接到电话线、勾上能提出工具请求', () => {
@@ -432,7 +432,7 @@ it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 �
   expect(at3(3, now({ ...form, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM]) }))).toBe('repair-capability');
   expect(at3(2, now({ ...form, graph: able(graph(SEVEN, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('repair-answer');
   expect(at3(4, now({ ...form, graph: able(graph(EIGHT, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('wire-request');
-  // 跳过了导入的，不多插步骤；旧画布上没有模块的也一样。
+  // 导入没留下记录的（从演示带过来的），不多插步骤；旧画布上没有模块的也一样。
   for (const groups of [[], packed]) { expect(at3(2, now({ ...form, groups }))).toBe('done'); expect(at3(3, now({ ...form, groups }))).toBe('run'); }
 });
 it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 2、3 是练习第 1、2 轮，都用寄信须知；最后一个换成线路时刻表', () => {

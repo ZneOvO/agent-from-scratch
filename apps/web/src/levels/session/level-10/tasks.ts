@@ -93,20 +93,20 @@ export const levelTenGuide: SessionGuidedLevel = {
   ],
   tasks: [
     {
-      title: '她一个人读三本', stamp: '', round: 1, opens: [], page: 'sessions', intro: { skip: '跳过导入' },
+      title: '她一个人读三本', stamp: '', round: 1, opens: [], page: 'sessions', intro: true,
       teach: '方案是上一关的。三本意见簿放在网页库里，一本九千多字，她用读网页的工具一本一本读。\n读回来的每一页，都留在发给模型的消息里。客人只要每条线提得最多的三件事，可她手里堆着的是三百多条。先照现在的样子让她读。',
       seenNow: now => { const run = found(now, trialRun(now, ALONE)); return run ? introSeen(run.archive, run.report) : null; },
-      // 跑过或者跳过就算完。导入时还没有帮手，第 1 轮的判定不会把它算上。
+      // 跑过就算完。导入时还没有帮手，第 1 轮的判定不会把它算上。
       complete: now => tried(now, ALONE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
         { id: 'books', text: '打开一本意见簿看看', hint: '一本约 6,800 token，她的上下文最多 20,000。', look: 'books' },
-        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: FRESH, trial: { key: ALONE, letter: BOOKS } },
-        { id: 'context', text: '看看这次发给模型的消息', hint: '', go: 'sessions', look: 'context', ofTrial: ALONE, bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
+        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', help: FRESH, trial: { key: ALONE, letter: BOOKS } },
+        { id: 'context', text: '看看这次发给模型的消息', hint: '', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
       ],
     },
     {
       title: '招一个帮手', stamp: '招到帮手', round: 1, opens: [], page: 'helpers',
-      compare: { before: '导入那次', after: '这次', trial: ALONE, missing: '导入时没试', window: 'hands', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
+      compare: { before: '导入那次', after: '这次', window: 'hands', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
       teach: '帮手就是子代理，也叫子 Agent：另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去。帮手自己读、自己数，三百多条都留在它手里，只交回要的那几行。**过程不进她的上下文，她只拿结果。**\n帮手看不到您和她说过的话。反过来，帮手没写进结果的，她也不知道。所以派活单要写清要什么。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派发子代理”。',
       learned: '帮手自己读、自己想，过程留在它那儿，她只拿结果。上下文里少了没用的，有用的才不会被埋住。',
       steps: [
@@ -140,13 +140,13 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '有人没办成', stamp: '照实交差', round: 3, opens: [], page: 'helpers',
-      compare: { before: '第 2 步那次', after: '改回 6 次那次', trial: SHORT, runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
+      compare: { before: '第 2 步那次', after: '改回 6 次那次', runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
       teach: '一次运行里一共能叫几次模型是有数的。她叫的、每个帮手叫的、重派以后叫的，都从这一个数里扣，会话页右边那根条分颜色标着。\n每张帮手卡上还写着最多叫它几次，用完它就停，交回“没办成”和原因。这句话由平台照记录写，帮手编不出一句“读完了”。\n先故意让帮手不够用，看看会怎样。',
       seenNow: now => { const run = found(now, trialRun(now, SHORT)); return run ? shortTrialSeen(run.archive, run.report) : null; },
       learned: '帮手没办成，平台照实交回原因。每个帮手有自己的上限，用不光大家的次数。停下她，帮手一起停。',
       steps: [
         { id: 'calls', text: '到“帮手”页，把「读书的」的“最多叫它几次”改成 1，保存', hint: '读一本书至少要叫两次模型：一次要书，一次写结果。', go: 'helpers', help: { does: 'calls', calls: 1 }, done: now => tried(now, SHORT) || readerCallsNow(now) === 1 },
-        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: FRESH, trial: { key: SHORT, letter: URGENT } },
+        { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', help: FRESH, trial: { key: SHORT, letter: URGENT } },
         // 存好了当场打勾，接着才叫他去会话：合成一步的时候，存好了还写着“去帮手”，看着像没存上。
         { id: 'restore', text: '到“帮手”页，把「读书的」改回 6 次，保存', hint: '', go: 'helpers', help: { does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }, done: now => !!allDoneRun(now) || tried(now, SHORT) && (readerCallsNow(now) ?? 0) > 1 },
         { id: 'again', text: '新建一个会话，用示例文字再跑一次', hint: '还是那封信。', go: 'sessions', letter: URGENT, help: { ...FRESH, letter: URGENT }, done: now => !!allDoneRun(now) },

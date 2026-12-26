@@ -20,7 +20,8 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   expect(Math.abs(input.y - model.y)).toBeLessThan(2); expect(Math.abs(output.y - model.y)).toBeLessThan(2);
 
   // “消息列表”导入时不出现；进了工牌任务卡片往下长，左上角不动，三样还是一排。
-  const list = page.locator('[data-port="call:input:messages"]'); await expect(list).toHaveCount(0); await button(page, '跳过导入').click(); await expect(list).toHaveCount(1);
+  const list = page.locator('[data-port="call:input:messages"]'); await expect(list).toHaveCount(0); await expect(button(page, '跳过导入')).toHaveCount(0);
+  await help(page, '点“运行”，听听她怎么介绍自己'); await help(page, '换下一封，再点“运行”'); await help(page, '点“运行”，看她怎么答这一封'); await help(page, '看看她这次收到了什么'); await page.locator('.coach-bubble').getByRole('button', { name: '看完了' }).click(); if (await button(page, '关闭组件详情').count()) await button(page, '关闭组件详情').click(); await button(page, '下一个任务：工牌').first().click(); await expect(list).toHaveCount(1);
   const grown = await card(page, 'call'); expect(Math.abs(grown.x - model.x)).toBeLessThan(2); expect(Math.abs(grown.y - model.y)).toBeLessThan(2); expect(grown.height).toBeGreaterThan(model.height); expect(grown.y + grown.height).toBeLessThan(1080);
   await help(page, '放上“系统提示”和“消息组装”'); await page.waitForTimeout(400);
   const [compose, moved, last] = [await card(page, 'messages-build'), await card(page, 'call'), await card(page, 'output')];

@@ -99,7 +99,7 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { advanceDue, advancedRound, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, trialCounts, trialRuns, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, withReaderCalls } from './help';
 import { readTrials, withTrial } from '../guide/trials';
@@ -575,7 +575,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const anniversaryNow: SessionAnniversaryNow | null = board && boardNow ? { practice: boardNow.practice, rehearsals: boardNow.rehearsals, round: boardNow.round, busy: boardNow.busy, workspaceId: state.workspaceId, books: boardNow.books, book: key => board.book(key) } : null;
   // 演示里评测（test）通过了也往下走，看得到毕业页，只是不记通关。
   const roundPassed = !!lesson && !!boardNow && lesson.graduated(boardNow.round, !!demo?.active);
-  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), limits: definition.limits(budget, sessionBudgetPolicy(draft)), looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView.state.groups ?? [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
+  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), limits: definition.limits(budget, sessionBudgetPolicy(draft)), looked: guideProgress.looked, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView.state.groups ?? [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
   /** 示例是要在新会话里跑的，选中的还是跑过的那个。 */
@@ -632,7 +632,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (trialAsked && (trialDone ? keepTrial() : lastTrial?.status === 'failed')) setTrialAsked(null); }, [trialAsked, state.compaction, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。
   const [turnedAt, setTurnedAt] = useState<string | null>(null);
-  // 先照现在的样子跑一次：走到这一步以后，正常跑完的第一次记下来，留给后面对照。有指定的信就只认用这封信跑的。
+  // 先照现在的样子跑一次：走到这一步以后，算数的第一次（trialCounts）记下来，留给后面对照。有指定的信就只认用这封信跑的。
   // 上下文满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
   const trialStep = guideStep?.trial ?? null;
   const trialBaseline = useRef<{ key: string; runs: ReadonlySet<string> } | null>(null);
@@ -641,12 +641,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     const baseline = trialBaseline.current;
     if (!trialStep || !baseline || baseline.key !== trialStep.key || trialStep.key in trials) return;
     // 只认放不下的那种，什么时候停的都算：中间插过“再读一遍”、刷新过页面，也不用再停一次。
-    const full = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === 'CONTEXT_WINDOW_EXCEEDED');
-    const counts = (report: SessionArchive['reports'][number]) => trialStep.only ? full(report) : (report.status === 'completed' || full(report)) && !baseline.runs.has(report.runId);
-    const found = archives.flatMap(archive => archive.reports.filter(report => counts(report) && (!trialStep.topic || archive.session.topic === trialStep.topic) && (!trialStep.letter || usedLetter(archive, report.runId, trialStep.letter))).map(report => ({ runId: report.runId, at: report.createdAt }))).sort((a, b) => a.at.localeCompare(b.at))[0];
+    const found = trialRuns(archives, trialStep).find(report => trialCounts(report, trialStep.only) && (trialStep.only || !baseline.runs.has(report.runId)));
     if (found) saveGuide(fields => { Object.assign(fields, withTrial(fields, trialStep.key, { runId: found.runId, text: '' })); });
   }, [archives, trialStep?.key, trials, state.canEdit, tutorialBlocked]);
-  // 放上新组件：任务开头要先照旧跑一次的，等那次跑完或者跳过了再放，免得半接好的方案跑不起来。
+  // 放上新组件：任务开头要先照旧跑一次的，等那次跑完了再放，免得半接好的方案跑不起来。
   const advanceReady = !!guideTask && advanceDue(guideTask, values, round, trials);
   useEffect(() => {
     if (!advanceReady || locked || !guideTask) return;
@@ -655,7 +653,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const nextTask = guided && guideProgress ? guided.tasks[guideProgress.task] ?? null : null;
   const guideBlocked = guideView?.complete && nextTask && nextTask.round > round && !compilation?.ok ? words.nextRoundLocked : null;
   /** 进下一个任务。到了新的一轮，轮次先改过去；新组件等 advanceReady 那里放。 */
-  const enterNext = (before?: (fields: JsonObject) => void) => {
+  const enterNext = () => {
     // 下一个任务从哪个会话开始，就替学习者翻到那个会话。
     const home = nextTask?.steps.find(step => step.trial?.topic)?.trial?.topic, opened = home ? sessionOfTopic({ archives }, home)?.session.agentSessionId : undefined;
     if (!guided || !nextTask) return;
@@ -663,7 +661,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (nextTask.round > round && !compilation?.ok) { setMessage(words.nextRoundLocked); return; }
     save(d => {
       const fields = d.editorState.fieldValues, at = draftRound(definition, d);
-      before?.(fields);
       fields.sessionAdvanced = advancedRound(fields, at);
       if (nextTask.round > at) fields.sessionRound = nextTask.round;
       // 第十一关没有新组件：演示里进下一轮直接换上录好的方案（参考方案），“帮我做这一步”不替您改方案。
@@ -673,20 +670,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     setHint(0); setInspected(undefined); setTab(nextTask.page);
     if (opened && opened !== selectedId) action(() => controller.select(opened));
   };
-  const guideSkip = (step: SessionGuideStep) => {
-    const done = step.trial ? saveGuide(fields => { Object.assign(fields, withTrial(fields, step.trial!.key, { skipped: true })); }) : changeGuide(progress => progress.skipped.includes(step.id) ? progress : { ...progress, skipped: [...progress.skipped, step.id] });
-    if (!done) refused(); else if (step.trial && page.project) action(skipToDraft);
-  };
-  /**
-   * 跳过先跑的那次：那次本来要从这个任务的底稿跑起。程序还停在前一个任务的底稿上，就换成这个任务的，不然“改动”把两份底稿差的几行也算成她改的（第九关任务 4）。
-   * 已经是这个任务的底稿，后来改过的都留着。
-   */
-  async function skipToDraft() {
-    if (!page.project || !guideProgress || !page.project.restorePrompt[guideProgress.task - 1]) return;
-    if ((await projectStoreFor(services).read(state.workspaceId)).baseline !== projectDraft) await restoreProject();
-  }
-  /** 跳过导入：这个任务里先跑的那几次都记成跳过，直接进任务 1。 */
-  const guideSkipIntro = () => enterNext(fields => { for (const step of guideTask?.steps ?? []) if (step.trial) Object.assign(fields, withTrial(fields, step.trial.key, { skipped: true })); });
   const [comparing, setComparing] = useState(false);
   const openCompare = () => setComparing(true), closeCompare = () => { setComparing(false); look('compare'); };
   /** “看每次递给她什么”：看的是哪一次运行。 */
@@ -1111,7 +1094,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {tab === 'graduation' && lesson && anniversaryHost && (graduated ? <lesson.Graduation host={anniversaryHost} levelId={props.level.id} course={props.course} connection={cardConnection} onFreeRun={() => setTab('free')} onLevels={props.onNavigation} /> : <p className="trial-note">交付通过、结束这一关以后，这里是毕业页。</p>)}
     {tab === 'free' && lesson && anniversaryHost && (graduated ? <lesson.FreeRun host={anniversaryHost} /> : <p className="trial-note">毕业以后才能自由试运行。</p>)}
     {tab === 'delivery' && !lesson && <div className="session-work"><h3>作品与评测</h3><p>{words.worksIntro}</p><button className="primary" disabled={!state.canDeliver || round !== rounds || saving} onClick={() => action(async () => { await check(); setDialog('deliver'); })}>选择作品并评测</button>{round !== rounds && <small>{words.worksLocked}</small>}{displayed && <section aria-label="作品评测结果"><h3>{displayed.report.status === 'passed' ? words.passed : displayed.report.status === 'incomplete' ? '作品不全，还评不了' : '还没通过'}</h3>{dev && <p>版本 {displayed.snapshot.submissionId} · 指纹 {displayed.snapshot.configurationFingerprint}</p>}{displayed.report.works.map(work => <div key={work.topic}><strong>{topicTitle(work.topic)}：{reportStatus[work.status] ?? work.status}</strong>{work.diagnostics.map((d, i) => <p key={i}>{dev && `${d.code}：`}{/[一-鿿]/.test(d.message) ? d.message : '这份作品有问题。打开“显示开发信息”可以看到原始说明。'}</p>)}{work.status !== 'passed' && <button onClick={() => action(async () => { await controller.select(work.agentSessionId); setTab('sessions'); })}>去这个会话修改</button>}</div>)}{displayed.report.status !== 'passed' && <p>{words.repair}</p>}{dev && <LazyDetails title="不可变交付快照与来源">{() => <JsonInspector value={displayed} label="不可变交付快照原始 JSON" />}</LazyDetails>}{displayed.evaluationReport?.conclusion === 'passed' && <><CompletionReward fresh={!!submission} identity={displayed.snapshot.submissionId} finalLevel={props.finalLevel ?? true} rewards={[...page.rewards]} onContinue={() => setTab('kernel')} onLog={() => setTab('sessions')} onNavigation={props.onNavigation} onAnimationEnd={() => {}} {...props.onNext && (taskDone || !guided) ? { onNext: props.onNext, nextTitle: words.nextLevel } : {}} /><LazyDetails title="查看您通过的方案">{() => <><div className="session-passed-canvas"><SessionWiringView level={page.number} windowTokens={windowTokens} documentKey={`passed:${displayed.snapshot.submissionId}`} solution={displayed.snapshot.solution} wiring={wiringPage} positions={draft.editorState} definitions={definitions} /></div><p>{(props.finalLevel ?? true) && '后面的关卡还没开放。'}{words.kept}</p></>}</LazyDetails><button onClick={() => action(async () => { const result = await services.store.applyCompletion(displayed.evaluationReport!, props.level.rewards); if (!result.ok) throw new Error('通关记录还是没保存上，请再试一次。'); props.onCompletion(); setMessage('通关记录已保存。'); })}>重新保存通关记录</button></>}</section>}{artifacts.map(value => <div id={'artifact-' + value.runId} key={value.runId}><page.works.View value={value} preferred={value.role === definition.delivery.runs.at(-1)!.role && chosen(value.session.topic, value.role)?.runId === value.runId} /></div>)}{state.submissions.length > 0 && <details><summary>以前的评测记录</summary>{state.submissions.map(item => <button key={item.snapshot.submissionId} onClick={() => setSubmission(item)}>{reportStatus[item.report.status] ?? item.report.status} · {new Date(item.snapshot.createdAt).toLocaleString()}</button>)}</details>}</div>}
-    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' || tab === 'free' ? 'sessions' : tab === 'graduation' ? 'delivery' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => { setInspected(undefined); setTab(value); }} {...page.pageNames ? { pageNames: page.pageNames } : {}} skip={guideSkip} skipIntro={guideSkipIntro} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} onward={tab === 'graduation' && !props.onNext ? null : onward} {...(taskDone && guideView.task.stamp ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} replayOpening={() => setReplays(count => count + 1)} stuck={stuck} onHidden={setRailHidden} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
+    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' || tab === 'free' ? 'sessions' : tab === 'graduation' ? 'delivery' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => { setInspected(undefined); setTab(value); }} {...page.pageNames ? { pageNames: page.pageNames } : {}} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} onward={tab === 'graduation' && !props.onNext ? null : onward} {...(taskDone && guideView.task.stamp ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} replayOpening={() => setReplays(count => count + 1)} stuck={stuck} onHidden={setRailHidden} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
     {comparing && guideView?.task.compare && guideNow && CompareWindow && <CompareWindow compare={guideView.task.compare} now={guideNow} close={closeCompare} />}
     {comparing && guideView?.task.compare && guideNow && !CompareWindow && <SessionCompareDialog compare={guideView.task.compare} now={guideNow} chat={page.chat} close={closeCompare} {...page.project ? { Extra: page.project.CompareExtra } : {}} {...guideView.task.compare.beforeView && page.views?.[guideView.task.compare.beforeView] ? { Before: page.views[guideView.task.compare.beforeView]!.View } : {}} />}
     {shownView && guideNow && <SessionDialog title={shownView.title} close={closeView}><shownView.View now={guideNow} /></SessionDialog>}

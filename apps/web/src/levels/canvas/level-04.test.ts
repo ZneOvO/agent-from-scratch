@@ -167,7 +167,7 @@ it('执行线的小工具：只有一个起点、沿执行线走得到每个做�
 
 it('第四关的任务对着哪道题：导入借第 1 轮跑搬家的信，两个练习各用自己的信，通关检验还是搬家那封信', () => {
   expect(set.teachingRounds).toBe(2); expect(set.teachingFirst).toBe(false); expect(set.cases.map(item => item.caseId)).toEqual(['loop-chain-three']);
-  expect(taskCount(four)).toBe(3); expect(taskName(four, 2)).toBe('任务 1'); expect(four.tasks[0]!.intro?.skip).toBe('跳过导入');
+  expect(taskCount(four)).toBe(3); expect(taskName(four, 2)).toBe('任务 1'); expect(four.tasks[0]!.intro).toBe(true);
   expect(four.tasks.map(task => task.title)).toEqual(['先听听她怎么答', '看完再回', '查完再查', '顺着查到底']);
   expect(four.tasks.map(task => task.run)).toEqual([undefined, 1, 2, 'final']);
   expect([1, 2, 3, 4].map(task => taskTarget(four, task, set))).toEqual([

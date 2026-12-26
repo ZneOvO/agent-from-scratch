@@ -178,5 +178,3 @@
 /* 第一关打招呼没打通，连接面板的状态和“key 不对”一样标红。 */
 .connection-phase[data-phase="没打通"] { color:var(--danger-ink); background:var(--danger-soft); }
 
-/* 导入标题旁边的“跳过”。 */
-.guide-body h3 .guide-skip { float:right; margin-top:2px; font-size:13px; font-weight:400; }

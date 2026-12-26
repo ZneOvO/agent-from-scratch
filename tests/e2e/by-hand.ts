@@ -26,7 +26,7 @@ export async function enterAfter(page: Page, levelId: string, { done, round, ref
   await settled();
   const draft = await readDraft(page, levelId), definition = getSessionLevel(levelId)!, solution = SolutionSpecSchema.parse(draft.solution);
   draft.solution = reference ? definition.reference(solution, reference) : solution;
-  draft.editorState.fieldValues = { ...draft.editorState.fieldValues, sessionRound: round, sessionAdvanced: advanced, sessionGuide: { task: done, looked: [], skipped: [], did: true, finished: false } };
+  draft.editorState.fieldValues = { ...draft.editorState.fieldValues, sessionRound: round, sessionAdvanced: advanced, sessionGuide: { task: done, looked: [], did: true, finished: false } };
   await page.evaluate(([name, text]) => new Promise<void>(resolve => { const open = indexedDB.open(name!); open.onsuccess = () => { const db = open.result, tx = db.transaction('drafts', 'readwrite'); tx.objectStore('drafts').put(JSON.parse(text!)); tx.oncomplete = () => { db.close(); resolve(); }; }; }), [DATABASE, JSON.stringify(draft)]);
   await page.reload(); await expect(guide(page)).toBeVisible(); await settled(); await nextTask(page, next);
 }

@@ -53,9 +53,9 @@ const withRoster = (value: SolutionSpec, change: (roster: Roster) => void) => { 
 
 /** 不跑模型的引导状态：方案是哪份，就照它算要接的端口。 */
 function nowOf(value: SolutionSpec, round: number, extra: Partial<SessionGuideNow> = {}): SessionGuideNow {
-  return { definition: subagentsDefinition, round, archive: null, archives: [], solution: value, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...extra };
+  return { definition: subagentsDefinition, round, archive: null, archives: [], solution: value, looked: [], trials: {}, passed: false, finished: false, ...extra };
 }
-const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelTenGuide, { task, looked: now.looked, skipped: now.skipped, finished: now.finished }, now);
+const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelTenGuide, { task, looked: now.looked, finished: now.finished }, now);
 const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
 
 /** 拼一个帮手的记录：时间是这一趟开始以后的毫秒。 */
@@ -86,7 +86,7 @@ describe('第十关的页面', () => {
     // 不用接线：组件箱里没有新的，“派发子代理”在工具定义里加。
     expect(levelTenPage.canvas!.shelf(1)).toEqual({}); expect(levelTenPage.canvas!.tools!.map(offer => [offer.id, offer.how, offer.from])).toEqual([['delegate', 'add', 1]]);
     expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
-    expect(levelTenPage.lookup).toHaveLength(12);
+    expect(levelTenPage.lookup).toHaveLength(13);
     expect(levelTenPage.lookup!.find(item => item.title === '什么时候不用派？')!.text).toBe('帮手自己也要叫模型、也花 token；它没写进结果的，她看不到，您点帮手的名字能看。一两步就能做完的，她自己做更快。要翻一大堆、最后只要几句的，才值得派。');
     // 任务 1 的“对照”自己一个窗口，别的任务还用原来的。
     expect(levelTenGuide.tasks.map(task => task.compare?.window ?? null)).toEqual([null, 'hands', null, null, null, null]); expect(levelTenPage.compareWindows!.hands).toBe(HandsCompareDialog);
@@ -99,7 +99,7 @@ describe('第十关的页面', () => {
     ]);
     expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '一起办完']);
     expect(levelTenGuide.tasks[0]!.steps.map(step => [step.text, step.hint])).toEqual([
-      ['打开一本意见簿看看', '一本约 6,800 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', '可以跳过。'], ['看看这次发给模型的消息', ''],
+      ['打开一本意见簿看看', '一本约 6,800 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', ''], ['看看这次发给模型的消息', ''],
     ]);
     expect(levelTenGuide.tasks[0]!.steps[1]!.trial).toEqual({ key: 'alone', letter: SUBAGENTS_INPUTS.books });
     expect(levelTenGuide.tasks[4]!.steps[0]!.said).toBe('两个帮手改了同一段，平台不知道听谁的，后交回的那个一处也没合进来。这叫合并冲突。\n办法是让两个帮手能改的文件别重叠。');
@@ -117,10 +117,8 @@ describe('第十关的页面', () => {
     const calls = (value: number) => withReaderCalls(solution(3), value), shown = (value: number, trials: SessionGuideNow['trials']) => { const guide = view(4, nowOf(calls(value), 3, { trials })); return [guide.steps[guide.at]!.step.id, guide.steps.filter(item => item.done).map(item => item.step.id)]; };
     // 还没改过：后面那步不能先打上勾。
     expect(shown(6, {})).toEqual(['calls', []]); expect(shown(1, {})).toEqual(['trial', ['calls']]);
-    const ran = { 'short-calls': { runId: 'run-9', text: '' } }, skipped = { 'short-calls': { skipped: true as const } };
+    const ran = { 'short-calls': { runId: 'run-9', text: '' } };
     expect(shown(1, ran)).toEqual(['restore', ['calls', 'trial']]); expect(shown(6, ran)).toEqual(['again', ['calls', 'trial', 'restore']]);
-    // 先跑的那次跳过了：没有可比的，“比一比”跟着打勾，别的照旧。
-    expect(shown(1, skipped)).toEqual(['restore', ['calls', 'trial', 'compare']]); expect(shown(6, skipped)).toEqual(['again', ['calls', 'trial', 'restore', 'compare']]);
     expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回 6 次，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
     expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回 6 次那次' });
   });

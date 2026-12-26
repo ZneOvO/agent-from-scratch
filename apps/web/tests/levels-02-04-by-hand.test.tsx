@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 第二关连着走到第四关，全自己动手，一次“帮我做这一步”都不点（docs/plans/learner-experience/modules-tasks.md 第五节）。
-// 后一关都从前一关的完成页点进去，不刷新。故意选错、跳过导入、中途刷新的，也都走得下去；旧进度里没收过模块的，进来时替他收好。回复是演示里预设好的，别的和学习者看到的一样。
+// 后一关都从前一关的完成页点进去，不刷新。故意选错、格式又写回去、中途刷新的，也都走得下去；旧进度里没收过模块的，进来时替他收好。回复是演示里预设好的，别的和学习者看到的一样。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { passLevels } from '../../../tests/e2e/pass-levels';
@@ -96,11 +96,13 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 }); fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(['module-context', 'module-tools'])));
 }, 300_000);
 
-it('跳过第三关的导入：不插别的步骤，只叫他进“上下文组装”里删格式；中途刷新，还在这一步', async () => {
-  open('call-tools'); await step(BADGE); await free();
+it('第三关导入做完，又把格式写回了工牌：不插别的步骤，只叫他进“上下文组装”里删格式；中途刷新，还在这一步', async () => {
+  open('call-tools'); await step(BADGE); await free(); expect(all('.guide-rail button').filter(button => button.textContent!.includes('跳过'))).toEqual([]);
+  enter('context'); let form = ''; await badge((old, given) => { form = old; return given; }); await step('点“运行”，听听她怎么答'); back(); await run(); await step('看看她这次收到了什么'); await look('call', '没有《寄信须知》的原文'); await close();
   // 进下一个任务清掉选中的，只清这一样：不占撤销，卡都在原处。
   const places = () => all('.react-flow__node').map(node => node.style.transform), chosen = () => all('.react-flow__node.selected').map(node => node.dataset.id); shiftPick('call'); await waitFor(() => expect(chosen()).toEqual(['call'])); const before = places();
-  await press('跳过导入'); await step('把登记单的格式从工牌上删掉'); await waitFor(() => expect(chosen()).toEqual([])); expect(places()).toEqual(before); expect(screen.getByRole<HTMLButtonElement>('button', { name: '撤销' }).disabled).toBe(true); expect(ringed()).toEqual(['module-context：双击进去']); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('进“上下文组装”里双击“系统提示”');
+  await onward('导入', '下一个任务：给她工具目录'); await step('放上“工具定义”'); await waitFor(() => expect(chosen()).toEqual([])); expect(places()).toEqual(before);
+  enter('context'); await inspect('system'); fireEvent.change(await waitFor(() => { const field = find('textarea[aria-label="系统提示"]'); expect(field).toBeTruthy(); return field!; }), { target: { value: form } }); await close(); await step('把登记单的格式从工牌上删掉'); back(); expect(ringed()).toEqual(['module-context：双击进去']); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('进“上下文组装”里双击“系统提示”');
   await free(); enter('context'); await refresh(); await step('把登记单的格式从工牌上删掉'); expect(shown()).toContain('module-context'); expect(ringed()).toEqual(['module-context：双击进去']);
   enter('context'); await badge((_old, given) => given); await step('放上“工具定义”'); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await take('tools.define'); await step('填好工具目录');
   for (const word of ['合成一组', '展开', '折叠', '叠好的消息', '再收起来']) expect(find('.guide-rail')!.textContent).not.toContain(word);

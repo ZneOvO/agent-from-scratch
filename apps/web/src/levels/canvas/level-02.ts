@@ -56,7 +56,7 @@ export const levelTwo: GuidedLevel = {
   ],
   tasks: [
     {
-      title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: COMPOSE_LETTERS.badge,
+      title: '先听听她怎么答', stamp: [], intro: true, letter: COMPOSE_LETTERS.badge,
       teach: '画布还是上一关的样子：客人的信直接交给 LLM Call，别的什么都没有。\n先跑一次，听听她怎么答。',
       learned: '',
       opens: [INPUT, MODEL, OUTPUT], fresh: [],
@@ -125,7 +125,7 @@ export const levelTwo: GuidedLevel = {
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'try-form', text: '先点“运行”，看她自己写的登记单', hint: '工牌上还没写格式。这一次不核对，跑完就算。', trial: { key: 'form' }, skip: { label: '跳过这一步', does: 'skip-trial' }, help: { does: 'run' }, done: tried('form') },
+        { id: 'try-form', text: '先点“运行”，看她自己写的登记单', hint: '工牌上还没写格式。这一次不核对，跑完就算。', trial: { key: 'form' }, help: { does: 'run' }, done: tried('form') },
         {
           id: 'read-form', text: '看看她自己写的登记单', hint: '看看她写成了什么样。结果关掉了，就点画布底下的“结果”。',
           look: { id: 'form', at: '.letter-results .letter-answer', title: '她自己编的格式', lines: ['没人告诉过她登记单长什么样，她只能自己编。'] },

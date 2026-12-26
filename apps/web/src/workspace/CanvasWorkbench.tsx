@@ -879,15 +879,10 @@ function WorkbenchView(p: ViewProps) {
     if (readTrials(p.draft.teachingState)[trialStep.key]) return;
     p.update({ teachingState: withTrial(p.draft.teachingState, trialStep.key, { runId: run.runId, text: outputText(run.report.outputs) }) }, false);
   }, [outputRun?.runId, outputRun?.status, Boolean(outputRun?.report), trialStep?.key]);
-  /** 把这个任务里“先跑一次”的几封信都记成跳过。 */
-  const skipTrials = (steps: readonly { step: { trial?: { key: string } } }[]) => steps.reduce((state, { step }) => step.trial ? withTrial(state, step.trial.key, { skipped: true }) : state, p.draft.teachingState);
   const guideAct = (action: GuideAction) => {
     if (!guided) return;
     if (action === 'ring') arrival.ring();
     else if (action === 'letter') { if (trialLetter !== null) p.update({ caseId: null, currentInput: trialLetter }, true); }
-    // 没跑就没有东西可看，紧跟着的“看看她写成什么样”一起跳过。
-    else if (action === 'skip-trial') { if (trialStep) p.update({ teachingState: withGuide(withTrial(p.draft.teachingState, trialStep.key, { skipped: true }), { ...guided.progress, seen: [...guided.progress.seen ?? [], trialStep.key] }) }, false); }
-    else if (action === 'skip-intro') guideNext({ teachingState: skipTrials(guided.view.steps) });
     else if (action === 'remember') { const change = remembered(roundsBefore()); p.update(change, true); }
     else { saveGuide({ ...guided.progress, finished: true }); clearRail(); }
   };
@@ -912,7 +907,7 @@ function WorkbenchView(p: ViewProps) {
   const stepFirst = guided && `先做这一步：${guided.view.steps[guided.view.at]?.step.text ?? `点“${onwardLabel(guided.level, guided.view.number, '')}”`}`;
   const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : trialStep ? trialLetter !== p.draft.currentInput ? stepFirst : '' : guided.view.task.run === undefined ? connected ? stepFirst : '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') && guided.view.steps[guided.view.at]!.step.help.does !== 'run' ? stepFirst : '');
   const saveTrouble = p.saving !== '已保存' && p.saving !== '保存中…';
-  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => 'runId' in trial && trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
+  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
   const stepHelp = useStepHelp({
     step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, sight, root, canvas: p.canvasTransaction,
     blocked: p.locked || running || connection.busy || scenes.open || intros.open || moduleIntros.open || arrival.open || popups.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? (connected ? null : modelNodes[0]?.id ?? null),

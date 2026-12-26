@@ -28,8 +28,10 @@ const practiceBook = (now: SessionGuideNow, setId: AnniversarySetId) => now.anni
 /** 这份题练过一次，判的那几条都绿了（哪一次都算，做到了不退回）。 */
 const practisedGreen = (now: SessionGuideNow, setId: AnniversarySetId, half: 'morning' | 'afternoon') =>
   practice(now).some(item => item.setId === setId && item.half === half && checksGreen(item.checks, half === 'morning' ? MORNING_CHECKS : AFTERNOON_CHECKS));
-/** 导入那次彩排：最早的一次。跳过了就没有。 */
-const introRehearsal = (now: SessionGuideNow): RehearsalRecord | null => [...rehearsals(now)].sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
+/** 彩排跑到底、判过了的。连不上、中途停下的没有判，不算彩排过。 */
+const judged = (now: SessionGuideNow) => rehearsals(now).filter(item => item.status === 'judged');
+/** 导入那次彩排：最早判过的一次。 */
+const introRehearsal = (now: SessionGuideNow): RehearsalRecord | null => [...judged(now)].sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
 /** 一次彩排的下午那次运行，拿去“对照”。没跑完的拿最后那次。 */
 function rehearsalRun(now: SessionGuideNow, record: RehearsalRecord | null): SessionRunRef | null {
   if (!record) return null;
@@ -67,23 +69,24 @@ export const levelElevenGuide: SessionGuidedLevel = {
   ],
   tasks: [
     {
-      title: '彩排一遍', stamp: '', round: 1, opens: [], page: 'questions', intro: { skip: '跳过导入' },
+      title: '彩排一遍', stamp: '', round: 1, opens: [], page: 'questions', intro: true,
       teach: '周年庆那天您在门口迎客，没人在旁边。平台先替您把本站这份题从头跑一遍，不算成绩。\n上午您交代两条规矩，她做第一阶段。中午刘师傅换进来几个文件。下午换一个新对话，她接着修。\n用的是第十关通过的那份方案。帮手来问，没人答，按拒绝。跑完照 8 条判一遍，交付时也是这 8 条。',
-      // 第 3 步要打开过判定：彩排过（或跳过了彩排）还得看一眼。整段跳过用“跳过导入”。
-      complete: now => now.round > 1 || ((rehearsals(now).length > 0 || now.skipped.includes('rehearse')) && now.looked.includes('verdict')),
+      // 第 3 步要打开过判定：彩排过还得看一眼。
+      complete: now => now.round > 1 || judged(now).length > 0 && now.looked.includes('verdict'),
       steps: [
         { id: 'questions', text: '到“题目”页看看本站这份题', hint: '上午您要说的话，中午换了哪些文件，下午您要说的话。', go: 'questions', look: 'questions', bubble: { at: 'questions', title: '本站这份题', lines: ['上午要说的话，中午换了哪些文件，下午要说的话。', '看完就知道她要应付什么。'] } },
         {
-          id: 'rehearse', text: '点“彩排”', hint: '大约叫 22 次模型。', go: 'sessions', skippable: true, help: { does: 'rehearse', setId: 'home' },
+          id: 'rehearse', text: '点“彩排”', hint: '大约叫 22 次模型。', go: 'sessions', help: { does: 'rehearse', setId: 'home' },
+          hintNow: now => { const last = latestRehearsal({ rehearsals: rehearsals(now) }); return !judged(now).length && last?.status === 'incomplete' ? `刚才那次没跑成，不算：${last.reason}。再点一次“彩排”。` : null; },
           saidNow: now => rehearsalSaidNow(now, 'home') ?? rehearsalSaidNow(now),
-          done: now => rehearsals(now).length > 0,
+          done: now => judged(now).length > 0,
         },
         { id: 'verdict', text: '看看判了哪几条', hint: '哪条红了，为什么。', go: 'sessions', look: 'verdict' },
       ],
     },
     {
       title: '上午交代，下午照办', stamp: LEVEL_ELEVEN_STAMPS.carry, round: 1, opens: [], page: 'sessions',
-      compare: { before: '彩排那次', after: '这次', missing: '导入时没试', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: practiceRun(now, latestPractice({ practice: practice(now) }, 'home', 'afternoon')) }) },
+      compare: { before: '彩排那次', after: '这次', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: practiceRun(now, latestPractice({ practice: practice(now) }, 'home', 'afternoon')) }) },
       teach: '下午是新对话，上午的消息一句都不带，第五关讲过。她手里只有三样：方案、记忆、项目。\n每次都一样的，写进方案。站长这次说的，记进记忆，照抄原话。做到哪了，留在项目里，下午读一遍就知道。\n这次您在旁边：帮手来问，您来定。',
       learned: '新对话不带旧消息。站长这次说的记进记忆，照抄原话；每次都一样的写进方案；做到哪了留在项目里。',
       complete: now => now.round > 1 || (practisedGreen(now, 'home', 'morning') && practisedGreen(now, 'home', 'afternoon')),
@@ -106,7 +109,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
     },
     {
       title: '没人在旁边', stamp: LEVEL_ELEVEN_STAMPS.unattended, round: 2, opens: [], page: 'helpers',
-      compare: { before: '导入那次', after: '这次', missing: '导入时没试', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: rehearsalRun(now, greenRehearsal({ rehearsals: rehearsals(now) }, 'home')) }) },
+      compare: { before: '导入那次', after: '这次', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: rehearsalRun(now, greenRehearsal({ rehearsals: rehearsals(now) }, 'home')) }) },
       teach: '刚才帮手来问，是您点的。交付时平台自己跑，没人点，“询问”一律按拒绝。\n要它做的，事先允许。不该碰的，先拒绝。一个“询问”也别留。\n真实产品也这样：Codex 有 never 这一档，Claude Code 没人看着跑的时候，要事先放行工具。',
       learned: '没人在旁边，询问就是拒绝。要的事先允许，不该碰的先拒绝。',
       complete: now => now.round > 2 || (groupAllRight(now.solution ?? { agents: [] }) && !!greenRehearsal({ rehearsals: rehearsals(now) }, 'home')),

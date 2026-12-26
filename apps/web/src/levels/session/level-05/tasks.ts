@@ -26,8 +26,8 @@ const ranOn = (round: number, topic: 'A' | 'B', id: string, text: string, hint: 
 const doneOnA = (round: number) => (now: SessionGuideNow): boolean => now.round > round || now.archives.some(archive => archive.session.topic === A && practisedIn(now, round, archive));
 /** 先在 A 上照现在的样子跑一次。key 是记在谁名下，对照拿它当“之前”。 */
 const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ id: 'trial', text, hint, go: 'sessions', trial: { key, topic: A } });
-/** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。先跑的那次跳过了，就没有可比的，不给“对照”。 */
-const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', trial: key, runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
+/** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。 */
+const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
 
 /** 回信以后的几样收成“答复处理”没有。 */
 const answered = (now: SessionGuideNow) => !!keptModule(moduleSight(now).groups, 'answer');
@@ -122,9 +122,9 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '会话里存着，模型不会自己看；载入会话每次开头把它递过去，才接得上。',
       steps: [
         trial('load', '先在 A 上跑一次', ''),
-        { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests', ofTrial: 'load' },
+        { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests' },
         wire('load', '把登记簿里的对话递给她', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。'),
-        { ...ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。'), hintNow: now => 'skipped' in (now.trials.load ?? {}) ? '' : null },
+        ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。'),
       ],
     },
     {

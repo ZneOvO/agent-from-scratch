@@ -80,9 +80,9 @@ describe('三栏的会话页', () => {
     const now = await open(at(2), 2, { steps: [{ text: '答' }, { text: '答二' }] }); await seeOld(now); fireEvent.click(screen.getByRole('tab', { name: '会话' })); now.write('再来一份'); await now.run(); await now.ended(2); seesNow();
   }, 30_000);
   it('看着旧方案就进下一个任务：接线页回到现在的', async () => {
-    const now = await open(at(2), 2, { steps: [{ text: '答' }] }, undefined, { fields: { sessionGuide: { task: 2, looked: [], skipped: [], did: true, finished: false } } }); await seeOld(now); await press('下一个任务：接着上次办'); seesNow();
+    const now = await open(at(2), 2, { steps: [{ text: '答' }] }, undefined, { fields: { sessionGuide: { task: 2, looked: [], did: true, finished: false } } }); await seeOld(now); await press('下一个任务：接着上次办'); seesNow();
   }, 30_000);
   it('看着旧方案就点“帮我做这一步”接线：接线页回到现在的，这一步真的接上了', async () => {
-    const now = await open(at(1), 2, { steps: [{ text: '答' }] }, undefined, { demo: true, fields: { sessionGuide: { task: 2, looked: [], skipped: [], finished: false } } }); await seeOld(now); await press('帮我做这一步'); seesNow(); await waitFor(() => expect(document.querySelectorAll('.canvas-node[data-node-id]').length).toBeGreaterThan(0)); await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('回信寄出去之前，也记一笔'));
+    const now = await open(at(1), 2, { steps: [{ text: '答' }] }, undefined, { demo: true, fields: { sessionGuide: { task: 2, looked: [], finished: false } } }); await seeOld(now); await press('帮我做这一步'); seesNow(); await waitFor(() => expect(document.querySelectorAll('.canvas-node[data-node-id]').length).toBeGreaterThan(0)); await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('回信寄出去之前，也记一笔'));
   }, 30_000);
 });

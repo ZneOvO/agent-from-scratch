@@ -50,7 +50,7 @@ async function open(solution: SolutionSpec, round: number, fields: JsonObject = 
   const steps = () => [...document.querySelectorAll('.guide-steps > li')].map(item => `${item.getAttribute('data-state')} ${item.querySelector('strong')!.textContent}`);
   return { page, read, tab, ids, status, add, connect, steps };
 }
-const at = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(passedLevelFour(), round), skipped = (...keys: string[]) => ({ trials: Object.fromEntries(keys.map(key => [key, { skipped: true }])) });
+const at = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(passedLevelFour(), round), ran = (...keys: string[]) => ({ trials: Object.fromEntries(keys.map(key => [key, { runId: 'before', text: '' }])) });
 
 it('整页照细案摆：三个标签页在顶栏，画布铺满；老接线页的清单、检查方案、撤销配置都没有；运行设置是弹窗', async () => {
   await open(at(1), 1);
@@ -61,15 +61,16 @@ it('整页照细案摆：三个标签页在顶栏，画布铺满；老接线页�
   fireEvent.click(screen.getByRole('button', { name: '运行设置' })); const dialog = screen.getByRole('dialog', { name: '运行设置' }); expect(within(dialog).getByText('改了它，两份卷子要重做。')).toBeTruthy();
   expect([...within(dialog).getByLabelText('模型调用次数').querySelectorAll('option')].map(option => option.value)).toEqual(['2', '3', '4', '5', '6', '7', '8']);
 });
-it('开头要先照旧跑一次的：跑之前组件箱说一声；跑过或跳过，新组件才多出来，旧线一根没拆', async () => {
-  const { read } = await open(advanceSessionSolution(at(1), 2), 2, { sessionAdvanced: 1, sessionGuide: { task: 2, looked: [], skipped: [], finished: false } });
+it('开头要先照旧跑一次的：跑之前组件箱说一声；跑过，新组件才多出来，旧线一根没拆', async () => {
+  const { read } = await open(advanceSessionSolution(at(1), 2), 2, { sessionAdvanced: 1, sessionGuide: { task: 2, looked: [], finished: false } });
   expect(screen.getByText('先照现在的样子跑一次。跑完，这里会多出新组件。')).toBeTruthy(); expect(document.querySelector('[data-add]')).toBeNull();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '跳过这一步' })); });
+  expect(screen.queryByRole('button', { name: '跳过这一步' })).toBeNull(); fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份' } }); await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: '开始运行' }).disabled).toBe(false)); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); });
+  await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 8000 }); fireEvent.click(screen.getByRole('tab', { name: /^接线/ }));
   await waitFor(() => expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add')).sort()).toEqual(['round.append', 'session.save']));
   expect((await read()).solution).toEqual(at(1)); expect(screen.queryByText(/先照现在的样子跑一次。跑完/)).toBeNull();
 });
 it('自己拿、自己接：接出效果就打勾，方案和画布的样子一起存；带来的删不掉；删了自己的能撤销', async () => {
-  const { read, add, connect, steps, status, ids } = await open(at(1), 2, { sessionAdvanced: 2, ...skipped('save') });
+  const { read, add, connect, steps, status, ids } = await open(at(1), 2, { sessionAdvanced: 2, ...ran('save') });
   const mine = await add('session.save'); await connect('got.next', `${mine}.enter`); await connect('call.response', `${mine}.response`); await connect(`${mine}.next`, 'history.repeat'); expect(steps()[1]).toBe('now 资料取回来，先记一笔，再转下一圈');
   await connect('tool.results', `${mine}.results`); expect(steps().slice(1, 3)).toEqual(['done 资料取回来，先记一笔，再转下一圈', 'now 回信寄出去之前，也记一笔']);
   const second = await add('session.save'); await connect('predicate.false', `${second}.enter`); await connect('call.response', `${second}.response`); await connect(`${second}.next`, 'output.enter'); expect(steps()[2]).toBe('done 回信寄出去之前，也记一笔');
@@ -79,7 +80,7 @@ it('自己拿、自己接：接出效果就打勾，方案和画布的样子一�
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '撤销' })); }); expect(ids()).toContain(second); expect(steps()[2]).toBe('done 回信寄出去之前，也记一笔');
 });
 it('卡住了：一句话、还空着的口、没拿的；再点才亮，亮的一对接完换下一对；切走再回来，撤销还在', async () => {
-  const { add, connect, tab, ids } = await open(at(1), 2, { sessionAdvanced: 2, ...skipped('save') });
+  const { add, connect, tab, ids } = await open(at(1), 2, { sessionAdvanced: 2, ...ran('save') });
   const panel = () => document.querySelector('.guide-stuck')!, lit = () => [...document.querySelectorAll('.canvas-port[data-hinted=true] [data-port]')].map(port => port.getAttribute('data-port')).sort();
   expect(panel().textContent).toBe('组件箱里还有没拿的：保存会话。'); expect(lit()).toEqual([]);
   const mine = await add('session.save'); expect(panel().textContent).toContain('还空着的口：保存会话：进入、原始响应、继续'); expect(lit()).toEqual([]);
@@ -90,7 +91,7 @@ it('卡住了：一句话、还空着的口、没拿的；再点才亮，亮的�
 });
 it('没接完也能点运行：翻到接线页，只标出不对的那张，双击说得清；浮一句话，不当成出错；拿出来没接的不碍事', async () => {
   const wrong = structuredClone(at(2)); wrong.agents[0]!.flow.edges.find(edge => edge.from === 'session-save-tool')!.to = 'history/init'; wrong.agents[0]!.flow.nodes.push({ id: 'session-save-idle', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} });
-  const { page, tab, read, connect } = await open(wrong, 2, { sessionAdvanced: 2, ...skipped('save') }); expect(document.querySelector('[data-diagnostic=true]')).toBeNull();
+  const { page, tab, read, connect } = await open(wrong, 2, { sessionAdvanced: 2, ...ran('save') }); expect(document.querySelector('[data-diagnostic=true]')).toBeNull();
   tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } });
   const run = screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement; expect(run.disabled).toBe(false); await act(async () => { fireEvent.click(run); });
   await waitFor(() => expect(document.querySelector('.canvas-node[data-diagnostic=true]')).toBeTruthy()); expect([...document.querySelectorAll<HTMLElement>('.canvas-node[data-diagnostic=true]')].map(node => node.dataset.nodeId)).toEqual(['session-save-tool']);
@@ -103,7 +104,7 @@ it('没接完也能点运行：翻到接线页，只标出不对的那张，双�
 }, 20_000);
 it('模块外面的线接错了：点运行停在外面，标在模块卡和那个口上，点“需检查”说清接到哪，不把人带进去；接对了就不标', async () => {
   const canvas = openSessionCanvas(at(5), { fieldValues: { canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())) } }), groups = gatherModules(foldSession(at(5)), []);
-  const { page, tab } = await open(at(5), 5, { sessionAdvanced: 5, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups })), ...skipped('queue') });
+  const { page, tab } = await open(at(5), 5, { sessionAdvanced: 5, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups })), ...ran('queue') });
   const join = async (...names: string[]) => { for (const name of names) await act(async () => { fireEvent.click(screen.getByLabelText(name)); }); }, face = () => document.querySelector<HTMLElement>('.canvas-module-card[data-module="answer"]')!, start = async () => { tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } }); // 刚接的线存好了，按钮才点得动。
     const run = screen.getByRole('button', { name: '开始运行' }); await waitFor(() => expect(run.hasAttribute('disabled')).toBe(false)); await act(async () => { fireEvent.click(run); }); };
   await join('答复处理 输出 办完', 'call 输入 enter'); await start(); await waitFor(() => expect(face()?.dataset.diagnostic).toBe('true'), { timeout: 8000 });
@@ -118,17 +119,17 @@ it('该在外面的拿在了模块里：“卡住了”先叫他拿到外面，�
   const one = structuredClone(at(2)), flow = one.agents[0]!.flow; flow.nodes = flow.nodes.filter(node => node.id !== 'session-save-answer'); flow.edges = flow.edges.filter(edge => edge.from !== 'session-save-answer').map(edge => edge.to === 'session-save-answer' ? { ...edge, to: 'output' } : edge);
   flow.nodes.push({ id: 'mine', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} });
   const canvas = openSessionCanvas(one, { fieldValues: { canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())) } }), groups = gatherModules(foldSession(one), []).map(group => group.module === 'tools' ? { ...group, nodeIds: [...group.nodeIds, 'mine'] } : group);
-  const { steps } = await open(one, 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups })), ...skipped('save') }), stuck = () => document.querySelector('.guide-stuck')!, light = () => [...stuck().querySelectorAll('button')].some(item => item.textContent === '把该接的口亮出来');
+  const { steps } = await open(one, 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups })), ...ran('save') }), stuck = () => document.querySelector('.guide-stuck')!, light = () => [...stuck().querySelectorAll('button')].some(item => item.textContent === '把该接的口亮出来');
   expect(steps().find(item => item.startsWith('now'))).toContain('寄出去'); expect(stuck().textContent).toContain('“工具执行”里的保存会话（前面还空着）：先拿到外面，再接进入、原始响应、继续'); expect(light()).toBe(false);
   fireEvent.doubleClick(document.querySelector('.react-flow__node[data-id="module-tools"]')!); await act(async () => { fireEvent.click(document.querySelector('.react-flow__node[data-id="mine"] .canvas-join')!); });
   await waitFor(() => expect(light()).toBe(true)); expect(stuck().textContent).toContain('外面的保存会话：进入、原始响应、继续');
 }, 20_000);
 it('前面任务要用的卡删了，插一步“接回去”；老接线页留下的草稿、看不懂的画布记录，都打得开', async () => {
   const gone = structuredClone(at(3)), flow = gone.agents[0]!.flow; flow.nodes = flow.nodes.filter(node => node.id !== 'session-save-answer'); flow.edges = flow.edges.filter(edge => edge.from !== 'session-save-answer').map(edge => edge.to === 'session-save-answer' ? { ...edge, to: 'output' } : edge);
-  const first = await open(gone, 4, { sessionAdvanced: 4, ...skipped('supplement') }); expect(first.steps()[0]).toBe('now 把“保存会话”接回去'); cleanup();
+  const first = await open(gone, 4, { sessionAdvanced: 4, ...ran('supplement') }); expect(first.steps()[0]).toBe('now 把“保存会话”接回去'); cleanup();
   // 第 2 步做完那几天的草稿：新组件替他放好了，线都没接；画布的样子没有，或者坏了。
   const halfway = structuredClone(at(1)); halfway.agents[0]!.flow.nodes.push(...['session-save-tool', 'session-save-answer'].map(id => ({ id, kind: 'session.save', version: '1.0.0', config: {}, inputs: {} })));
-  const old = await open(halfway, 2, { sessionWiring: { version: 1 }, sessionCanvas: { broken: true }, canvasV2: null, ...skipped('save') }); expect(old.ids()).toEqual(expect.arrayContaining(['session-save-tool', 'session-save-answer', 'history'])); expect(document.querySelector('.guide-stuck')!.textContent).toContain('保存会话 1');
+  const old = await open(halfway, 2, { sessionWiring: { version: 1 }, sessionCanvas: { broken: true }, canvasV2: null, ...ran('save') }); expect(old.ids()).toEqual(expect.arrayContaining(['session-save-tool', 'session-save-answer', 'history'])); expect(document.querySelector('.guide-stuck')!.textContent).toContain('保存会话 1');
   await old.connect('got.next', 'session-save-tool.enter'); await waitFor(async () => expect((await old.read()).solution.agents[0]!.flow.edges).toContainEqual({ from: 'got', exit: 'next', to: 'session-save-tool' }));
 });
 /** 草稿里存着的画布的样子：收着哪几个模块，进去看过没有，哪几根线只接了一头。 */
@@ -136,7 +137,7 @@ const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as 
 /** 双击模块卡，进到里面。 */
 const enter = (module: string, page: ParentNode = document) => act(async () => { fireEvent.doubleClick(page.querySelector(`.react-flow__node[data-id="module-${module}"]`)!); });
 it('运行中进模块、出来、整理都不写草稿；跑完补存一次，存的是最后的样子', async () => {
-  const hold = gate(), { page, read, tab } = await open(at(2), 2, { sessionAdvanced: 2, ...skipped('save') }, sessionWire({ beforeModel: () => hold.wait }));
+  const hold = gate(), { page, read, tab } = await open(at(2), 2, { sessionAdvanced: 2, ...ran('save') }, sessionWire({ beforeModel: () => hold.wait }));
   tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } }); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); });
   await waitFor(() => expect(page.control.getSnapshot()).toMatchObject({ canEdit: false, run: { status: 'running' } }));
   const before = await read(), writes = vi.spyOn(page.workspace, 'saveDraft'); tab('接线');
@@ -149,7 +150,7 @@ it('运行中进模块、出来、整理都不写草稿；跑完补存一次，�
 }, 20_000);
 it('两个窗口开着同一份：那边接了半截线，这边的旧画布盖不过去，会说没保存上', async () => {
   const canvas = openSessionCanvas(at(2), { fieldValues: { canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())) } }), tools = { id: 'module-tools', name: '工具执行', module: 'tools' as const, collapsed: true, nodeIds: ['tool', 'got'] };
-  const first = await open(at(2), 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups: [...canvas.groups ?? [], tools] })), ...skipped('save') }), here = within(document.body.firstElementChild as HTMLElement);
+  const first = await open(at(2), 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups: [...canvas.groups ?? [], tools] })), ...ran('save') }), here = within(document.body.firstElementChild as HTMLElement);
   const other = await sessionPage({ wire: sessionWire(), browser: first.page.browser, solution: first.page.solution }), there = within(show(other, await first.read()).container);
   fireEvent.click(there.getByRole('tab', { name: /^接线/ })); await there.findByLabelText('工具执行 输入 原始响应');
   await act(async () => { fireEvent.click(there.getByLabelText('call 输出 response')); }); await act(async () => { fireEvent.click(there.getByLabelText('工具执行 输入 原始响应')); });

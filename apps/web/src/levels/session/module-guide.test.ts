@@ -26,8 +26,8 @@ describe('打勾', () => {
       { id: 'visit', text: '双击“答复处理”，进去看看，再回来', hint: '', ...moduleStep({ does: 'enter', module: 'answer', back: true }) },
       { id: 'finish', text: '收好信', hint: '', done: now => now.finished },
     ] }, { title: '下一件', stamp: '', round: 1, opens: [], page: 'kernel', teach: '', steps: [{ id: 'finish', text: '收好信', hint: '', done: now => now.finished }] }] };
-  const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition: { topics: [] } as unknown as SessionLevelDefinition, round: 1, archive: null, archives: [], solution, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
-  const current = (change: Partial<SessionGuideNow>) => { const view = sessionGuideView(level, { task: 1, looked: [], skipped: [], finished: false }, now(change)); return view.steps[view.at]?.step.id ?? 'done'; };
+  const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition: { topics: [] } as unknown as SessionLevelDefinition, round: 1, archive: null, archives: [], solution, looked: [], trials: {}, passed: false, finished: false, ...change });
+  const current = (change: Partial<SessionGuideNow>) => { const view = sessionGuideView(level, { task: 1, looked: [], finished: false }, now(change)); return view.steps[view.at]?.step.id ?? 'done'; };
 
   it('收好了打勾；进去还不算，出来了才往下走；去接线页做，替做的就是这一样', () => {
     expect(current({})).toBe('collect'); expect(current({ groups: collected })).toBe('visit');
@@ -38,9 +38,9 @@ describe('打勾', () => {
     expect(current({ groups: [], looked: ['entered:answer', 'left:answer'] })).toBe('collect'); expect(current({ groups: collected, looked: ['entered:answer', 'left:answer'] })).toBe('finish');
   });
   it('记下的几样跟着进度存，读回来还在；认不得的丢掉；换到下一个任务就清掉', () => {
-    const saved = withSessionGuide({} as JsonObject, { task: 1, looked: ['context', 'entered:answer', 'left:answer'], skipped: [], finished: false });
+    const saved = withSessionGuide({} as JsonObject, { task: 1, looked: ['context', 'entered:answer', 'left:answer'], finished: false });
     expect(sessionGuideProgress(saved, level, 1).looked).toEqual(['context', 'entered:answer', 'left:answer']);
-    expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['entered:kitchen', 'collected:answer', 'entered:answer'], skipped: [], finished: false } }, level, 1).looked).toEqual(['entered:answer']);
+    expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['entered:kitchen', 'collected:answer', 'entered:answer'], finished: false } }, level, 1).looked).toEqual(['entered:answer']);
     expect(nextSessionTask(sessionGuideProgress(saved, level, 1)).looked).toEqual([]);
   });
 });

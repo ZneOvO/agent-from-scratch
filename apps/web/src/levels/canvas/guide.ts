@@ -33,7 +33,7 @@ export interface GuideSituation {
   readonly staff: string;
   /** 聊天记录里有几条消息。 */
   readonly history: number;
-  /** 先照现在的样子跑过（或者跳过）的那几封信。见 ../guide/trials.ts。 */
+  /** 先照现在的样子跑过的那几封信。见 ../guide/trials.ts。 */
   readonly tried: readonly string[];
   /** 工具定义填好、确认过了。第三关起才有。 */
   readonly tool: boolean;
@@ -50,10 +50,10 @@ export interface GuideSituation {
 }
 /**
  * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；
- * letter 换成这一步要跑的那封信；skip-trial 跳过这一步的“先跑一次”；skip-intro 跳过整个导入。
+ * letter 换成这一步要跑的那封信。
  * 没有“替他填”：要写进组件的字，都由学习者自己打开设置写（见 GuideStep.tip）。
  */
-export type GuideAction = 'ring' | 'finish' | 'remember' | 'letter' | 'skip-trial' | 'skip-intro';
+export type GuideAction = 'ring' | 'finish' | 'remember' | 'letter';
 /** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
 export type GuideHelp =
   /** 放上画布上还没有的那几种组件。同一种写两遍，就要有两张。 */
@@ -102,13 +102,13 @@ export interface GuideStep {
   readonly look?: GuideLook;
   /** 设置里要填的那一栏，打开了就贴着它提醒一句。填好了自己收起来，不算步骤做没做到。 */
   readonly tip?: GuideTip;
-  /** 不想做这一步，可以跳过去。 */
+  /** 只是看一眼的一步，不看也行（第一关最后一封信）。先照现在的样子跑一次的，不给跳过。 */
   readonly skip?: { readonly label: string; readonly does: GuideAction };
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
   readonly wire?: GuideWire;
   /**
    * 先照现在的样子跑一次：这次运行不核对，跑出什么都算做到，记下来留给后面对照。
-   * key 是记在哪封信名下；letter 是要跑的那封信，不写就是任务自己的信。可以配一个 skip-trial 的跳过。
+   * key 是记在哪封信名下；letter 是要跑的那封信，不写就是任务自己的信。
    */
   readonly trial?: { readonly key: string; readonly letter?: GuestLetter };
   /** 这一步做到以后，写在它下面的一段：从这次运行的记录里摘的话。摘不到就返回 null，什么也不写。 */
@@ -196,8 +196,8 @@ export interface GuideTask {
   readonly keep?: string;
   /** 核对没通过时，加在改法最前面的一句。 */
   readonly stuck?: string;
-  /** 这是一关开头的导入：先听听她怎么答。不核对、不算分，可以跳过，这里是跳过按钮上的字。只能放在第一个。 */
-  readonly intro?: { readonly skip: string };
+  /** 这是一关开头的导入：先听听她怎么答。不核对、不算分，也不给跳过。只能放在第一个。 */
+  readonly intro?: true;
   /** 运行结果里的前后对照：这封信先前跑过的那次放左边，这次放右边。 */
   readonly compare?: TaskCompare;
   figure(now: GuideSituation): readonly FigurePart[];
@@ -210,7 +210,7 @@ export interface TaskCompare {
   readonly before: string; readonly after: string;
   /** 先前那次是在哪一关跑的，写那一关的编号。不写就是这一关：第四关任务 1 拿第三关没查资料那次来比。 */
   readonly from?: string;
-  /** 先前那次没跑或者跳过了，左栏写的话。不写就是“导入时没试”。 */
+  /** 先前那次没有记录（从演示带过来的、以前跳过的），左栏写的话。不写就是“导入时没试”。 */
   readonly missing?: string;
   /** 两栏下面照抄资料里的一句，自己对得出哪边说得准。title 是资料名。 */
   readonly source?: { readonly title: string; readonly quote: string };
@@ -312,6 +312,13 @@ export function portLevel(level: Pick<GuidedLevel, 'newPorts' | 'controlsFrom'>,
 function swappedStep({ action: _done, brief: _brief, ...step }: GuideStep, { text }: GuestLetter): GuideStep {
   return { ...step, text: '点“运行”，看她怎么答这一封', hint: `新来的信：“${text}”` };
 }
+/** 先跑的那次没跑成（连不上、断了、自己停了）：不给跳过，就在这一步上说清那次不算，再点一次。 */
+export const TRY_AGAIN = '刚才那次没跑成，不算。再点一次“运行”。';
+/** 给现在这一步换上“没跑成，再点一次”。letter 是没跑成的那次用的信：不是这一步要跑的那封就不说。 */
+export function withMissedTrial(view: GuideView, letter: string): GuideView {
+  const trial = view.steps[view.at]?.step.trial; if (!trial || (trial.letter ?? view.task.letter)?.text !== letter) return view;
+  return { ...view, steps: view.steps.map((item, index) => { if (index !== view.at) return item; const { demoHint: _demo, brief: _brief, ...step } = item.step; return { ...item, step: { ...step, hint: TRY_AGAIN } }; }) };
+}
 export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
@@ -338,7 +345,7 @@ export const moduleSight = ({ groups, seen }: Pick<GuideSituation, 'groups' | 's
 export const moduleStep = (help: ModuleHelp): Pick<GuideStep, 'help' | 'done'> => ({ help, done: now => moduleDone(help, moduleSight(now)) });
 /** 这个任务里看完这一处了（见 GuideStep.look）。 */
 export const saw = (id: string) => ({ seen }: GuideSituation): boolean => seen?.includes(id) ?? false;
-/** 这封信先照现在的样子跑过（或者跳过）了。 */
+/** 这封信先照现在的样子跑过了。 */
 export const tried = (key: string) => ({ tried }: GuideSituation): boolean => tried.includes(key);
 /** 要放的几种里，画布上还缺哪几张。一种写了两遍的要两张：手上每有一张，就抵掉一遍。 */
 export function missingKinds(graph: CanvasGraph, kinds: readonly string[]): readonly string[] {

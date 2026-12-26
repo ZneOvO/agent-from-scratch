@@ -1,7 +1,7 @@
 // 第十关任务 3 自己动手（第七轮走查第 10 条）：演示里读书的帮手从开工到干完留出五六秒，看见“在干活”再去点“停止”，来得及。
 // 节奏是演示真用的那一套，不点“帮我做这一步”。前面的任务直接写进草稿，再从上一个任务点“下一个任务”进来。
 import type { Page } from '@playwright/test';
-import { at, enterAfter, guide, openDemo, step } from './by-hand';
+import { at, enterAfter, openDemo, runSample, step } from './by-hand';
 import { button, expect, test } from './support';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -20,7 +20,7 @@ const lasted = (page: Page) => page.locator('.helper-timeline-row:has(button)').
 
 test('第十关任务 3 自己动手：看见帮手“在干活”，过一秒再点“停止”，三个帮手一起停，这一步打勾', async ({ page, model }) => {
   await openDemo(page, 'subagents'); await enterAfter(page, 'subagents', { done: 3, round: 2, reference: 2, advanced: 2 }, '有人没办成');
-  await calls(page, '1'); await guide(page).getByRole('button', { name: '跳过这一步' }).click(); await calls(page, '6'); await expect(step(page, '改回 6 次')).toHaveAttribute('data-state', 'done');
+  await calls(page, '1'); await expect(button(page, '跳过这一步')).toHaveCount(0); await runSample(page, '只给一次'); await calls(page, '6'); await expect(step(page, '改回 6 次')).toHaveAttribute('data-state', 'done');
   // 让它干完的那次：每个帮手干了五秒以上。以前是两秒。
   await start(page, '改回来再跑'); await expect(at(page)).toContainText('点“停止”', { timeout: 30_000 }); await expect(page.locator('.helper-timeline-row')).toHaveCount(4); const times = await lasted(page); expect(times).toHaveLength(3); for (const time of times) expect(time).toBeGreaterThanOrEqual(5);
   await start(page, '中途停下'); await page.waitForTimeout(1_000); await button(page, '停止').click();

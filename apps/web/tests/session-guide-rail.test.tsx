@@ -16,7 +16,7 @@ const intro = levelSevenGuide.tasks[0]!;
 const props = (change: Partial<SessionGuideRailProps> = {}): SessionGuideRailProps => ({
   level: levelSevenGuide, view: { task: intro, number: 1, name: '导入', total: sessionTaskCount(levelSevenGuide), teach: intro.teach, seen: null, steps: [], at: -1, complete: true, problems: [] },
   model: null, reaction: null, lookup: [{ title: '告示的格式', text: '一行标题，三条要点。' }, { title: '评测看什么', text: '看格式对不对。' }], page: 'sessions', blocked: null, busy: false,
-  go: vi.fn(), skip: vi.fn(), skipIntro: vi.fn(), compare: vi.fn(), finish: vi.fn(), next: vi.fn(), replayOpening: vi.fn(), ...change,
+  go: vi.fn(), compare: vi.fn(), finish: vi.fn(), next: vi.fn(), replayOpening: vi.fn(), ...change,
 });
 
 beforeEach(() => { localStorage.clear(); });
