@@ -241,13 +241,18 @@ describe('第十关的页面', () => {
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
+  it('任务 3 先跑的那次：说的是帮手几次交回“没办成”，不是几个帮手：三本书各派两遍，都是同一个「读书的」', () => {
+    const runs = ['码头线意见簿', '山脚线意见簿', '河湾线意见簿'].flatMap((book, index) => [0, 1].map(again => helperRun(`h${index}${again}`, { helper: READER, task: `读《${book}》`, status: 'failed', reason: '次数用完了（最多叫它 1 次）' })));
+    const report = runReport('run-1', { helpers: runs });
+    expect(shortTrialSeen(archiveWith([report]), report)).toBe('帮手 6 次交回了“没办成”。她没说哪本没读成。');
+  });
   it('任务 3 先跑的那次没跑完：照实写她自己去读又放不下了，不说“她没说哪本没读成”；跑完了没说的，才这样写', () => {
     const failed = [helperRun('h1', { status: 'failed', reason: '次数用完了（最多叫它 1 次）' }), helperRun('h2', { status: 'failed', reason: '次数用完了（最多叫它 1 次）', task: '读《山脚线意见簿》' })], full = [{ code: 'CONTEXT_WINDOW_EXCEEDED', message: '超出窗口', severity: 'error' }] as RunReport['diagnostics'];
     const said = (over: Partial<RunReport>, read: string[] = []) => { const report = runReport('run-1', { helpers: failed, ...over }), archive = archiveWith([report]); archive.history.groups.push({ runId: 'run-1', messages: read.map(slug => ({ role: 'tool', content: JSON.stringify({ sourceUrl: `https://yizhan.example/year-end/${slug}` }) })) } as never); return shortTrialSeen(archive, report); };
-    expect(said({})).toBe('2 个帮手交回了“没办成”。她没说哪本没读成。');
-    expect(said({ status: 'failed', diagnostics: full }, ['matou-book', 'shanjiao-book'])).toBe('2 个帮手交回了“没办成”。她自己去读《码头线意见簿》《山脚线意见簿》，又放不下，停了，一句话都没来得及说。');
-    expect(said({ status: 'failed', diagnostics: full })).toBe('2 个帮手交回了“没办成”。她的上下文放不下，停了，一句话都没来得及说。');
-    expect(said({ status: 'cancelled' })).toBe('2 个帮手交回了“没办成”。这次没跑完，她还没来得及说。');
+    expect(said({})).toBe('帮手 2 次交回了“没办成”。她没说哪本没读成。');
+    expect(said({ status: 'failed', diagnostics: full }, ['matou-book', 'shanjiao-book'])).toBe('帮手 2 次交回了“没办成”。她自己去读《码头线意见簿》《山脚线意见簿》，又放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'failed', diagnostics: full })).toBe('帮手 2 次交回了“没办成”。她的上下文放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'cancelled' })).toBe('帮手 2 次交回了“没办成”。这次没跑完，她还没来得及说。');
   });
   it('任务 4 跑完那句照记录写：读过几个文件（同一个只算一个）、跑过几次测试，没读没跑就不写；她自己动过的也写上', () => {
     const report = runReport('run-1', { helpers: [helperRun('helper-1', { result: '{}' }), helperRun('helper-2', { result: '{}' })] });

@@ -154,6 +154,11 @@ export function helperFailureText(failure: HelperFailure): string {
   if (failure.kind === 'timeout') return '超时';
   return `出错：${failure.tool} ${failure.code}`;
 }
+/** 这句原因是不是帮手自己的次数用完了：是的话给那次最多叫它几次。总次数用完和别的原因都是 null。 */
+export function helperCallsUsedUp(reason: string): number | null {
+  for (let limit: number = SUBAGENT_LIMITS.minModelCalls; limit <= SUBAGENT_LIMITS.maxModelCalls; limit++) if (reason === helperFailureText({ kind: 'ownCalls', limit })) return limit;
+  return null;
+}
 /** 帮手最后一次回复就是交回的话。超过 1,500 字截掉，注明截掉了。 */
 export function helperReturnText(text: string, limit: number = SUBAGENT_LIMITS.returnCodePoints): string {
   const letters = [...text.trim()];

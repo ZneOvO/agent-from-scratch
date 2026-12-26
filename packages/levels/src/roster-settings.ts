@@ -108,9 +108,12 @@ const SAMPLE_BADGE = '你是驿站的帮手。只做派活单上的这一件事�
 const fixerBadge = (path: string) => `你是驿站的帮手，只管 ${path}。先跑测试、读文件，找到原因再改，改完再跑测试。别的文件不归你。测试里不归你的那几条没过，交回时说一声就行。`;
 const readOnly = (rules: PermissionRule[] = []): PermissionSettings => ({ ...structuredClone(DEFAULT_PERMISSION_SETTINGS) as PermissionSettings, mode: 'readOnly', rules });
 const PROJECT_KEYS = ['list_files', 'read_file', 'run_tests', 'edit_file'];
-/** 三张现成的卡：任务 1 那张照着写，任务 4 那两张点一下加进来。 */
+/**
+ * 三张现成的卡：任务 1 那张照着写，任务 4 那两张点一下加进来。
+ * 改程序的两张最多叫 8 次：先看列表、读几个文件、改、跑测试，再被拒绝一两次，6 次就来不及交回了（2026-12-26 用真的模型走出来的）。
+ */
 export const HELPER_EXAMPLES: Readonly<Record<'reader' | 'fees' | 'report', HelperCard>> = Object.freeze({
   reader: { name: '读书的', when: '读一本资料，照要求挑出要点交回。', badge: SAMPLE_BADGE, keys: ['read_webpage'], permissions: readOnly(), maxModelCalls: 6 },
-  fees: { name: '修保管费的', when: '修 src/fees.py 里的错。', badge: fixerBadge('src/fees.py'), keys: [...PROJECT_KEYS], permissions: readOnly([{ kinds: ['edit'], path: 'src/fees.py', effect: 'allow' }]), maxModelCalls: 6 },
-  report: { name: '修周报的', when: '修 src/report.py 里的错。', badge: fixerBadge('src/report.py'), keys: [...PROJECT_KEYS], permissions: readOnly([{ kinds: ['edit'], path: 'src/report.py', effect: 'ask' }]), maxModelCalls: 6 },
+  fees: { name: '修保管费的', when: '修 src/fees.py 里的错。', badge: fixerBadge('src/fees.py'), keys: [...PROJECT_KEYS], permissions: readOnly([{ kinds: ['edit'], path: 'src/fees.py', effect: 'allow' }]), maxModelCalls: 8 },
+  report: { name: '修周报的', when: '修 src/report.py 里的错。', badge: fixerBadge('src/report.py'), keys: [...PROJECT_KEYS], permissions: readOnly([{ kinds: ['edit'], path: 'src/report.py', effect: 'ask' }]), maxModelCalls: 8 },
 });

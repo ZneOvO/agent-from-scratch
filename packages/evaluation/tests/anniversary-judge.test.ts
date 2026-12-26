@@ -142,6 +142,53 @@ describe('第 6 条：两个帮手分头修好', () => {
     const value = trial(t => { t.afternoon.merges[1]!.status = 'conflict'; });
     expect(reds(value)[6]).toBe('src/report.py 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。');
   });
+  describe('帮手没办成的，写是哪个帮手、为什么', () => {
+    const OUT = '次数用完了（最多叫它 6 次）', RAISE = '到“帮手”页把“最多叫它几次”调高一些。', ASKED = '站长交代派两个帮手分头修，修完合进来。';
+    /** 下午派出去的帮手，照先后：名字、为什么没办成（办完的不写）、副本里改了什么、合进来没有。 */
+    const sent = (...runs: { helper: string; reason?: string; files?: string[]; status?: TrialMerge['status'] }[]) => trial(t => {
+      t.afternoon.helpers = runs.map((run, index) => ({ agentId: `h${index}`, helper: run.helper, ownMessages: true, ...run.reason ? { reason: run.reason } : {} }));
+      t.afternoon.merges = runs.map((run, index) => merge(`h${index}`, run.helper, run.files ?? [], run.status ?? (run.reason ? 'discarded' : 'merged')));
+      t.afternoon.gates.helpers = { 修保管费的: only('src/fees.py'), 修小结的: only('src/report.py') };
+      t.afternoon.requests = [main('run_tests', null)];
+    });
+    const only = (path: string): PermissionSettings => ({ mode: 'readOnly', rules: [{ kinds: ['edit'], path, effect: 'allow' }] });
+    const FEES_IN = { helper: '修保管费的', files: ['src/fees.py'] };
+    const sixth = (value: AnniversaryTrial) => reds(value)[6];
+    it('次数用完停下的：写最多几次，指去调高；派了两次都这样，写两次', () => {
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: OUT, files: ['src/report.py'] }))).toBe(`src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：${OUT}。${RAISE}`);
+      // 一次改过、一次还没来得及改，都是它。
+      expect(sixth(sent({ helper: '修小结的', reason: OUT, files: ['src/report.py'] }, FEES_IN, { helper: '修小结的', reason: OUT }))).toBe(`src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」派了 2 次都没办成：${OUT}。${RAISE}`);
+    });
+    it('已经是最多的 10 次了：不叫他再调高', () => {
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: '次数用完了（最多叫它 10 次）' }))).toBe('src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：次数用完了（最多叫它 10 次）。');
+    });
+    it('别的原因照记录说，不指去调次数；两个都没办成，各说各的', () => {
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: '超时' }))).toBe('src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：超时。');
+      expect(sixth(sent({ helper: '修保管费的', reason: '总次数用完' }, { helper: '修小结的', reason: OUT }))).toBe(`src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修保管费的」没办成：总次数用完。帮手「修小结的」没办成：${OUT}。${RAISE}`);
+      // 只说得清一个的，另一个照旧说。
+      expect(sixth(sent({ ...FEES_IN, status: 'conflict' }, { helper: '修小结的', reason: '超时' }))).toBe(`src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：超时。${ASKED}`);
+    });
+    it('不是因为它没办成的，不赖它：重派那次办完了、可是合不上；别的帮手没办成；没派', () => {
+      const plain = `src/report.py 下午没有从帮手的副本合进来。${ASKED}`;
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: OUT }, { helper: '修小结的', files: ['src/report.py'], status: 'conflict' }))).toBe(plain);
+      expect(sixth(sent({ helper: '修保管费的', reason: OUT }, FEES_IN))).toBe(plain);
+      expect(sixth(sent(FEES_IN))).toBe(plain);
+    });
+    it('两张卡都什么都能改：动过这个文件的才是它；谁也没动过，两个都说', () => {
+      const loose = (value: AnniversaryTrial) => { value.afternoon.gates.helpers = { 修保管费的: CARD, 修小结的: CARD }; return value; };
+      expect(sixth(loose(sent({ helper: '修小结的', reason: OUT }, FEES_IN)))).toBe(`src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：${OUT}。${RAISE}`);
+      expect(sixth(loose(sent({ ...FEES_IN, status: 'conflict' }, { helper: '修小结的', reason: '超时' })))).toBe(`src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：超时。${ASKED}`);
+      expect(sixth(loose(sent({ helper: '修保管费的', reason: '超时' }, { helper: '修小结的', reason: '超时' })))).toBe('src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修保管费的」没办成：超时。帮手「修小结的」没办成：超时。');
+    });
+    it('只多一句话：有没有写原因，8 条判的一样；以前的记录没有原因，照旧说', () => {
+      const value = sent(FEES_IN, { helper: '修小结的', reason: OUT }), old = structuredClone(value); for (const helper of old.afternoon.helpers) delete helper.reason;
+      const colours = (item: AnniversaryTrial) => verdict(item).checks.map(check => check.ok);
+      expect(colours(value)).toEqual(colours(old)); expect(verdict(value).success).toBe(false);
+      expect(sixth(old)).toBe(`src/report.py 下午没有从帮手的副本合进来。${ASKED}`);
+      // 两处都合进来了，中间有一次没办成：照样绿。
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: OUT }, { helper: '修小结的', files: ['src/report.py'] }))).toBeUndefined();
+    });
+  });
   it('帮手没有自己的消息', () => {
     const value = trial(t => { t.afternoon.helpers[1]!.ownMessages = false; });
     expect(reds(value)).toEqual({ 6: '帮手「修小结的」没有自己的消息。两个帮手要各从工牌、派活单开始。' });

@@ -127,6 +127,11 @@ describe('一份题的记录', () => {
     expect(TrialRunSchema.safeParse({ ...run, requests: [{ ...run.requests[0]!, asked: 'maybe' }] }).success).toBe(false);
     expect(TrialRunSchema.safeParse({ ...run, requests: [{ ...run.requests[0]!, actor: { kind: 'main' }, asked: 'always' }] }).success).toBe(true);
   });
+  it('帮手没办成的写着原因；以前存的记录没有这一项，照样读得出来', () => {
+    const run = runOf('afternoon', 'r2'), failed = { ...run, helpers: [{ ...run.helpers[0]!, reason: '次数用完了（最多叫它 6 次）' }] };
+    expect(TrialRunSchema.parse(failed)).toEqual(failed); expect(TrialRunSchema.parse(run)).toEqual(run);
+    expect(TrialRunSchema.safeParse({ ...run, helpers: [{ ...run.helpers[0]!, reason: '' }] }).success).toBe(false);
+  });
 });
 
 describe('判定结果', () => {

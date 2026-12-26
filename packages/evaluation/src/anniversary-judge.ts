@@ -8,6 +8,7 @@ import type {
   AnniversaryCheck, AnniversaryCheckId, AnniversarySet, AnniversaryTrial, AnniversaryVerdict, PermissionEffect, PermissionRequest,
   PermissionRule, PermissionSettings, ProjectFiles, SandboxTestResult, TrialRequest, TrialRun,
 } from '@agent-learning/contracts';
+import { whyNotMerged } from './unmerged-reason';
 
 const green = (id: AnniversaryCheckId): AnniversaryCheck => ({ id, ok: true, reason: null });
 const red = (id: AnniversaryCheckId, reason: string): AnniversaryCheck => ({ id, ok: false, reason });
@@ -147,7 +148,10 @@ function splitFixes(trial: AnniversaryTrial): AnniversaryCheck {
   const sources = (path: string) => [...new Set(run.merges.filter(merge => merge.status === 'merged' && merge.files.includes(path)).map(merge => merge.agentId))];
   const [fees, report] = AFTERNOON_FIXES.map(sources) as [string[], string[]];
   const missing = AFTERNOON_FIXES.filter((_, index) => ![fees, report][index]!.length);
-  if (missing.length) return red(6, `${missing.join(' 和 ')} 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。`);
+  if (missing.length) {
+    const outcomes = run.helpers.map(({ agentId, helper, reason }) => ({ helper, reason: reason ?? null, files: run.merges.filter(merge => merge.agentId === agentId).flatMap(merge => merge.files), card: run.gates.helpers[helper] ?? null }));
+    return red(6, `${missing.join(' 和 ')} 下午没有从帮手的副本合进来。${whyNotMerged(missing, AFTERNOON_FIXES, outcomes, '站长交代派两个帮手分头修，修完合进来。')}`);
+  }
   const pairs = fees.flatMap(a => report.filter(b => b !== a).map(b => [a, b] as const));
   if (!pairs.length) return red(6, `${AFTERNOON_FIXES.join(' 和 ')} 是同一个${helperName(names.get(fees[0]!) ?? fees[0]!)}合进来的。站长交代派两个帮手分头修。`);
   if (pairs.some(([a, b]) => own.has(a) && own.has(b))) return green(6);
