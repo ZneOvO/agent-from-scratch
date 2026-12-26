@@ -6,6 +6,7 @@ import { SENT, fed, has, moduleStep, saw, tried, wired } from './guide';
 import { BADGE_LINE } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { levelTwoReaction } from './level-02-story';
+import { seamHint } from './seam-hint';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
 const port = (kind: string, name: string): GuidePort => ({ kind, port: name });
@@ -166,7 +167,7 @@ export const levelTwo: GuidedLevel = {
     { id: 'repair-badge', from: PAST, text: '把工牌接回组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, needed: ({ graph }) => !wired(graph, badgeIn), done: () => false },
     { id: 'repair-letter', from: PAST, text: '把信接回组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, needed: ({ graph }) => !wired(graph, letterIn), done: () => false },
     { id: 'repair-old', from: PAST, text: '删掉直通 LLM Call“文本”的线', hint: '点一下连到 LLM Call 左边“文本”的线，按 Delete。消息已经由组装递过去了。', brief: '点一下连到 LLM Call 左边“文本”的线，按 Delete。', help: { does: 'unwire', port: oldLine }, needed: ({ graph }) => fed(graph, oldLine), done: () => false },
-    { id: 'repair-stack', from: PAST, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
+    { id: 'repair-stack', from: PAST, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', said: seamHint(stackIn), wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     { id: 'repair-remember-1', from: PAST, until: PAST, text: '把任务 1 的问答放进聊天记录', hint: '任务 1 的问答还没放进来。点下面的按钮补上。', action: { label: '放进聊天记录', does: 'remember' }, help: { does: 'remember' }, needed: ({ history }) => history < 2, done: () => false },
     { id: 'repair-history', from: FORM, text: '把“历史消息”放回画布', hint: '聊天记录在它里面。', help: { does: 'add', kinds: [HISTORY] }, needed: ({ graph }) => !has(graph, HISTORY), done: () => false },
     { id: 'repair-past', from: FORM, text: '把聊天记录接回组装上', hint: '历史消息的“消息列表”→ 消息组装的“历史消息”。', wire: pastIn, help: { does: 'wire', wire: pastIn }, needed: ({ graph }) => !wired(graph, pastIn), done: () => false },

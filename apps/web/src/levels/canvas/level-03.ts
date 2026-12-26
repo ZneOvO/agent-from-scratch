@@ -7,6 +7,7 @@ import { PLAIN_BADGE, withoutBadgeLine } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { BADGE_FIELD, FIELDS } from './level-02';
 import { levelThreeReaction } from './level-03-story';
+import { seamHint } from './seam-hint';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
 const TOOLS = 'tools.define', USE = 'tools.execute';
@@ -164,7 +165,7 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-parts', from: 1, text: '把“系统提示”和“消息组装”放回画布', hint: '工牌和组装都要在。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, needed: ({ graph }) => !has(graph, SYSTEM) || !has(graph, COMPOSE), done: () => false },
     { id: 'repair-badge', from: 1, text: '把工牌接回组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, needed: ({ graph }) => !wired(graph, badgeIn), done: () => false },
     { id: 'repair-letter', from: 1, text: '把信接回组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, needed: ({ graph }) => !wired(graph, letterIn), done: () => false },
-    { id: 'repair-stack', from: 1, text: '把备好的消息接回电话线', hint: '“上下文组装”的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
+    { id: 'repair-stack', from: 1, text: '把备好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', said: seamHint(stackIn), wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     // 任务 3 起回答不再接到出口，换成取回的资料。
     { id: 'repair-answer', from: 1, until: FILL, text: '把回答接回出口', hint: '从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, needed: ({ graph }) => !wired(graph, answerOut), done: () => false },
     { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上还有 JSON 要求。进“上下文组装”里双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, needed: now => !formatCleared(now), done: () => false },

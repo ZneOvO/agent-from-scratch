@@ -51,8 +51,8 @@ export function useStepPopups({ step, ready, root, shown, turn, staff, record = 
     open: card !== null, showCard: setAsked, read: readOrUnfold,
     popup: <>{card && <ConceptCard card={card} close={close} />}
       {look && (read ? <LookBubble key={look.id} look={look} root={root} instead={shown === 'unread' ? UNREAD : nothing} read={read} />
-        // 还没切到要看的那一次：先指着那个按钮。这时不拦 Esc，照旧关详情。
-        : <CoachBubble key={`${look.id}-turn`} target={() => root.current?.querySelector(`${LATEST}.detail-activations button:nth-of-type(${look.turn})`) ?? null} kicker="看这里" title="先点这里" lines={[`切到“第 ${look.turn} 次”。`]} />)}
+        // 还没切到要看的那一次：先叫他去点。指着整排按钮，气泡就在这一排的左边；只指那一个，会盖住它前面的几个。这时不拦 Esc，照旧关详情。
+        : <CoachBubble key={`${look.id}-turn`} target={() => root.current?.querySelector(`${LATEST}.detail-activations:has(button:nth-of-type(${look.turn}))`) ?? null} kicker="看这里" title="先点这里" lines={[`切到“第 ${look.turn} 次”。`]} />)}
       {tip && <TipBubble key={step!.id} tip={tip} root={root} staff={staff} />}</>,
   };
 }
