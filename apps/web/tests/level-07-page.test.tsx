@@ -40,6 +40,9 @@ describe('第七关的页面', () => {
     const view = render(<SkillPanel store={store} workspaceId={workspaceId} examples={EXAMPLE_SKILLS} archive={null} locked={false} />);
     const examples = within(await screen.findByRole('region', { name: '示例' }));
     await waitFor(() => expect((examples.getAllByRole('button', { name: '加入可用列表' })[0] as HTMLButtonElement).disabled).toBe(false));
+    // 预览一次只展开一份：第二份开了，第一份收起来，不会把它挤到屏幕外面。
+    const previews = view.container.querySelectorAll<HTMLDetailsElement>('[aria-label="示例"] details'), open = () => [...previews].map(item => item.open), tap = (index: number) => fireEvent.click(previews[index]!.querySelector('summary')!);
+    tap(0); expect(open()).toEqual([true, false]); tap(1); expect(open()).toEqual([false, true]); tap(1); expect(open()).toEqual([false, false]);
     fireEvent.click(examples.getAllByRole('button', { name: '加入可用列表' })[0]!);
     expect(await screen.findByText(`加入了 ${notice}。`)).toBeTruthy(); expect((await store.list(workspaceId)).map(item => item.name)).toEqual([notice]);
     expect(screen.getByRole('heading', { name: '可用列表（1 / 4）' })).toBeTruthy(); expect(screen.getByText('已在可用列表', { selector: '.skill-state' })).toBeTruthy();
@@ -81,6 +84,9 @@ describe('第七关的页面', () => {
     const { page, run } = await open([say('有两份：写告示和出问答。'), { skills: [notice], usage: { input: 1300, output: 30 } }, say('{"kind":"notice"}')]);
     expect(nextStep(progress(page, 1))).toBeTruthy();
     await run(1, SKILLS_INPUTS.list); expect(reaction(progress(page, 1))).toBeTruthy();
+    // 目录还没递给她，不说“看看目录”。
+    const started = (round: number, list: boolean) => { const now = progress(page, round); return reaction({ ...now, solution: list ? now.solution : contextReference(sessionSolution(5), 5), state: { ...now.state, run: { ...now.state.run!, status: 'running' } } }); };
+    expect(started(1, false)).toBe('level-07/no-list'); expect(started(1, true)).toBe('level-07/start');
     expect(nextStep(progress(page, 2, solution(1)))).toMatch(/read_skill/);
     const runId = await run(2, SKILLS_INPUTS.notice);
     expect(skillState(page.archive(), notice)).toBe('正文已进入本次上下文（从第 2 次请求起）'); expect(skillState(page.archive(), faqCard)).toBe('已在可用列表');

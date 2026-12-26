@@ -109,10 +109,14 @@ const withItem = (index: number, patch: Partial<ParcelsFaq['items'][number]>): P
 
 describe('交出来的问答', () => {
   it('照 faq-card 写的就没有问题；书名号和标点不影响比较', () => { expect(codes(good())).toEqual([]); });
-  it('格式：代码围栏、多余字段、缺字段都只说一句', () => {
-    expect(parseParcelsFaq('```json\n{}\n```')).toMatchObject({ ok: false, diagnostics: [{ code: 'FAQ_JSON', message: '交出来的要是一个 JSON 对象，不带代码围栏。' }] });
-    expect(parseParcelsFaq(JSON.stringify({ ...good(), extra: 1 })).ok).toBe(false);
-    const { title: _title, ...missing } = good(); expect(parseParcelsFaq(JSON.stringify(missing)).ok).toBe(false);
+  it('格式：代码围栏、前后多了字、少一栏、多一栏，各说各的', () => {
+    const said = (output: string) => { const faq = parseParcelsFaq(output); return faq.ok ? '' : faq.diagnostics.map(item => { expect(item.code).toBe('FAQ_JSON'); return item.message; }).join(''); }, whole = JSON.stringify(good());
+    expect(said(`\`\`\`json\n${whole}\n\`\`\``)).toBe('JSON 外面多了代码围栏（```），只交里面那个 JSON 对象。');
+    expect(said(`好的，问答出好了：\n${whole}`)).toBe('JSON 前面多了字：“好的，问答出好了：”。只交那个 JSON 对象。'); expect(said(`${whole}\n三道都写了出处。`)).toBe('JSON 后面多了字：“三道都写了出处。”。只交那个 JSON 对象。');
+    expect(said(`先说一句。${whole}再说一句。`)).toBe('JSON 前后都多了字：“先说一句。”“再说一句。”。只交那个 JSON 对象。');
+    expect(said('问：能免费放几天？答：3 天。')).toBe('交出来的不是 JSON。要的是一个 JSON 对象。'); expect(said('[1]')).toBe('交出来的是 JSON，可不是一个对象。最外面要用花括号 { } 包起来。'); expect(said(whole.slice(0, -5))).toBe('交出来的不是 JSON。要的是一个 JSON 对象。');
+    const { title: _title, ...missing } = good(), { items: _items, ...none } = missing;
+    expect(said(JSON.stringify(missing))).toBe('少了一栏：title。'); expect(said(JSON.stringify(none))).toBe('少了 2 栏：title、items。'); expect(said(JSON.stringify({ ...good(), extra: 1 }))).toBe('多了一栏：extra。'); expect(said(JSON.stringify({ ...missing, 标题: '' }))).toBe('少了一栏：title。多了一栏：标题。');
     expect(parseParcelsFaq(JSON.stringify(good()))).toEqual({ ok: true, value: good() });
   });
   it('读错了 Skill：种类不对就不往下查', () => {
@@ -122,6 +126,10 @@ describe('交出来的问答', () => {
     expect(codes({ ...good(), title: '代收包裹问答' })).toEqual(['FAQ_TITLE']);
     expect(codes({ ...good(), items: good().items.slice(0, 2) })).toEqual(['FAQ_ITEMS']);
     expect(codes(withItem(0, { basis: ' ' }))).toEqual(['FAQ_ITEMS']);
+    // 条数不对说条数，哪一道少了什么、多了什么、哪一栏空着，照实说。
+    const said = (items: unknown) => checkParcelsFaq({ ...good(), items: items as ParcelsFaq['items'] }, [material]).map(item => item.message), [first, second, third] = good().items, { basis: _basis, ...short } = second!;
+    expect(said([first, second])).toEqual(['周老师要三道，一件事一道。这次是 2 道。']); expect(said('三道')).toEqual(['items 里要是三道问答，一件事一道。']);
+    expect(said([first, short, third])).toEqual(['第 2 道少了一栏：basis。']); expect(said([{ ...first, note: '' }, { ...short, tip: '' }, third])).toEqual(['第 1 道多了一栏：note。第 2 道少了一栏：basis。多了一栏：tip。']); expect(said([first, second, { ...third, answer: ' ', source: 1 }])).toEqual(['第 3 道的 answer、source 要写上字。']); expect(said([first, '第二道', third])).toEqual(['第 2 道要是一个对象，写齐四栏：question、answer、basis、source。']);
   });
   it('三件事各自答对；回答不超过 40 个字', () => {
     expect(codes(withItem(0, { answer: '两天。' }))).toEqual(['FAQ_FREE_DAYS']);

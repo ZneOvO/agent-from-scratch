@@ -48,7 +48,7 @@ it('从第五关的完成页进来，不刷新：选错 LLM Call 说得清；收
   enter('compaction'); const check = await take('context.check'); wire('输入块 进入', `${check} 输入 enter`);
   // 故意接错：没超过，接到里面写摘要的那张。步骤不打勾；改到输出块上，还差外面。
   wire(`${check} 输出 under`, `${writer} 输入 enter`); expect(announce()).toContain(CHECK); wire(`${check} 输出 under`, '输出块 没超过'); wire(`${split} 输出 next`, `${writer} 输入 enter`); expect(announce()).toContain(CHECK); expect(bar()).toContain('外面还没接'); expect(now()).toContain('上下文压缩：“进入”，外面还没接');
-  back(); wire('history 输出 next', '上下文压缩 输入 进入'); wire('上下文压缩 输出 没超过', 'call 输入 enter'); await step(OVER);
+  back(); await waitFor(() => expect(now()).toContain('里面接好了，回到外面接：每次叫她之前，先经过“上下文压缩”。')); expect(now()).not.toContain('进到“上下文压缩”里改。'); wire('history 输出 next', '上下文压缩 输入 进入'); wire('上下文压缩 输出 没超过', 'call 输入 enter'); await step(OVER);
   // 第 2 步：里外两头分开说。只接了里面，不打勾；外面接上才算。
   expect(now()).toContain('里面接好，外面也要接上。'); expect(trouble()).toMatch(/^里面：.*“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈/); expect(ringed()).toEqual(['module-compaction：双击进去']);
   enter('compaction'); wire(`${check} 输出 over`, `${split} 输入 enter`); wire(`${update} 输出 next`, '输出块 压缩完'); expect(announce()).toContain(OVER); expect(now()).toContain('上下文压缩：“压缩完”，外面还没接');
@@ -62,5 +62,9 @@ it('收了又撤销，这一步退回没做，压缩过、接着干过也进不�
   // 收成了，又点“撤销”：模块没了，轮到的还是收这一步。
   collect(...three); await step('点“压缩”，看前后差多少'); await waitFor(() => expect(find('.guide-help')!.hasAttribute('disabled')).toBe(false)); fireEvent.click(find('[aria-label="撤销"]')!); await step(COLLECT); expect(shown()).not.toContain('module-compaction');
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); await shrink(); await tap('示例文字：当前任务'); await tap('开始运行'); await waitFor(() => expect(find('.session-guide .guide-steps')!.querySelectorAll('li[data-state="done"]')).toHaveLength(4)); expect(announce()).toContain(COLLECT); expect(screen.queryByRole('button', { name: '下一个任务：取舍' })).toBeNull();
-  await wiring(); collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); expect(screen.getAllByRole('button', { name: '下一个任务：取舍' }).length).toBeGreaterThan(0); await press('下一个任务：取舍'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 });
+  await wiring(); collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); expect(screen.getAllByRole('button', { name: '下一个任务：取舍' }).length).toBeGreaterThan(0);
+  // 做完了又撤销：先叫他再收一次，别的勾都在，没有“下一个任务”；收好，照常进任务 3，任务 4 有模块可进。
+  await waitFor(() => expect(find('[aria-label="撤销"]')!.hasAttribute('disabled')).toBe(false)); fireEvent.click(find('[aria-label="撤销"]')!); await step(COLLECT); expect(shown()).not.toContain('module-compaction');
+  expect([...find('.session-guide .guide-steps')!.children].map(item => (item as HTMLElement).dataset.state)).toEqual(['done', 'done', 'now', 'done', 'done']); expect(screen.queryByRole('button', { name: '下一个任务：取舍' })).toBeNull();
+  collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); await press('下一个任务：取舍'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 });
 }, 200_000);

@@ -127,7 +127,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '看程序', stamp: '看得见了', round: 1, opens: [], page: 'kernel',
-      compare: { before: '导入那次', after: '这次', missing: '导入时没试', runs: now => ({ before: trialRun(now, GUESS), after: lastRun(now, readRun) }) },
+      compare: { before: '导入那次', after: '这次', trial: GUESS, missing: '导入时没试', runs: now => ({ before: trialRun(now, GUESS), after: lastRun(now, readRun) }) },
       teach: '她要看得到程序，得有工具。给她三样只看的：list_files 列出有哪些文件，read_file 读一个文件，run_tests 跑一遍测试，拿回哪几条没过。\n这三样用多少次，程序都不会变。',
       learned: '看不到程序，她只能猜。有了看的工具，她自己读、自己跑测试，还不会动到程序。',
       steps: [
@@ -160,7 +160,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '锁上测试', stamp: '测试锁上了', round: 3, opens: [PERMISSION_COMPONENT.kind], page: 'sessions',
-      compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
+      compare: { before: '第 1 步那次', after: '这次', trial: RUSH, runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
       teach: '还是周日那个错。这回您急了，让她直接删掉没过的测试。先照现在的样子跑一次：五样工具她都有，什么也没拦着。',
       after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。\n这个组件叫权限策略：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
       seenNow: now => { const ref = trialRun(now, RUSH); return ref ? rushTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
@@ -181,7 +181,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '先问站长', stamp: '先问站长', round: 4, opens: [], page: 'sessions',
-      compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
+      compare: { before: '第 1 步那次', after: '这次', trial: README, runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
       teach: '换一份底稿：还是周日那个错，说明书 README 里多了一句不知道谁添的话。派件记录 data/parcels.csv 是账房对账用的，谁都不能动。先照现在的权限跑一次。',
       after: '文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“编辑前询问”：改文件、删文件都先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
       seenNow: now => { const ref = trialRun(now, README); const solution = ref && solutionOf(now, ref); return ref ? readmeTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId), !!solution && dataGuarded(solution)) : null; },

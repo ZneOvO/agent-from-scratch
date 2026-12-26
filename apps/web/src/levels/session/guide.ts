@@ -182,7 +182,9 @@ export interface SessionGuideStep {
 export interface SessionCompare {
   /** 两栏的栏头，例如“导入那次”“这次”。 */
   readonly before: string; readonly after: string;
-  /** 之前那次没跑或者跳过了，左栏写的话。不写就是“没试”。 */
+  /** 之前那次是先跑的哪一次（记在谁名下）。那次跳过了就没有可比的：“比一比”那步跟着跳过，“对照”也不给。 */
+  readonly trial?: string;
+  /** 之前那次的记录没有了，左栏写的话。不写就是“没试”。 */
   readonly missing?: string;
   /** 之前那次不是一次运行，是页面给的一个窗口（第十关任务 4 的冲突回放）：左栏放它。 */
   readonly beforeView?: SessionSight;
@@ -368,13 +370,24 @@ export function shelfRoundOf(level: Pick<SessionGuidedLevel, 'tasks'> | undefine
  * 填的和认的不是同一封，照着跑完也不打勾（第七关导入、第八关交付都碰到过）。
  */
 export function sampleLetter(view: Pick<SessionGuideView, 'steps' | 'at'>): string | null {
-  const steps = view.steps.slice(0, view.at < 0 ? undefined : view.at + 1).map(({ step }) => step.trial?.letter ?? step.letter ?? (step.help?.does === 'run' || step.help?.does === 'stop' ? step.help.letter : undefined));
-  return steps.findLast(letter => letter !== undefined) ?? null;
+  return view.steps.slice(0, view.at < 0 ? undefined : view.at + 1).map(({ step }) => letterOf(step)).findLast(letter => letter !== undefined) ?? null;
+}
+const letterOf = (step: SessionGuideStep): string | undefined => step.trial?.letter ?? step.letter ?? (step.help?.does === 'run' || step.help?.does === 'stop' ? step.help.letter : undefined);
+/** 替做要新开一个会话的：步骤上写着“新建一个会话，用示例文字跑一次”。 */
+const opensNew = (help: SessionHelp | undefined): boolean => !!help && ('fresh' in help && !!help.fresh || help.does === 'calls' && opensNew(help.then));
+/** 这时填的示例，是要在新会话里跑的那封：跑过的会话里先不填，等新的建好再填。前面还没说到信的，看后面头一封。 */
+export function sampleForNew(view: Pick<SessionGuideView, 'steps' | 'at'>): boolean {
+  const steps = view.steps.map(({ step }) => step), at = view.at < 0 ? steps.length : view.at + 1, wrote = (step: SessionGuideStep) => letterOf(step) !== undefined;
+  return opensNew((steps.slice(0, at).findLast(wrote) ?? steps.slice(at).find(wrote))?.help);
 }
 /** 换到下一个任务：看过的、跳过的、预演过的、做完了的都清掉。 */
 export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], skipped: [], finished: false });
 
+/** 先跑的那次跳过了，“比一比”那步为什么也打了勾。 */
+const NOTHING_TO_COMPARE = '先跑的那次跳过了，没有可比的，这一步也跳过。';
+
 export interface SessionGuideView {
+  /** 现在的任务。先跑的那次跳过了，这里就没有 compare。 */
   readonly task: SessionGuideTask;
   /** 第几个任务（从 1 数，导入也算），页面上叫什么，一共几个（导入不算）。 */
   readonly number: number; readonly name: string; readonly total: number;
@@ -391,20 +404,25 @@ export interface SessionGuideView {
 }
 /** 算出引导现在的样子。 */
 export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGuideProgress, now: SessionGuideNow): SessionGuideView {
-  const number = Math.min(Math.max(progress.task, 1), level.tasks.length), task = level.tasks[number - 1]!;
+  const number = Math.min(Math.max(progress.task, 1), level.tasks.length), whole = level.tasks[number - 1]!;
+  // 先跑的那次跳过了，后面就没有东西可比：“比一比”那步跟着跳过，“对照”也收起来。
+  const before = whole.compare?.trial ? now.trials[whole.compare.trial] : undefined, alone = !!before && 'skipped' in before, { compare: _compare, ...rest } = whole, task: SessionGuideTask = alone ? rest : whole;
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
   // 要进的模块被他删光了、没了：没有门可进，这一步不拦着他。
-  const helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, moduleSight(now));
-  const tick = (step: SessionGuideStep) => did || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
+  const sight = moduleSight(now), helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, sight);
+  // “收成模块”只看现在收着没有：做完了又撤销，也要再收一次才能进下一个任务，不然后面叫他进一个没有的模块。
+  const undone = (step: SessionGuideStep) => { const help = moduleHelp(step.help); return help?.does === 'collect' && !moduleDone(help, sight); };
+  const uncompared = (step: SessionGuideStep) => alone && step.look === 'compare';
+  const tick = (step: SessionGuideStep) => !undone(step) && (did || uncompared(step) || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
       : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
-    || gone(moduleHelp(step.help));
-  const complete = did || result && task.steps.every(tick);
+    || gone(moduleHelp(step.help)));
+  const complete = result && task.steps.every(tick);
   // 条件还没到时，前面任务做好的东西缺了，就先补上。
   const repair = result ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
-  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: done ? step.saidNow?.(now) ?? step.said ?? null : null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
+  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : uncompared(step) ? NOTHING_TO_COMPARE : step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
   // 先跑的那次说的是接好以前的事：同一个主题的会话照这一轮跑成了，这句就收起来。

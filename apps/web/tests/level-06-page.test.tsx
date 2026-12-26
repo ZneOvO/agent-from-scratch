@@ -71,6 +71,9 @@ describe('跟着五个任务走', () => {
     fireEvent.click(screen.getByRole('button', { name: '压缩' })); expect(full.onCompact).toHaveBeenCalledOnce(); expect((screen.getByRole('button', { name: '撤销' }) as HTMLButtonElement).disabled).toBe(true); cleanup();
     await compact('compact', solution(2)); expect(reaction(at(2))).toBe('level-06/compacted'); expect(nextStep(at(2))).toContain('接着干');
     const tidy = panel(page, 2); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已压缩：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
+    // 读到第 9 份停的，该接着读的是第 10 份：说清是哪一份。摘要里写着别的份的地址也不算。
+    const said = (summary: string) => { const archive = structuredClone(page.archive()); archive.context!.compactions.at(-1)!.summary = summary; return levelSixGuide.tasks[1]!.steps.find(step => step.id === 'compact')!.saidNow!({ ...guideNow(page, 2), archive }); };
+    expect(said('一段摘要')).toBe('她读到第 9 份。第 10 份的地址，摘要里没写，留下的内容里也没有。接着读的时候，示例文字会替您补上。'); expect(said(`读到第 8 份。下一份是第 9 份，地址 ${piece(9).url}`)).toContain('第 10 份的地址，摘要里没写'); expect(said(`下一份的地址 ${piece(10).url}`)).toBe('她读到第 9 份。第 10 份的地址，摘要里留着。');
     await run(2); expect(reaction(at(2))).toBeNull();
 
     // 两种设置在居中的窗里试，点按钮才打开。

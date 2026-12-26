@@ -99,7 +99,7 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { advanceDue, advancedRound, guidePendingPorts, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, guidePendingPorts, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, wireFromReference, withReaderCalls } from './help';
 import { readTrials, withTrial } from '../guide/trials';
@@ -160,6 +160,8 @@ const QUEUES = { supplement: { label: '补充', most: SESSION_CONTROL_BOUNDS.max
 const queued = (archive: SessionArchive | null, kind: 'supplement' | 'followUp') => (archive?.inputs ?? []).filter(input => input.kind === kind && ['pendingSubmit', 'pending', 'paused'].includes(input.state)).length;
 /** 引导这一步要看的东西在右边一栏的哪一样里。 */
 const sideOf = (step: SessionGuideStep | null) => !step || step.go !== 'sessions' ? null : step.look === 'timeline' ? 'helpers' as const : step.look === 'changes' ? 'changes' as const : step.look === 'context' || step.look === 'browse' ? 'context' as const : null;
+/** 新会话先写上的名字：主题的名字；已经有同名的，后面加个数，名单里分得清。 */
+function newName(title: string, taken: readonly string[]): string { let name = title; for (let at = 2; taken.includes(name); at++) name = `${title} ${at}`; return name; }
 /** 现在还跑不了，原因就在接线页上：翻过去，浮一句话，不当成出错。 */
 class NotReady extends Error {}
 function SideColumn({ story, children }: { story: ReactNode; children: ReactNode }) { return story ? <div className="session-story-side">{story}{children}</div> : children; }
@@ -245,7 +247,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const automatic = stage.inputs.filter((kind): kind is 'supplement' | 'followUp' => kind !== 'initial').at(-1);
   const inputScope = `${selectedId}:${round}`;
   // 演示里输入框先填好示例。示例跟着进度变的关卡，刚发出去的那一条不再填一遍，等有了下一条再填。
-  const followsProgress = !!demo?.active && !!definition.nextInput, demoText = (kind: InputKind) => followsProgress && presets[kind] === selected?.inputs.at(-1)?.text ? '' : presets[kind] ?? '';
+  // 要在新会话里跑的那封，手上这个跑过了，也不填在它这里：等新的建好再填。
+  const followsProgress = !!demo?.active && !!definition.nextInput, demoText = (kind: InputKind) => elsewhere || followsProgress && presets[kind] === selected?.inputs.at(-1)?.text ? '' : presets[kind] ?? '';
   const text = (kind: InputKind) => texts[inputScope]?.[kind] ?? (demo?.active ? demoText(kind) : '');
   const changeText = (kind: InputKind, value: string) => { if (!tutorialBlockedRef.current) setTexts(previous => ({ ...previous, [inputScope]: { ...previous[inputScope], [kind]: value } })); };
   const clearAccepted = (sessionId: string, kind: InputKind, sent: string) => { const key = `${sessionId}:${round}`; setTexts(previous => previous[key]?.[kind] !== undefined && previous[key]?.[kind] !== sent ? previous : followsProgress ? { ...previous, [key]: {} } : ({ ...previous, [key]: { ...previous[key], [kind]: '' } })); };
@@ -420,7 +423,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     /** 照第几栏现在的设置试一次。 */
     trial: (index: number, options: CompactionOptions) => action(async () => { setMessage(''); keepTrial(); setTrialAsked({ index, before: controller.getSnapshot().compaction?.runId ?? null }); await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
     /** 选定一份：换成它的上下文，再把它的设置写进方案，以后自动压缩也照这个来。 */
-    choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setMessage(wiringPage ? '已经换成这一份，它的设置也写进了“划分历史”。' : '已经换成这一份，它的设置也写进了“接线”里的“压缩设置”。'); }),
+    choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setTrying(false); setMessage(wiringPage ? '已经换成这一份，它的设置也写进了“划分历史”。' : '已经换成这一份，它的设置也写进了“接线”里的“压缩设置”。'); }),
   };
   /** written：跑着的时候只有一个框，写好的字能当补充发，也能排队。 */
   async function submit(kind: InputKind, written: InputKind = kind) { assertTutorialReady(); const sessionId = selectedId, sent = text(written); await controller.submitFor(sessionId, sent, kind); clearAccepted(sessionId, written, sent); }
@@ -584,6 +587,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
+  /** 示例是要在新会话里跑的，选中的还是跑过的那个。 */
+  const elsewhere = !!guideView && !!selected?.reports.length && sampleForNew(guideView);
   // “示例文字”填哪一封：先听引导这一步认的，再照后端这一轮给的。
   const fixedPresets = definition.inputs(round, selectedTopic), letter = guideView ? sampleLetter(guideView) : null, presets = { ...fixedPresets, initial: letter ?? (definition.nextInput && selected ? definition.nextInput(round, selected, archives) : fixedPresets.initial) };
   /** “开始运行”会接着跑的那一条。 */
@@ -682,8 +687,16 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   };
   const guideSkip = (step: SessionGuideStep) => {
     const done = step.trial ? saveGuide(fields => { Object.assign(fields, withTrial(fields, step.trial!.key, { skipped: true })); }) : changeGuide(progress => progress.skipped.includes(step.id) ? progress : { ...progress, skipped: [...progress.skipped, step.id] });
-    if (!done) refused();
+    if (!done) refused(); else if (step.trial && page.project) action(skipToDraft);
   };
+  /**
+   * 跳过先跑的那次：那次本来要从这个任务的底稿跑起。程序还停在前一个任务的底稿上，就换成这个任务的，不然“改动”把两份底稿差的几行也算成她改的（第九关任务 4）。
+   * 已经是这个任务的底稿，后来改过的都留着。
+   */
+  async function skipToDraft() {
+    if (!page.project || !guideProgress || !page.project.restorePrompt[guideProgress.task - 1]) return;
+    if ((await projectStoreFor(services).read(state.workspaceId)).baseline !== projectDraft) await restoreProject();
+  }
   /** 跳过导入：这个任务里先跑的那几次都记成跳过，直接进任务 1。 */
   const guideSkipIntro = () => enterNext(fields => { for (const step of guideTask?.steps ?? []) if (step.trial) Object.assign(fields, withTrial(fields, step.trial.key, { skipped: true })); });
   const [comparing, setComparing] = useState(false);
@@ -1030,7 +1043,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const listed = state.sessions.map(session => { const archive = archives.find(item => item.session.agentSessionId === session.agentSessionId); return { topic: session.topic, row: { id: session.agentSessionId, name: session.name, note: topics.length > 1 && !lesson ? words.shortTopic(session.topic) : archive ? firstWords(archive, chatRules) : '' } satisfies ListedSession }; });
   const sessionsPage = () => <>
     <SessionList sessions={listed.filter(item => !lesson?.platformSession(item.topic)).map(item => item.row)} {...(lesson ? { folded: { label: (count: number) => `展开彩排和评测的 ${count} 个`, sessions: listed.filter(item => lesson.platformSession(item.topic)).map(item => item.row) } } : {})} selected={selectedId} running={state.activeSession} disabled={tutorialBlocked} onSelect={id => action(() => controller.select(id), true)}
-      {...(lesson ? {} : { onCreate: () => { if (tutorialBlockedRef.current) return; setName(topics.length === 1 ? definition.topics[0]!.title : ''); setDialog('create'); }, createDisabled: tutorialBlocked || state.otherTab })} />
+      {...(lesson ? {} : { onCreate: () => { if (tutorialBlockedRef.current) return; setName(topics.length === 1 ? newName(definition.topics[0]!.title, state.sessions.map(session => session.name)) : ''); setDialog('create'); }, createDisabled: tutorialBlocked || state.otherTab })} />
     <section className="session-talk" aria-label={selected?.session.name ?? '会话'}>
       {lesson && anniversaryHost && <lesson.Bar host={anniversaryHost} />}
       {!selected ? <div className="empty session-none"><h3>{words.noSession.title}</h3><p>{words.noSession.body}</p></div> : <>

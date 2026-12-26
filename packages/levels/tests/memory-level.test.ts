@@ -113,7 +113,7 @@ describe('每一轮怎样算做完', () => {
 
 describe('示例文字', () => {
   it('给王大爷回信的那封说明白要写成一封信：不说，她会照第七关的问答手册交一份 JSON；李阿姨那封是交付的原文，不动', () => {
-    expect(MEMORY_INPUTS.glove).toMatch(/这封信你来回，直接写成一封信。$/); expect(MEMORY_INPUTS.umbrella).toMatch(/这封信你来回。$/);
+    expect(MEMORY_INPUTS.glove).toMatch(/这封信你来回，直接写成一封信，不要做成问答。$/); expect(MEMORY_INPUTS.umbrella).toMatch(/这封信你来回。$/);
   });
   it('一轮里两步的，按做到哪给下一段；第 4 段是交付的原文，不说习惯', () => {
     const empty = archive('e', []), told = archive('a', [{ text: MEMORY_INPUTS.habits }]), changed = archive('c', [{ text: MEMORY_INPUTS.change }]);
