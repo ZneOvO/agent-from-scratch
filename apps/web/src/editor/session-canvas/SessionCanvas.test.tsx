@@ -62,9 +62,9 @@ it('一个入口收好几根：三根都留着，撤销一次退一根；从收�
 });
 it('带来的删不掉，收数据的线拔不动；执行线随便删；自己拿的能删，撤销就回来', () => {
   const canvas = open(2), wire = (to: string, port: string) => canvas.graph().edges.find(edge => edge.to.nodeId === to && edge.to.port === port)!.id, before = canvas.graph();
-  canvas.select(['call']); canvas.press('删除所选'); expect(canvas.says()).toBe('这是第四关搭好的，这一关不用删。'); expect(canvas.graph()).toEqual(before);
-  canvas.select([], [wire('call', 'messages')]); canvas.press('删除这根线'); expect(canvas.says()).toBe('这根是第四关接好的，这一关不用动。'); expect(canvas.graph()).toEqual(before);
-  canvas.press('重接终点'); expect(canvas.says()).toBe('这根是第四关接好的，这一关不用动。');
+  canvas.select(['call']); canvas.press('删除所选'); expect(canvas.says()).toBe('这是前面几关搭好的，这一关不用删。'); expect(canvas.graph()).toEqual(before);
+  canvas.select([], [wire('call', 'messages')]); canvas.press('删除这根线'); expect(canvas.says()).toBe('这根是前面几关接好的，这一关不用动。'); expect(canvas.graph()).toEqual(before);
+  canvas.press('重接终点'); expect(canvas.says()).toBe('这根是前面几关接好的，这一关不用动。');
   canvas.select(['call', 'session-save-tool']); canvas.press('删除所选'); expect(canvas.graph().nodes.map(node => node.id).sort()).toEqual(before.nodes.map(node => node.id).filter(id => id !== 'session-save-tool').sort());
   canvas.press('撤销'); expect(canvas.graph().nodes.map(node => node.id).sort()).toEqual(before.nodes.map(node => node.id).sort()); expect(canvas.graph().edges.map(edge => edge.id).sort()).toEqual(before.edges.map(edge => edge.id).sort());
   canvas.select([], [wire('call', 'enter')]); canvas.press('删除这根线'); expect(canvas.into('call', 'enter')).toEqual([]);
@@ -73,7 +73,7 @@ it('任务 3 起只有“历史消息”能换：进到“上下文组装”里�
   const canvas = open(3, wiredTo(2), false), compose = canvas.graph().nodes.find(node => node.kind === 'messages.build')!.id;
   canvas.enter('context'); const load = canvas.add('session.load')!; expect(canvas.editor().groups![0]!.nodeIds).toContain(load);
   canvas.connect(load, 'history', compose, 'history'); expect(canvas.into(compose, 'history')).toEqual([`${load}.history`]);
-  cleanup(); const earlier = open(2, wiredTo(1), false), before = earlier.graph(); earlier.enter('context'); earlier.select([], [before.edges.find(edge => edge.to.nodeId === compose && edge.to.port === 'history')!.id]); earlier.press('删除这根线'); expect(earlier.says()).toBe('这根是第四关接好的，这一关不用动。'); expect(earlier.graph()).toEqual(before);
+  cleanup(); const earlier = open(2, wiredTo(1), false), before = earlier.graph(); earlier.enter('context'); earlier.select([], [before.edges.find(edge => edge.to.nodeId === compose && edge.to.port === 'history')!.id]); earlier.press('删除这根线'); expect(earlier.says()).toBe('这根是前面几关接好的，这一关不用动。'); expect(earlier.graph()).toEqual(before);
 });
 it('刚拿出来一根线都没接的，是灰的，写“还没接通”；“起点”牌子还在原来那张上', () => {
   const canvas = open(4, wiredTo(3)), id = canvas.add('session.readSupplements')!, node = (nodeId: string) => canvas.view.container.querySelector<HTMLElement>(`[data-node-id="${nodeId}"]`)!;

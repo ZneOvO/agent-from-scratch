@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import { demoGraph } from '../../demo/graphs';
-import { FLOW_GAP, arrangeCanvas, roomOnLeft } from './layout';
+import { FLOW_GAP, ROOM, arrangeCanvas, roomOnLeft, rowSpot } from './layout';
 import { projectNodes } from './geometry';
 import { canvasBounds, routeCanvas } from './routing';
 import type { NodeBounds } from './routing';
@@ -68,4 +68,13 @@ it('左边放不下，就把右边的一起往右挪同样远；放得下谁也�
   // 左边有一截空地，只补差的那一段。
   expect(roomOnLeft([box('current', 0), box('call', 500)], box('call', 500), size)).toMatchObject({ point: { x: 336, y: 100 }, shift: 172 });
   expect(roomOnLeft([box('current', -400), box('call', 336)], box('call', 336), size)).toEqual({ point: { x: 0, y: 100 }, moved: {}, shift: 0 });
+});
+it('新拿的卡在看得见的地方找一排空位：后面还要拿的一起算进去，不碰别的卡；一排放不下就少算一张，一张都放不下就不给', () => {
+  const seen = { x: 0, y: 0, width: 1200, height: 900 }, card = { width: 264, height: 240 }, taken = [{ x: 0, y: 260, width: 1200, height: 300 }], near = { x: 600, y: 500 };
+  const spot = rowSpot(taken, [], [card, card, card], seen, near)!; expect(spot.y).toBe(560 + ROOM); expect(spot.x + 3 * card.width + 2 * FLOW_GAP).toBeLessThanOrEqual(1200);
+  // 下面横着一根线，上面放得下，就放上面。
+  expect(rowSpot(taken, [[{ x: 0, y: 700 }, { x: 1200, y: 700 }]], [card, card, card], { ...seen, y: -20 }, { x: 600, y: 300 })!.y).toBeLessThan(260 - card.height);
+  // 右边只剩两张的地方。
+  const narrow = [...taken, { x: 0, y: 560, width: 560, height: 340 }, { x: 0, y: 0, width: 1200, height: 260 }], two = rowSpot(narrow, [], [card, card, card], seen, near)!; expect(two.x).toBeGreaterThanOrEqual(560 + ROOM); expect(two.x + 2 * card.width + FLOW_GAP).toBeLessThanOrEqual(1200);
+  expect(rowSpot([seen], [], [card], seen, near)).toBeUndefined();
 });

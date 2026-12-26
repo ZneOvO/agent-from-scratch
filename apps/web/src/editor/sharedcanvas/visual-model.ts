@@ -48,7 +48,7 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'context.split': { shape: 'branch', tone: 'data', caption: '分成旧内容和近期内容' },
   'context.update': { shape: 'memory', tone: 'result', caption: '用摘要换掉循环历史里的旧内容' },
   'context.check': { shape: 'branch', tone: 'tool', caption: '没超过 / 超过' },
-  'skills.list': { shape: 'message', tone: 'control', caption: '把可用 Skill 的名字和说明接在系统提示后面' },
+  'skills.list': { shape: 'message', tone: 'control', caption: '把可用 Skill 的名称和用途接在系统提示后面' },
   'memory.notes': { shape: 'message', tone: 'control', caption: '把站长交代过的习惯接在系统提示后面' },
   'tools.permissions': { shape: 'tool', tone: 'control', caption: '哪些能做、哪些先问、哪些不行' },
   'agent.basic': { shape: 'assemble', tone: 'control', caption: '展开查看消息与模型调用' },

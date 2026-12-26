@@ -37,9 +37,9 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   const middle = await old.locator('.react-flow__edge-path').evaluate((path: SVGPathElement) => { const p = path.getPointAtLength(path.getTotalLength() / 2), m = path.getScreenCTM()!; return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }; });
   await page.mouse.click(middle.x, middle.y + 20); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
   await page.mouse.click(1000, 900); expect(await chosen(page)).toEqual([]);
-  // 牌子贴在这根线上：线从牌子的框里穿过去。点牌子也选中它。
+  // 牌子在线旁边：整根线都露着，不从牌子底下过。点牌子也选中它。
   const label = (await tag.boundingBox())!, through = await old.locator('.react-flow__edge-path').evaluate((path: SVGPathElement, box) => { const m = path.getScreenCTM()!, total = path.getTotalLength(); return Array.from({ length: 401 }, (_, i) => path.getPointAtLength(total * i / 400)).some(p => { const x = p.x * m.a + m.e, y = p.y * m.d + m.f; return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height; }); }, label);
-  expect(through).toBe(true); await tag.click(); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
+  expect(through).toBe(false); await tag.click(); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
   await page.keyboard.press('Delete'); await expect(wires).toHaveCount(3); await expect(old).toHaveCount(0); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.guide-announce')).toContainText('把叠好的消息交给电话线');
 });
 test('第三关演示：收成模块、整理，双击进去只看得到里面几样，谁也不压着谁；回到上一层，外面几样还在原处', async ({ page }) => {

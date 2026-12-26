@@ -28,13 +28,13 @@ export const MODULE_INTROS: Readonly<Record<'context' | 'tools' | 'answer' | 'co
     gives: [{ port: 'again', text: '结果带回来了，回去再叫一次模型。' }],
   },
   answer: {
-    does: '模型答完以后要办的几件事：把答复存下来，看您有没有补一句，看后面有没有排队的。',
+    does: '模型答完以后要办的几件事：把答复存下来，看客人有没有补一句，看后面有没有排队的。',
     takes: [
       { port: 'enter', text: '没有工具请求时，从这里进来。' },
       { port: 'response', text: '模型的答复，要存下来。' },
     ],
     gives: [
-      { port: 'again', text: '您补了话，加进去，回去再叫一次模型。' },
+      { port: 'again', text: '客人补了话，加进去，回去再叫一次模型。' },
       { port: 'done', text: '没有补充了，把答复交出去。有排队的，等这次办完，再另外跑一次。' },
     ],
   },

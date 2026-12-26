@@ -355,6 +355,9 @@
 /* The latest notice, drawn for a moment above the toolbar (and above the wire actions when they show). */
 .teaching-canvas .canvas-toast { position:absolute; z-index:7; left:calc((100% + var(--shelf-inset) - var(--side-inset,0px)) / 2); bottom:72px; translate:-50% 0; max-width:calc(100% - var(--shelf-inset) - var(--side-inset,0px) - 24px); animation-name:canvas-toast; }
 .teaching-canvas .canvas-edge-actions + .canvas-toast { bottom:118px; }
+/* “收成模块”按钮上挂着“点这里”：黑条、所选连线那一条都让到牌子上面。 */
+.canvas-toolbar:has(.canvas-spot-tag) ~ .canvas-toast,.canvas-toolbar:has(.canvas-spot-tag) ~ .canvas-edge-actions { bottom:118px; }
+.canvas-toolbar:has(.canvas-spot-tag) ~ .canvas-edge-actions + .canvas-toast { bottom:164px; }
 .teaching-canvas .canvas-toast.repair { background:var(--warning-ink); }
 @keyframes canvas-toast { 0% { opacity:0; translate:-50% 6px; } 6%,86% { opacity:1; translate:-50% 0; } 100% { opacity:0; translate:-50% 0; } }
 @media (prefers-reduced-motion:reduce) { .teaching-canvas .canvas-toast { animation-name:ui-toast-still; } }
@@ -404,10 +407,11 @@
 /* data-aimed：点下去会选中的那根（离鼠标最近的），不是画在最上面的那根。 */
 .teaching-canvas .react-flow__edge[data-aimed] .react-flow__edge-path { stroke-width:4px !important; }
 .canvas-surface[data-aiming] .react-flow__pane { cursor:pointer; }
-/* 引导正叫学习者删的线：红色、粗一点，外面一圈一下一下地亮，线上贴着一句怎么删。关了动态效果就只留那一圈。 */
+/* 引导正叫学习者删的线：红色、粗一点，外面一圈一下一下地亮，旁边的牌子写着怎么删。关了动态效果就只留那一圈。 */
 .canvas-wire-cut { fill:none; stroke:var(--danger); stroke-width:14px; stroke-linecap:round; opacity:.22; pointer-events:none; animation:canvas-cut 1.6s var(--ease) infinite alternate; }
 @keyframes canvas-cut { from { opacity:.1; } to { opacity:.34; } }
-/* 牌子就贴在这根线的正中间，盖住组件也不躲开；点它等于点这根线。 */
+/* 牌子在线旁边，不压着线，一小段红线指着它；点牌子等于点这根线。 */
+.canvas-cut-stem { fill:none; stroke:var(--danger); stroke-width:2px; stroke-linecap:round; pointer-events:none; }
 .teaching-canvas .canvas-cut-tag { --press:1; position:absolute; z-index:1001; padding:3px 12px; border:0; border-radius:999px; pointer-events:auto; background:var(--danger); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; box-shadow:var(--shadow-node); }
 .teaching-canvas .canvas-cut-tag:hover { background:color-mix(in srgb,var(--danger) 88%,var(--ink)); }
 @media(prefers-reduced-motion:reduce) { .canvas-wire-cut { animation:none; } }
@@ -478,4 +482,8 @@
 .teaching-canvas .canvas-module-back:hover:enabled { background:color-mix(in srgb,var(--accent) 18%,var(--bg-surface)); }
 .teaching-canvas .canvas-module-back[data-spot=true] { box-shadow:0 0 0 2px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 22%,transparent); }
 .canvas-module-back-tag { order:2; padding:3px 11px; border-radius:999px; background:var(--accent); color:var(--ink-on-accent); font-weight:600; }
+/* 外面的线接错了，人在里面：原因写在这一行底下。 */
+.canvas-module-fault { box-sizing:border-box; display:flex; align-items:center; gap:10px; min-height:36px; padding:6px 14px 6px 6px; border:1px solid color-mix(in srgb,var(--danger) 40%,var(--line)); border-radius:10px; background:var(--bg-surface); box-shadow:var(--shadow-panel); color:var(--danger-ink); font-size:14px; line-height:1.5; }
+.canvas-module-fault strong { flex:none; padding:2px 10px; border-radius:999px; background:var(--danger); color:var(--ink-on-accent); font-size:13px; font-weight:650; }
+.canvas-module-fault ul { min-width:0; margin:0; padding:0; list-style:none; }
 .canvas-module-half { order:3; min-width:0; overflow:hidden; color:var(--warning-ink); text-overflow:ellipsis; }

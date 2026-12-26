@@ -6,7 +6,7 @@ import type { CSSProperties } from 'react';
 import { Handle, Position, useUpdateNodeInternals, useViewport } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import type { CanvasPort } from '@agent-learning/contracts';
-import { MODULES } from '../../../../../packages/levels/src/modules';
+import { MODULES, moduleCardId } from '../../../../../packages/levels/src/modules';
 import { accepts, landedOn, samePort, tagScale, useInteraction } from './canvas-interaction';
 import type { Layer } from './canvas-interaction';
 import { FolderFace } from './FolderFace';
@@ -17,7 +17,7 @@ import { isStrayPort, missingLabel } from './module-display';
 import type { ModuleBlock, ModuleCard, ModuleCardPort } from './module-display';
 import { portTone } from './visual-model';
 
-export type ModuleCardNode = Node<{ card: ModuleCard; /** 里面有哪几张。 */ members: readonly FolderMember[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; /** 里面正在跑的那张。 */ acting?: string | undefined; /** 里面标红的第一张。 */ failing?: { nodeId: string; title: string } | undefined; /** 起点在里面。 */ entry: boolean }, 'moduleCard'>;
+export type ModuleCardNode = Node<{ card: ModuleCard; /** 里面有哪几张。 */ members: readonly FolderMember[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; /** 里面正在跑的那张。 */ acting?: string | undefined; /** 里面标红的第一张。 */ failing?: { nodeId: string; title: string } | undefined; /** 这次运行走过里面的卡。 */ passed?: boolean; /** 起点在里面。 */ entry: boolean }, 'moduleCard'>;
 export type ModuleBlockNode = Node<{ block: ModuleBlock; layer: Layer; hints: readonly string[] }, 'moduleBlock'>;
 
 /** 点了运行查出来，错的那根线在模块外面：标在哪张模块卡的哪个口上，怎么说。inside：漏在里面，点“需检查”进去接。 */
@@ -45,10 +45,10 @@ export function ModuleCardView({ id, data }: NodeProps<ModuleCardNode>) {
   const faults = useContext(ModulePortFaults).filter(item => item.nodeId === id), faultAt = (port: Pick<CanvasPort, 'name'>) => faults.find(item => item.port === port.name);
   const half = card.ports.filter(port => port.missing), wrong = card.ports.filter(port => !port.missing && faultAt(port)), note = wrong.length ? `${wrong.map(port => `“${port.label}”`).join('')}接错了` : half[0] && `“${half[0].label}”${missingLabel(half[0], half[0].missing!)}${half.length > 1 ? `，还有 ${half.length - 1} 个口` : ''}`;
   return <article className="canvas-node canvas-module-card" data-module={module} data-acting={Boolean(data.acting)} data-diagnostic={Boolean(failing) || faults.length > 0} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <FolderFace name={name} members={data.members} height={geometry.height} acting={data.acting} title={`${MODULES[module].line}。双击进去，看看里面的组件`} foot={note ?? '双击进去看'} warning={note && [...wrong.map(port => faultAt(port)!.message), ...half.map(port => port.text)].join('\n')} />
+    <FolderFace name={name} members={data.members} height={geometry.height} acting={data.acting} title={`${MODULES[module].line}。双击进去，看看里面的组件`} foot={note ?? (data.passed ? '已执行 · 双击进去看' : '双击进去看')} warning={note && [...wrong.map(port => faultAt(port)!.message), ...half.map(port => port.text)].join('\n')} />
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进起点的“进入”，就从它开始">起点在里面</span>}
     {faults[0] ? <button type="button" className="canvas-module-failing nodrag nopan" title={faults.map(item => item.message).join('\n')} aria-label={`${name} 需检查，点一下${faults[0].inside ? '进到里面' : '看哪里不对'}`} onClick={event => { event.stopPropagation(); if (faults[0]!.inside) interaction.enterModule(module); else interaction.inspectNode(id); }}>需检查</button>
-      : failing && <button type="button" className="canvas-module-failing nodrag nopan" title={`进到“${name}”里面，看“${failing.title}”`} aria-label={`${name} 需检查，点一下进到“${failing.title}”`} onClick={event => { event.stopPropagation(); interaction.enterModule(module, failing.nodeId); }}>需检查</button>}
+      : failing && <button type="button" className="canvas-module-failing nodrag nopan" title={`进到“${name}”里面，看“${failing.title}”`} aria-label={`${name} 需检查，点一下进到“${failing.title}”`} onClick={event => { event.stopPropagation(); interaction.enterModule(module); }}>需检查</button>}
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       {/* 不让点击再传到模块卡上：那会选中整个模块，里面几样一露出来就都是选中的。 */}
@@ -64,21 +64,25 @@ export function ModuleCardView({ id, data }: NodeProps<ModuleCardNode>) {
 /** 输入块、输出块。在里面，输入块往右给，输出块从左收。 */
 export function ModuleBlockView({ id, data }: NodeProps<ModuleBlockNode>) {
   const { zoom } = useViewport(), { block } = data, { geometry, port } = block, role = sideOf(port);
+  // 外面那一段接错了：人在里面，这一块上也标红，原因写在左上角。
+  const fault = useContext(ModulePortFaults).find(item => !item.inside && item.nodeId === moduleCardId(block.module) && item.port === port.id);
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   return <article className="canvas-node canvas-module-block" data-module={block.module} data-tone={MODULES[block.module].color} data-role={port.direction} data-half={block.missing} style={{ width: geometry.width, height: geometry.height, '--block-width': `${geometry.width}px` } as CSSProperties & { '--block-width': string }} title={block.text ?? `“${MODULES[block.module].name}”的${role}“${port.name}”。固定的，删不掉`}>
     <div className="canvas-module-block-face" style={{ height: geometry.height }}><span className="canvas-module-block-tag">{role}</span>{block.missing && <em>{missingLabel(port, block.missing)}</em>}</div>
-    {geometry.ports.map(item => <ModulePortView key={item.name} id={id} port={item} name={`${role}块 ${port.name}`} label={port.name} layer={data.layer} hints={data.hints} missing={block.missing} title={block.text ?? `${role}块 · ${port.name}`} />)}
+    {geometry.ports.map(item => <ModulePortView key={item.name} id={id} port={item} name={`${role}块 ${port.name}`} label={port.name} layer={data.layer} hints={data.hints} missing={block.missing} fault={!!fault} title={fault?.message ?? block.text ?? `${role}块 · ${port.name}`} />)}
   </article>;
 }
 
 const FLOOR = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一'];
 /** 在模块里面时，画布左上角写着在哪一关的哪个模块里，旁边是“回到上一层”。 */
-export function ModuleBar({ level, name, half, spot, onBack }: { level: number; name: string; /** 只接了一头的口，那几句话。 */ half: readonly string[]; spot?: string | undefined; onBack(): void }) {
-  return <nav className="canvas-module-bar" aria-label="现在在哪一层">
+export function ModuleBar({ level, name, half, faults = [], spot, onBack }: { level: number; name: string; /** 只接了一头的口，那几句话。 */ half: readonly string[]; /** 外面的线接错了：为什么，该接到哪。 */ faults?: readonly string[]; spot?: string | undefined; onBack(): void }) {
+  return <><nav className="canvas-module-bar" aria-label="现在在哪一层">
     <span className="canvas-module-path">第{FLOOR[Math.trunc(level)] ?? Math.trunc(level)}关<i aria-hidden="true">›</i><strong>{name}</strong></span>
     <button type="button" className="canvas-module-back" data-spot={Boolean(spot)} onClick={onBack}><span aria-hidden="true">‹</span>回到上一层</button>
     {spot && <span className="canvas-module-back-tag">{spot}</span>}
     {half.length > 0 && <span className="canvas-module-half" title={half.join('\n')}>{half[0]}{half.length > 1 ? `还有 ${half.length - 1} 个口也只接了一头。` : ''}</span>}
-  </nav>;
+  </nav>
+    {faults.length > 0 && <div className="canvas-module-fault" role="alert"><strong>需检查</strong><ul>{faults.map(text => <li key={text}>{text}</li>)}</ul></div>}
+  </>;
 }

@@ -14,6 +14,8 @@ import { foldSession } from '../session-canvas/fold';
 import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';
 import type { CanvasTransactionHandle, TeachingCanvasProps } from './TeachingCanvas';
+import { ModulePortFaults } from './ModuleViews';
+import type { ModulePortFault } from './ModuleViews';
 import { projectNodes } from './geometry';
 import { componentTitle } from './visual-model';
 import { arrangeCanvas } from './layout';
@@ -163,8 +165,8 @@ const session = { limits: { 'round.append': 9, 'session.next': 9 }, from: '第�
 it('会话关：好几张能接到同一个输出块，外面还是一根；带来的不能删，模块里有带来的，模块卡也不能整个删', () => {
   const graph = nine(), page = show(gathered(graph), { level: 5, session: { ...session, brought: graph.nodes.map(node => node.id) } }), wires = () => moduleWires({ graph: page.graph(), groups: page.groups() }).wires, into = wires().filter(wire => wire.inside === 'tools' && wire.to.nodeId === 'module-tools');
   expect(into.filter(wire => wire.to.port === 'again').length).toBeGreaterThan(1); expect(wires().filter(wire => !wire.inside && wire.from.nodeId === 'module-tools' && wire.from.port === 'again')).toHaveLength(1);
-  fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('“工具执行”里有第四关搭好的，不能整个删。双击进去，可以删您自己放的。');
-  page.enter('tools'); const card = page.groups().find(group => group.module === 'tools')!.nodeIds[0]!; fireEvent.click(page.node(card)!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('这是第四关搭好的，这一关不用删。');
+  fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('“工具执行”里有前面几关搭好的，不能整个删。双击进去，可以删您自己放的。');
+  page.enter('tools'); const card = page.groups().find(group => group.module === 'tools')!.nodeIds[0]!; fireEvent.click(page.node(card)!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('这是前面几关搭好的，这一关不用删。');
 });
 it('模块卡不能整个删，说清楚去哪删；一起选中的别的照删；里面一张一张删得掉，删到一张不剩，自己回到上一层', () => {
   const page = show(gathered(four())), before = page.graph(), had = page.groups().find(group => group.module === 'tools')!.nodeIds;
@@ -210,6 +212,25 @@ it('里面哪张在跑，模块卡跟着亮；里面有一张标红，模块卡�
   const issue = { code: 'MISSING', source: 'solution' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'got', message: '没有接内容' };
   page.update({ runtime: undefined, diagnostics: [issue] } as unknown as Partial<TeachingCanvasProps>); expect(page.all('.canvas-module-failing').map(button => button.textContent)).toEqual(['需检查']);
   fireEvent.click(page.one('.canvas-module-failing')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.doc().editorState.selectedNodeIds).toEqual(['got']); expect(page.one('.canvas-node[data-node-id="got"]')!.textContent).toContain('需检查');
+});
+const ISSUE = { code: 'MISSING', source: 'solution' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'got', message: '没有接内容' };
+it('标着“需检查”的模块卡：双击、按 Enter、点“进去看”、点“需检查”都一样，进去停在标红的那张，当场打开看哪里不对；没标的只进去', () => {
+  const opened: string[] = [], page = show(gathered(four()), { onInspectNode: id => opened.push(id), diagnostics: [ISSUE] });
+  for (const enter of [() => page.enter('tools'), () => fireEvent.keyDown(page.node('module-tools')!, { key: 'Enter' }), () => fireEvent.click(page.one('.canvas-module-card[data-module="tools"] .canvas-module-enter')!), () => fireEvent.click(page.one('.canvas-module-failing')!)]) {
+    enter(); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.doc().editorState.selectedNodeIds).toEqual(['got']); expect(opened.splice(0)).toEqual(['got']); page.back();
+  }
+  page.enter('context'); expect(page.handle.current!.currentModule()).toBe('context'); expect(opened).toEqual([]); page.back();
+  // 引导带他进去的，不替他打开。
+  act(() => void page.handle.current!.enterModule('tools')); expect(opened).toEqual([]);
+});
+it('错的那根线在模块外面：双击进去，左上角一直写着为什么、到外面接到哪，那一块也标红；接对了就没有', () => {
+  const start = gathered(four()), message = '“再转一圈”接到了 LLM Call 的“进入”，新添的几条没人收走。到外面，把它接到循环历史的“再次执行”。', opened: string[] = [];
+  const page = (faults: readonly ModulePortFault[]) => <ModulePortFaults.Provider value={faults}><TeachingCanvas {...start} documentKey="fault" level={5} onInspectNode={id => opened.push(id)} onChange={() => {}} /></ModulePortFaults.Provider>;
+  const view = render(page([{ nodeId: 'module-tools', port: 'again', message }])), find = (selector: string) => view.container.querySelector<HTMLElement>(selector); expect(find('.canvas-module-fault')).toBeNull();
+  fireEvent.doubleClick(find('.react-flow__node[data-id="module-context"]')!); expect(find('.canvas-module-fault')).toBeNull(); fireEvent.click(view.getByRole('button', { name: '回到上一层' }));
+  fireEvent.doubleClick(find('.react-flow__node[data-id="module-tools"]')!); expect(find('.canvas-module-path')!.textContent).toContain('工具执行'); expect(find('.canvas-module-fault')!.textContent).toBe(`需检查${message}`); expect(view.getByRole('alert').textContent).toContain('到外面'); expect(opened).toEqual([]);
+  expect([...view.container.querySelectorAll('.canvas-module-block .canvas-port[data-fault]')].map(port => port.textContent)).toEqual(['再转一圈']);
+  view.rerender(page([])); expect(find('.canvas-module-path')).toBeTruthy(); expect(find('.canvas-module-fault')).toBeNull(); expect(find('.canvas-port[data-fault]')).toBeNull();
 });
 it('没有口给它走的线：外面照样画出来，点得中、删得掉', () => {
   const graph = foldSession(wiredTo(5) as SolutionSpec), odd: CanvasEdge = { id: 'odd', kind: 'data', from: { nodeId: 'tool', port: 'results' }, to: { nodeId: 'output', port: 'toolResults' } }, page = show(gathered({ ...graph, edges: [...graph.edges, odd] }), { level: 5 });
@@ -259,6 +280,36 @@ it('引导圈一张卡：它在模块里，外面就圈模块卡；人在别处�
   page.enter('tools'); expect(page.node('got')!.textContent).toContain('点开看这张'); page.back(); page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('接下来在外面，先回到上一层'); page.back();
   page.update({ spotlight: { nodeId: 'module-context', label: '双击它进去' } }); expect(page.node('module-context')!.textContent).toContain('双击它进去');
   page.update({ spotlight: undefined, moduleHint: { label: '选好了，点这里' } } as unknown as Partial<TeachingCanvasProps>); expect(page.view.container.textContent).toContain('选好了，点这里');
+});
+it('第二关：引导叫他收的那一步，“收成模块”一直摆着，一样没选是灰的，没选齐点了说差哪几样；别的时候没有。选齐了才挂牌子', () => {
+  const start = documentOf(demoGraph('compose-messages')), page = show(start, { level: 2 }), button = () => page.one('.canvas-module-collect') as HTMLButtonElement | null, tag = () => button()!.querySelector('.canvas-spot-tag'); expect(button()).toBeNull();
+  page.update({ moduleHint: { label: '' } }); expect(button()!.disabled).toBe(true); expect(tag()).toBeNull();
+  const [system, history, current, compose] = ['system.prompt', 'input.history', 'input.current', 'messages.build'].map(kind => kindOf(start.graph, kind)) as [string, string, string, string];
+  page.pick(system, history); expect(button()!.disabled).toBe(false); fireEvent.click(button()!); expect(page.groups()).toEqual([]); expect(page.notice()).toContain('还差“消息组装”“本轮用户消息”');
+  page.pick(system, history, current, compose); page.update({ moduleHint: { label: '点这里' } }); expect(tag()!.textContent).toBe('点这里'); fireEvent.click(button()!); expect(page.groups()).toHaveLength(1);
+  page.update({ moduleHint: null }); expect(button()).toBeNull();
+});
+it('整个模块多选上了：叫他放掉的那句话写在模块卡上，按住 Shift 再点一下就放掉', () => {
+  const start = gathered(nine()), page = show({ ...start, editorState: { ...start.editorState, groups: start.editorState.groups!.filter(group => group.module !== 'answer') } }, { level: 5 }), save = page.graph().nodes.find(node => node.kind === 'session.nextTask')!.id, inside = page.groups().find(group => group.module === 'tools')!.nodeIds;
+  page.pick('module-tools', save); page.update({ spotlight: inside.map(nodeId => ({ nodeId, label: '它也选上了，按住 Shift 再点它一下', pick: true })) }); expect(page.node('module-tools')!.querySelector('.canvas-spot-tag')!.textContent).toBe('它也选上了，按住 Shift 再点它一下');
+  fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true }); fireEvent.click(page.node('module-tools')!, { shiftKey: true }); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); expect(page.doc().editorState.selectedNodeIds).toEqual([save]);
+});
+it('收完模块、删完卡或线，键盘焦点掉到了页面上：Ctrl+Z 照样撤销，Ctrl+Y 重做，黑条不再写“已收成”；在输入框里打字、开着弹窗、画布藏在底下时不抢', () => {
+  const page = show(documentOf(four())), before = page.graph(), toast = () => page.one('.canvas-toast')?.textContent, ctrl = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key, ctrlKey: true });
+  page.pick('tool', 'got'); page.press('收成模块'); expect(page.groups()).toHaveLength(1); expect(toast()).toContain('已收成“工具执行”');
+  const outer = document.createElement('div'); outer.innerHTML = '<input><textarea></textarea><button>旁边的按钮</button>'; document.body.append(outer);
+  for (const field of outer.querySelectorAll('input, textarea')) { expect(ctrl('z', field)).toBe(true); expect(page.groups()).toHaveLength(1); }
+  const dialog = document.createElement('dialog'); dialog.setAttribute('open', ''); document.body.append(dialog); ctrl('z'); expect(page.groups()).toHaveLength(1); dialog.remove();
+  page.view.container.hidden = true; ctrl('z'); expect(page.groups()).toHaveLength(1); page.view.container.hidden = false;
+  expect(ctrl('z')).toBe(false); expect(page.groups()).toEqual([]); expect(toast()).toBe('已撤销。'); ctrl('y'); expect(page.groups()).toHaveLength(1); expect(toast()).toBe('已重做。'); ctrl('z', outer.querySelector('button')!); expect(page.groups()).toEqual([]);
+  fireEvent.click(page.node('output')!); fireEvent.click(page.one('[data-action="delete-selection"]')!); expect(page.graph().nodes).toHaveLength(before.nodes.length - 1); ctrl('z'); expect(page.graph()).toEqual(before);
+  // 没有可撤的了，这几个键留给浏览器。
+  expect(ctrl('z')).toBe(true); outer.remove();
+});
+it('进到没有输入的模块，不说“左边是输入”；这次运行走过的模块，写“已执行”', () => {
+  const page = show(gathered(four())), foot = (module: string) => page.one(`.canvas-module-card[data-module="${module}"] .canvas-folder-foot`)!.textContent; page.enter('context'); expect(page.notice()).toBe('进到“上下文组装”里面了。它没有输入，右边是输出。'); page.back();
+  const ran = (nodes: Record<string, unknown>) => page.update({ runtime: { nodes, steps: [], dataEdges: [], controlEdges: [], edgeSteps: {}, status: 'completed', source: 'live', roundCount: 0 } } as unknown as Partial<TeachingCanvasProps>);
+  ran({ [kindOf(page.graph(), 'messages.build')]: { state: 'completed', activations: [] } }); expect(foot('context')).toBe('已执行 · 双击进去看'); expect(foot('tools')).toBe('双击进去看');
 });
 it('教学打开、只能看的时候：照样能进去看，不能收、删、接', () => {
   const page = show(gathered(nine()), { level: 5, session: { ...session, viewOnly: true }, semanticLocked: true }), before = page.graph(); expect(page.one('.canvas-module-collect')).toBeNull(); page.enter('tools'); expect(page.one('.canvas-module-path')!.textContent).toBe('第五关›工具执行'); page.back(); fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(before);
