@@ -1,7 +1,7 @@
 // 第十关的帮手：帮手卡的上限和不能给的工具、名单接在“派发子代理”说明后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道权限怎么叠。
 import { describe, expect, it } from 'vitest';
 import {
-  DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, helperActionText, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
+  DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, helperActionText, helperCallsUsedUp, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
   helperReturnText, helperRuleAdditions, helpersText, RosterSchema, rosterKeyProblems, stackedPermission, SUBAGENT_LIMITS, toolFailureDisposition
 } from '../src/index';
 import type { HelperCard, HelperRun, PermissionRequest, PermissionSettings } from '../src/index';
@@ -66,6 +66,9 @@ describe('帮手干活和交回', () => {
     expect(helperDoneValue('读意见簿的', '三条要紧的。', { 叫模型: 2, 工具: 1 }, 812)).toEqual({ 帮手: '读意见簿的', 状态: '办完', 交回: '三条要紧的。', 用了: { 叫模型: 2, 工具: 1 }, 上下文最多: 812 });
     expect(helperFailedValue('读意见簿的', { kind: 'ownCalls', limit: 6 }, ['read_file 意见簿/东门.txt'], { 叫模型: 6, 工具: 5 })).toEqual({ 帮手: '读意见簿的', 状态: '没办成', 原因: '次数用完了（最多叫它 6 次）', 做过: ['read_file 意见簿/东门.txt'], 用了: { 叫模型: 6, 工具: 5 } });
     expect([helperFailureText({ kind: 'totalCalls' }), helperFailureText({ kind: 'window' }), helperFailureText({ kind: 'timeout' }), helperFailureText({ kind: 'error', tool: 'read_file', code: 'OUTSIDE_PROJECT' })]).toEqual(['总次数用完', '上下文放不下', '超时', '出错：read_file OUTSIDE_PROJECT']);
+    // 只认“自己的次数用完了”那一句，读得出最多几次；总次数用完、别的原因都不算。
+    expect([1, 6, 10].map(limit => helperCallsUsedUp(helperFailureText({ kind: 'ownCalls', limit })))).toEqual([1, 6, 10]);
+    expect(['总次数用完', '上下文放不下', '超时', '出错：read_file OUTSIDE_PROJECT', ''].map(helperCallsUsedUp)).toEqual([null, null, null, null, null]);
     expect([helperActionText('read_webpage', { url: 'https://example.com/' }), helperActionText('read_file', { path: 'a.txt' }), helperActionText('run_tests', {})]).toEqual(['read_webpage https://example.com/', 'read_file a.txt', 'run_tests']);
   });
   it('“以后都允许”加的规则按帮手卡归拢，运行结束后写进卡里', () => {

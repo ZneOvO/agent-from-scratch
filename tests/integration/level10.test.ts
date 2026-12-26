@@ -148,6 +148,23 @@ describe('第十关：分头改程序', () => {
     expect(codes(result)).toEqual(['SUBAGENTS_TESTS_AFTER_MERGE']);
   }, 120_000);
 
+  it('「修周报的」次数用完停下，没合进来：说是哪个帮手、最多几次，指去“帮手”页调高；派两次都这样就写两次', async () => {
+    const circle = ask(['read_file', { path: 'src/report.py' }]);
+    const opened = await open({
+      her: [BOTH, ask(delegate(REPORT, '接着修 src/report.py 里周报的日均：一周是 7 天。')), ask(['run_tests', {}]), say('周报那处没修成。')],
+      fees: [ask(MONTH_FIX), say('改好了。')],
+      // 头一次改好了，跑完测试没来得及交回；第二次光在读。
+      report: [ask(DAILY_FIX), ...Array.from({ length: 30 }, () => circle)],
+    }, ['once']);
+    const value = solution(5), limit = cardOf(rosterPlacement(value).roster, REPORT).maxModelCalls, runId = await run(opened, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
+    expect(runHelpers(opened.page.archive(), runId).map(item => [item.helper, item.status, item.copy?.merge, item.copy?.changes.length])).toEqual([[FEES, 'done', 'merged', 1], [REPORT, 'failed', 'discarded', 1], [REPORT, 'failed', 'discarded', 0]]);
+    const result = await deliver(opened, value, runId);
+    expect(result.report.status).toBe('not_passed');
+    expect([...new Set(codes(result))].sort()).toEqual(['SUBAGENTS_HELPERS', 'SUBAGENTS_SPLIT', 'SUBAGENTS_TESTS']);
+    expect(limit).toBe(8);
+    expect(messages(result)).toContain('src/report.py 的改动没有从帮手的副本合进来。帮手「修周报的」派了 2 次都没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。');
+  }, 120_000);
+
   it('「修保管费的」两个文件都能改：这次两个帮手各改各的、测试也全过，可体检说出两个都能改周报', async () => {
     // 这次帮手没去碰对方的文件，结果是对的；体检看的是权限本身，重叠了就不过。
     const opened = await open({

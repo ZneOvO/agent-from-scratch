@@ -101,7 +101,7 @@ export function trialRunFromRecords(records: RunRecords, options: TrialRunOption
     seq: helperSeq(run) + 1, agentId: run.agentId, helper: run.helper, files: [...new Set(run.copy.changes.map(change => change.path))],
     status: MERGE_STATUS[run.copy.merge] ?? 'discarded',
   }] : []);
-  const trialHelpers: TrialHelper[] = helpers.map(run => ({ agentId: run.agentId, helper: run.helper, ownMessages: ownMessages(records, runId, run) }));
+  const trialHelpers: TrialHelper[] = helpers.map(run => ({ agentId: run.agentId, helper: run.helper, ownMessages: ownMessages(records, runId, run), ...(run.status === 'failed' && run.reason ? { reason: run.reason } : {}) }));
   const fault = runExternalFault(report);
   return {
     runId, half: options.half, attended: options.attended, before: structuredClone(options.before), after: structuredClone(options.after),

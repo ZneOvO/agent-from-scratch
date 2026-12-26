@@ -176,8 +176,11 @@ export const TrialMergeSchema = z.strictObject({
   files: z.array(z.string()), status: z.enum(['merged', 'conflict', 'unchanged', 'discarded']),
 });
 export type TrialMerge = z.infer<typeof TrialMergeSchema>;
-/** 一个帮手实例。ownMessages：它的消息从工牌、派活单开始，没有她的对话（第十关）。 */
-export const TrialHelperSchema = z.strictObject({ agentId: IdSchema, helper: z.string().min(1), ownMessages: z.boolean() });
+/**
+ * 一个帮手实例。ownMessages：它的消息从工牌、派活单开始，没有她的对话（第十关）。
+ * reason：没办成的原因，平台写的那句（helperFailureText）。办完的、被停下的没有这一项，2026-12-26 以前存的记录也没有。
+ */
+export const TrialHelperSchema = z.strictObject({ agentId: IdSchema, helper: z.string().min(1), ownMessages: z.boolean(), reason: z.string().min(1).optional() });
 export type TrialHelper = z.infer<typeof TrialHelperSchema>;
 /**
  * 一份题里的一次运行。attended：有人在旁边（练习时默认有；彩排、评测一定没有）。before、after：运行开始、结束时她那边的项目。

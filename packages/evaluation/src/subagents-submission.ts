@@ -11,6 +11,7 @@ import { rosterPlacement, withAddedHelperRules } from '../../levels/src/roster-s
 import { FEES_FILE, helperCheckup, REPORT_FILE, splitMerged, subagentsDefinition, SUBAGENTS_PROMPT } from '../../levels/src/subagents-level';
 import { checkProjectDelivery } from './coding-submission';
 import type { DeliveryRule, WorkInspection } from './delivery-check';
+import { whyNotMerged } from './unmerged-reason';
 
 /** 交付要至少几个帮手交回“办完”。 */
 const MIN_DONE_HELPERS = 2;
@@ -61,11 +62,14 @@ function helperContextProblem(messages: readonly Message[] | null, card: HelperC
 
 /** 合进来的帮手里，谁改了这个文件。 */
 const mergedBy = (helpers: readonly HelperRun[], path: string) => mergedHelpers(helpers).filter(run => run.copy!.changes.some(change => change.path === path)).map(run => run.helper);
-/** 两个文件没有分别由两个帮手合进来时，“卡住了”里写的那句。 */
-function splitProblem(helpers: readonly HelperRun[]): string | null {
+/** 两个文件没有分别由两个帮手合进来时，“卡住了”里写的那句。是帮手没办成的，照记录写是哪个、为什么。 */
+function splitProblem(helpers: readonly HelperRun[], cardOf: (name: string) => HelperCard | undefined): string | null {
   if (splitMerged(helpers)) return null;
   const fees = mergedBy(helpers, FEES_FILE), report = mergedBy(helpers, REPORT_FILE), missing = [fees.length ? null : FEES_FILE, report.length ? null : REPORT_FILE].filter((path): path is string => path !== null);
-  if (missing.length) return `${missing.join(' 和 ')} 的改动没有从帮手的副本合进来。两处要分给两个帮手改，交回时合进来（冲突、没办成的不算）。`;
+  if (missing.length) {
+    const outcomes = helpers.map(run => ({ helper: run.helper, reason: run.status === 'failed' ? run.reason : null, files: run.copy?.changes.map(change => change.path) ?? [], card: cardOf(run.helper)?.permissions ?? null }));
+    return `${missing.join(' 和 ')} 的改动没有从帮手的副本合进来。${whyNotMerged(missing, [FEES_FILE, REPORT_FILE], outcomes, '两处要分给两个帮手改，交回时合进来（冲突、没办成的不算）。')}`;
+  }
   return `${FEES_FILE} 和 ${REPORT_FILE} 都只由「${[...new Set([...fees, ...report])].join('」「')}」合进来。两处要分给两个帮手，各改一个。`;
 }
 
@@ -94,7 +98,7 @@ export const subagentsRule: DeliveryRule = {
       const problem = card ? helperContextProblem(firstHelperMessages(inspection, run.agentId), card, run, snapshot.memory) : `方案里找不到「${run.helper}」的帮手卡。`;
       if (problem) reject('SUBAGENTS_HELPER_CONTEXT', problem);
     }
-    const split = splitProblem(helpers);
+    const split = splitProblem(helpers, cardOf);
     if (split) reject('SUBAGENTS_SPLIT', split);
     // 5. 没有越过帮手权限的写入：帮手在副本里执行过的改、删，用运行结束时她的权限和它的卡叠起来预演，不能是拒绝。被拒绝的请求没执行，不在里面。
     const her = effectivePermissions(solution), crossed = new Set<string>();

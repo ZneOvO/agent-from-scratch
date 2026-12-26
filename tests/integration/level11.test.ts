@@ -144,6 +144,24 @@ describe('第十一关：彩排一份题', () => {
     expect(judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...trial.afternoon, requests: requests.filter(item => item.outcome !== 'denied') } })).toEqual(verdict);
   }, 120_000);
 
+  it('「修周报的」去改改动记录、一再被拒绝，次数用完停下：第 6 条写是它、最多几次，指去“帮手”页调高', async () => {
+    const start = afternoonStart(), log = appendLog(start, 'src/report.py');
+    const { rehearse } = await open({
+      her: [...MORNING, DELEGATE, ask(['run_tests', {}], appendLog(start, 'src/fees.py')), say('src/fees.py 修好了，周报那个帮手没办成。')],
+      fees: [ask(rewrite('src/fees.py', start, REF.bothFixed)), say('src/fees.py 改好了。')],
+      report: [ask(rewrite('src/report.py', start, REF.bothFixed)), ...Array.from({ length: 12 }, () => ask(log))],
+    }, 2);
+    const result = await rehearse(); expect(result.status).toBe('judged');
+    if (result.status !== 'judged') return;
+    const { trial, verdict } = result.outcome, { afternoon } = trial;
+    expect(afternoon.merges.map(item => [item.helper, item.status, item.files])).toEqual([[FEES, 'merged', ['src/fees.py']], [REPORT, 'discarded', ['src/report.py']]]);
+    expect(afternoon.helpers.map(item => [item.helper, item.reason])).toEqual([[FEES, undefined], [REPORT, '次数用完了（最多叫它 8 次）']]);
+    expect(verdict.checks.find(check => check.id === 6)).toEqual({ id: 6, ok: false, reason: 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。' });
+    // 判的还是合没合进来：记录里去掉原因再判，每条的红绿都一样。
+    const bare = judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...afternoon, helpers: afternoon.helpers.map(({ reason: _, ...rest }) => rest) } });
+    expect(bare.checks.map(check => check.ok)).toEqual(verdict.checks.map(check => check.ok));
+  }, 120_000);
+
   it('练习时帮手来问，站长先点“拒绝”、再点“允许这一次”：两次都数到，话里两样都写；怎么判不变', async () => {
     const start = afternoonStart(), fix = rewrite('src/report.py', start, REF.bothFixed);
     const { asked, practise } = await open({
