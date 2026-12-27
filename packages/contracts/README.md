@@ -73,7 +73,7 @@
 - **派件程序**（`project.ts`）：路径只认项目里的相对路径，`./` 和多余的斜杠去掉，`..` 走出项目、以 `/`、`\`、`~` 或盘符开头的都算项目外。`read_file` 一次最多 200 行，每行前面是“行号 | ”。`edit_file` 只换唯一的一段，换完的文件最多 64 000 个字符。测试输出给模型最多 2 000 字，超了留头尾。结果回传给模型时只有那一段话（`projectToolResult`）；除了 `PROJECT_UNAVAILABLE`，错误都回传给模型，运行继续。权限的两种错误见下一条。
 - **门禁**（`permissions.ts`）：三层照顺序判断：平台边界（项目外一律拒绝，交给项目工具自己报 `OUTSIDE_PROJECT`）→ 规则 → 档位。几条规则同时命中，拒绝 > 询问 > 允许；拒绝在哪一档都管用。规则最多 20 条，文件写一个路径、`目录/**` 或 `**`，最多 200 个字符。默认“完全放行”、没有规则。“以后都允许”加的规则是“这种工具 · 这个文件 → 允许”；询问是规则要问的，不给“以后都允许”。拒绝回给模型 `PERMISSION_DENIED`，站长点了拒绝回 `USER_DENIED`，都是能改的错误，运行继续。权限策略没接到 Tool Use 上时，只有平台边界管用。权限体检试四件：改、删 `tests/test_station.py` 和删 `data/parcels.csv` 必须是拒绝或询问，改 `src/fees.py` 必须是允许或询问。
 - **Skill**（`skill.ts`）：名称 1–64 个字符，只用小写字母、数字和连字符；用途 1–1 024 个字符；正文最多 3 000 字；可用列表最多 4 份。名称和用途照 Agent Skills 规范，后两个是课程自己定的。清单的写法是固定的：一句开头，后面每份一行“`- 名称：用途`”，没有正文；可用列表是空的就什么都不写。`read_skill` 读到的结果回传给模型时只有名称和正文（`tool-loop.ts` 的 `projectToolResult`）；名称不对（`SKILL_NOT_FOUND`）和正文读不出（`SKILL_UNREADABLE`）是能改的错误，回传给模型，运行继续（`toolFailureDisposition`）。
-- **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
+- **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.75，其余 0.3），只用来划分近期内容和显示“约”。
 - **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。
 - **`EvaluationRuleSchema`**：N 次 M 过，`trials` 1–10，`requiredSuccesses` 不超过它。
 - **消息有多长**（`measureContextCodePoints`）：思考不算。它多长由型号和强度决定，学习者管不了，算进去会话很快就用不了。

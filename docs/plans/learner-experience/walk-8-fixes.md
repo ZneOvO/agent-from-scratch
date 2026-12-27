@@ -1,6 +1,22 @@
 # 第八轮走查：定下来要改的
 
-状态：**派下去改了**（2026-12-27）。一共 17 条，负责人看过：第 14 条换了地方提，其余都按建议改。
+状态：**17 条都改好、合进 main 了**（2026-12-27）。负责人看过：第 14 条换了地方提，其余都按建议改。
+
+| 节 | PR |
+| --- | --- |
+| 一、画布和前四关 | [ZneOvO/agent-from-scratch#213](https://github.com/ZneOvO/agent-from-scratch/pull/213) |
+| 二、第五、六关 | [ZneOvO/agent-from-scratch#214](https://github.com/ZneOvO/agent-from-scratch/pull/214) |
+| 三、第七、八关 | [ZneOvO/agent-from-scratch#211](https://github.com/ZneOvO/agent-from-scratch/pull/211) |
+| 四、第九、十关 | [ZneOvO/agent-from-scratch#215](https://github.com/ZneOvO/agent-from-scratch/pull/215) |
+| 五、第十一关 | [ZneOvO/agent-from-scratch#216](https://github.com/ZneOvO/agent-from-scratch/pull/216) |
+
+合完在 main 的 `f12ee4c8` 上跑了整套：单元测试 3527 条、端到端 68 条，全过。又打了一个包，照清单重看十一关的演示：第 1 到 16 条都对上了（第 9 条是端到端测试量的），小毛病看了大半，剩下的靠测试看着。正式模式只有测试查过，没有用真的模型再跑。
+
+改的时候多了三件事：
+
+- 第十一关项目页有和第 1 条一样的误报，负责人同意，一起改了。
+- 第 13 条照“卡片都露着就不动”做，线会有一截藏到右边引导底下，两头的卡都还露着。窗口缩小再放大，画布停在小的样子，点“整理”或“适配”就回来。
+- “各占多少”以前按字数分，工具定义全是英文，占得多的那次，别的部分就被少分。改成按课程自己估的 token 分，同一样东西前后几次一样了。
 
 清单带截图，在本机桌面 `体验走查\第八轮\问题清单.html`，编号和这里一样。十一段演示录像在同一个文件夹。文件和行号照 `c6c465b3` 记的。
 
