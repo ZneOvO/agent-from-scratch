@@ -2,17 +2,19 @@
 // 左边帮手卡列表和“同时几个”，右边编辑一张卡；下面是三列的预演和“看帮手怎么干活”。预演不调用模型，不花钱。
 // “同时几个”和卡都要点“保存”才写进方案，按钮钉在最底下，一次全存。加进来写好的卡、删掉一张是当场算数的。
 // 第一张卡学习者自己写，旁边有能照着抄的；后面几张点一下加进来（later-levels-spec.md 第十关，访谈第 60 条）。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_LIMITS, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { HelperCard, PermissionEffect, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
 import type { RosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
 import { looserThanHer } from '../../../../../../packages/levels/src/roster-settings';
+import { bringIntoView } from '../../../ui/Coach';
+import { motionReduced } from '../../../ui/motion';
+import type { AskLine, PreviewAsk } from '../help-asks';
 import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewFiles } from '../level-09/permissions-view';
 import type { RuleDraft } from '../level-09/permissions-view';
 import { cardUnsaved, helpersUnsaved, NO_EDITS, savedRoster, shownCard, shownConcurrency, shownDraft, withCardEdit, withConcurrencyEdit, withoutCard } from './helper-edits';
 import type { HelperEdits } from './helper-edits';
-import { onPreviewAsk } from '../level-11/preview-ask';
 import { callsText, HELPER_LOOP, keyOptions, LOOSER_NOTE, STACK_NOTE, stackedPreview, UNPLACED_NOTE, UNSAVED_NOTE, withExamples } from './helpers-view';
 import type { HelperDraft } from './helpers-view';
 import '../level-09/permissions-panel.css';
@@ -39,6 +41,8 @@ export interface HelpersPanelProps {
   onChange(roster: Roster): void | Promise<void>;
   /** 预演显示了一件：哪个帮手、哪样工具、哪个文件，最后怎样。引导拿它判断“预演过，结果是拒绝”。 */
   onPreview?(shown: PreviewShown): void;
+  /** 演示里“帮我做这一步”替他预演时，说一声要选哪一件。 */
+  previewAsks?: AskLine<PreviewAsk>;
   /** 第十一关：预演上多一个“没人在旁边”开关。 */
   unattendedSwitch?: boolean;
   /** 第十一关：预演下面再放的一块（“没人在旁边那组”）。 */
@@ -65,7 +69,7 @@ function CardSample({ card }: { card: HelperCard }) {
   </div>;
 }
 export interface PreviewShown { readonly card: HelperCard; readonly tool: ProjectTool; readonly path: string; readonly effect: PermissionEffect | 'none'; readonly unattended?: boolean }
-export function HelpersPanel({ placement, her, files, examples, sample, locked, edits, onEdit, onChange, onPreview, unattendedSwitch, below }: HelpersPanelProps) {
+export function HelpersPanel({ placement, her, files, examples, sample, locked, edits, onEdit, onChange, onPreview, previewAsks, unattendedSwitch, below }: HelpersPanelProps) {
   const { roster } = placement, editable = placement.nodeId !== null && !locked;
   const at = shownCard(roster, edits), draft = shownDraft(roster, edits, at), unsaved = helpersUnsaved(roster, edits), title = at === null ? '新的帮手卡' : `帮手卡「${at}」`;
   const [problems, setProblems] = useState<string[]>([]), [saved, setSaved] = useState(false);
@@ -141,7 +145,7 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
       </section>
     </div>
 
-    <HelperPreview roster={roster} her={her} files={files} {...onPreview ? { onPreview } : {}} {...unattendedSwitch ? { unattendedSwitch } : {}} />
+    <HelperPreview roster={roster} her={her} files={files} {...onPreview ? { onPreview } : {}} {...previewAsks ? { previewAsks } : {}} {...unattendedSwitch ? { unattendedSwitch } : {}} />
     {below}
 
     <details className="helpers-loop"><summary>看帮手怎么干活</summary>
@@ -162,17 +166,23 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
 
 const CUSTOM = '__custom';
 /** 三列预演：选一个帮手、一样工具、一个文件，看她的权限、帮手的权限、最后。 */
-function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { roster: Roster; her: PermissionSettings | null; files: readonly string[]; onPreview?(shown: PreviewShown): void; unattendedSwitch?: boolean }) {
+function HelperPreview({ roster, her, files, onPreview, previewAsks, unattendedSwitch }: { roster: Roster; her: PermissionSettings | null; files: readonly string[]; onPreview?(shown: PreviewShown): void; previewAsks?: AskLine<PreviewAsk>; unattendedSwitch?: boolean }) {
   const [unattended, setUnattended] = useState(false);
   const [name, setName] = useState(roster.helpers[0]?.name ?? '');
   const card = roster.helpers.find(item => item.name === name) ?? roster.helpers[0];
   const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
   const preview = useMemo(() => card ? stackedPreview(her, card, tool, path, unattended) : null, [her, card, tool, path, unattended]);
-  // 演示里点了“帮我做这一步”：要试的那一件替他选上、勾上，下面的表跟着变。只有第十一关这样，别的关的预演不听。
-  useEffect(() => unattendedSwitch ? onPreviewAsk(ask => { setName(ask.helper); setTool(ask.tool); setFile(files.includes(ask.path) ? ask.path : CUSTOM); setCustom(ask.path); setUnattended(ask.unattended); }) : undefined, [unattendedSwitch, files]);
+  // 演示里点了“帮我做这一步”：要试的那一件替他选上、勾上，下面的表跟着变，露在外面。
+  const whole = useRef<HTMLElement>(null);
+  useEffect(() => previewAsks?.listen(ask => {
+    const listed = previewFiles(files).some(item => item.value === ask.path);
+    if (ask.helper !== undefined) setName(ask.helper);
+    setTool(ask.tool); setFile(listed ? ask.path : CUSTOM); if (!listed) setCustom(ask.path); setUnattended(ask.unattended);
+    if (whole.current) bringIntoView(whole.current, !motionReduced());
+  }), [previewAsks, files]);
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
-  return <section data-look="preview" aria-labelledby="helper-preview">
+  return <section ref={whole} data-look="preview" aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
     <p className="permission-note">选一个帮手、一件事，马上看两边的权限各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限策略还没接上，她那边只有平台边界。' : ''}</p>
     {!card ? <p className="permission-note">先存一张帮手卡。</p> : <>

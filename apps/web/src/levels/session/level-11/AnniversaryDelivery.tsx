@@ -1,7 +1,10 @@
 // 第十一关的交付页：评测说明（开始前看）；三份题一份一行，点开是那份每次尝试的上午、下午两次运行和判定八条；中途可以停。
 // 一轮怎么跑由调用的地方接（packages/evaluation 的 runAnniversaryRound），这里只显示记录、发出开始和停的请求。细案第八节“交付页”。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryVerdict, RoundAttempt } from '@agent-learning/contracts';
+import { bringIntoView } from '../../../ui/Coach';
+import { motionReduced } from '../../../ui/motion';
+import type { AskLine } from '../help-asks';
 import { attemptRuns, attemptTitle, checkRows, deliveryRules, HIDDEN_SET_NOTE, revealedSet, roundSummary, runLine, setRows, START_NOTE } from './delivery-view';
 import type { SetRow } from './delivery-view';
 import './delivery.css';
@@ -17,6 +20,8 @@ export interface AnniversaryDeliveryProps {
   onStop: () => void;
   /** 有结果的一份，点开看过它的记录。轮到引导那一步才记得上，所以看过以后每次画都说一遍。 */
   onRead?: () => void;
+  /** 演示里“帮我做这一步”说一声：点开第一份有结果的。 */
+  recordAsks?: AskLine<void>;
   /** 跑着的那份已经叫了几次模型：还没记进 round，只加在“已经叫了几次”那个数上。 */
   unrecorded?: number;
   /** 开始按钮下面多说的一句（演示里说成绩不记）。 */
@@ -46,11 +51,17 @@ function Row({ row, set, onOpen }: { row: SetRow; set: AnniversarySet; onOpen: (
   </details>;
 }
 
-export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onRead, unrecorded, note }: AnniversaryDeliveryProps) {
+export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onRead, recordAsks, unrecorded, note }: AnniversaryDeliveryProps) {
   const rows = setRows(round, sets), running = round?.status === 'running';
   // 看过记录的是哪一轮。在跑的那份是页面自己展开的，还没有结果，不算。
   const [read, setRead] = useState<string | null>(null), readNow = !!round && read === round.roundId;
   useEffect(() => { if (readNow) onRead?.(); });
+  // 替他点开：真的展开那一行，展开了走下面的 onOpen，和自己点开的一样算看过。别的几行不动。
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => recordAsks?.listen(() => {
+    const row = list.current?.querySelector<HTMLDetailsElement>('.delivery-row[data-status="success"], .delivery-row[data-status="failure"]');
+    if (row) { row.open = true; bringIntoView(row, !motionReduced()); }
+  }), [recordAsks]);
   return <section className="anniversary-delivery" aria-label="交付">
     <details className="delivery-rules" data-look="rules" open={!round || undefined}>
       <summary>评测说明（开始前看）</summary>
@@ -63,6 +74,6 @@ export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onR
     {note && <p className="delivery-note">{note}</p>}
     <p className="delivery-summary" role="status" data-conclusion={round?.conclusion ?? round?.status ?? 'none'}>{roundSummary(round, sets, unrecorded)}</p>
     {running && <p className="delivery-note">评测时接线页、帮手页、权限页只能看不能改。</p>}
-    <div className="delivery-rows">{rows.map(row => <Row key={row.setId} row={row} set={sets[row.setId]} onOpen={() => { if (round && (row.status === 'success' || row.status === 'failure')) setRead(round.roundId); }} />)}</div>
+    <div ref={list} className="delivery-rows">{rows.map(row => <Row key={row.setId} row={row} set={sets[row.setId]} onOpen={() => { if (round && (row.status === 'success' || row.status === 'failure')) setRead(round.roundId); }} />)}</div>
   </section>;
 }

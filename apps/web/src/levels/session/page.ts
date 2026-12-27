@@ -21,6 +21,7 @@ import type { Trial } from '../guide/trials';
 import type { SessionCompare, SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
 import type { ChatRules } from './page/chat-items';
 import type { SessionOutput } from './presentation';
+import type { AskLine } from './help-asks';
 
 /** 一轮的名字和要做的事。有任务表的关只用这几样，别的都在引导里。 */
 export interface RoundSummary {
@@ -136,6 +137,8 @@ export interface AnniversaryHost {
   /** 评测途中再问：方案、模型还是不是开始时那样。 */
   lockNow(locked: RoundLock): RoundLock;
   look(sight: SessionSight): void;
+  /** 演示里“帮我做这一步”叫交付页点开一份记录：交付页听着。 */
+  readonly recordAsks: AskLine<void>;
   go(page: SessionPage): void;
   /** 做一件事：出错时在页面上写一句。 */
   act(work: () => Promise<void>): void;
