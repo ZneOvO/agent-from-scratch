@@ -20,7 +20,8 @@ import { createSessionProject } from '../src/local-backend/session-project';
 import { sessionHelp } from '../src/levels/session/help';
 import { enableDelegate, fillHelpers, fullConcurrency, readerCalls, withReaderCalls } from '../src/levels/session/help';
 import { levelTenGuide } from '../src/levels/session/level-10/tasks';
-import { introSeen, shortTrialSeen, stopSaid } from '../src/levels/session/level-10/records';
+import { herHand } from '../src/levels/session/level-10/hands';
+import { BOOK_TOKENS, introSeen, shortTrialSeen, stopSaid } from '../src/levels/session/level-10/records';
 import { exactSolution } from '../src/levels/session/presentation';
 import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
 import { ProjectStore } from '../src/workspace/project-store';
@@ -92,6 +93,8 @@ describe('演示回放：第十关', () => {
     expect(alone.report.status).toBe('failed'); expect(alone.report.diagnostics.map(item => item.code)).toContain('CONTEXT_WINDOW_EXCEEDED');
     expect(h.requests.at(-1)!.messages.filter(message => message.role === 'tool')).toHaveLength(3);
     expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。自动压缩没赶上：它看的是上一次递给她多少，那时才 14,523 token，没到 16,000 的线；第 3 本一进来就超了。就算压缩，“提了几次”也会数不清。');
+    // 引导里写的“一本约多少”，和“她手里的东西”里一本书那一段是同一个数。
+    const books = herHand(archives(), { agentSessionId: current().session.agentSessionId, runId: alone.runId })!.pieces.flatMap(piece => piece.kind === 'book' ? [piece.tokens] : []); expect(books).toHaveLength(3); expect(Math.round(books.reduce((total, tokens) => total + tokens, 0) / books.length / 100) * 100).toBe(BOOK_TOKENS);
 
     // 任务 1：帮手页写一张「读书的」，工具定义里加上“派发子代理”，三本派出去，一个一个读。
     let solution = level.advance(start, 1);
@@ -111,7 +114,7 @@ describe('演示回放：第十关', () => {
     expect(firsts.length).toBeGreaterThanOrEqual(3);
     for (const request of firsts) expect(JSON.stringify(request.messages)).not.toContain('总站要年终复盘');
 
-    // 任务 2：“同时几个”改成 3，三个帮手一起干活。
+    // 任务 2：“同时几个”改成 3，三张单子一起干。
     solution = fullConcurrency(solution);
     const together = await run(solution, BOOKS, '一起派出去');
     expect(together.report.status).toBe('completed'); expect(ranTogether(together.report.helpers ?? [])).toBe(true); expect(practised(2)).toBe(true);

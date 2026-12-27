@@ -16,7 +16,7 @@ import { carriedRepairs } from '../wiring-steps';
 import { archiveOf, snapshotOf, startedFrom } from '../level-09/records';
 import { ROUND_COPY } from './copy';
 import {
-  allDone, cardTrouble, helpersKeptSaid, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
+  allDone, BOOK_TOKENS, cardTrouble, helpersKeptSaid, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopMissed, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
 } from './records';
 import { delegateDeclaration } from './SubagentsLesson';
 
@@ -105,7 +105,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       // 跑过就算完。导入时还没有帮手，第 1 轮的判定不会把它算上。
       complete: now => tried(now, ALONE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
-        { id: 'books', text: '打开一本意见簿看看', hint: '一本约 6,800 token，她的上下文最多 20,000。', look: 'books' },
+        { id: 'books', text: '打开一本意见簿看看', hint: `一本约 ${BOOK_TOKENS.toLocaleString('en-US')} token，她的上下文最多 20,000。`, look: 'books' },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', help: FRESH, trial: { key: ALONE, letter: BOOKS } },
         { id: 'context', text: '看看这次发给模型的消息', hint: '', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
       ],
@@ -130,7 +130,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       title: '一起派出去', stamp: '分头去读', round: 2, opens: [], page: 'helpers',
       // “任务 1 那次”：最近一次有帮手办完、帮手没有一起干活的。
       compare: { before: '任务 1 那次', after: '这次', runs: now => ({ before: lastRun(now, (archive, runId) => hired(archive, runId) && !together(archive, runId)), after: lastRun(now, together) }) },
-      teach: '三本书互不相干，可以同时读。“同时几个”改成 3，最多三个帮手一起干活。\n她在一次回复里写三张派活单，平台一起派出去；三个都交回了，才把结果一起交给她。这叫并行。\n用的时间看最慢的那个。三个帮手的上下文还是分开的，谁也看不到谁读的书。',
+      teach: '三本书互不相干，可以同时读。“同时几个”改成 3，最多三张单子一起干。\n她在一次回复里写三张派活单，都给「读书的」，平台一起派出去。三张都交回了，才把结果一起交给她。这叫并行。\n用的时间看最慢的那张。「读书的」派了三次，每次的上下文都是分开的，这一次看不到那一次读的书。',
       learned: '一次回复里派出去的帮手同时干，各干各的。等齐了她再往下走，用的时间看最慢的那个。',
       steps: [
         { id: 'concurrency', text: '到“帮手”页，把“同时几个”改成 3，保存', hint: '', go: 'helpers', help: { does: 'concurrency' }, done: now => roster(now)?.concurrency === SUBAGENT_LIMITS.maxConcurrency },
@@ -140,7 +140,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           saidNow: now => { const run = found(now, lastRun(now, together)); return run ? togetherRunSaid(run.report, found(now, lastRun(now, (archive, runId) => hired(archive, runId) && !together(archive, runId)))?.report ?? null) : null; },
           done: now => practisedByAll(now, 2),
         },
-        { id: 'timeline', text: '看看时间线', hint: '', go: 'sessions', look: 'timeline', bubble: { at: 'timeline', title: '几个帮手，各干了多久', lines: ['横线上下叠着，就是同时在干。', '点名字，能看这个帮手做了什么。'] } },
+        { id: 'timeline', text: '看看时间线', hint: '', go: 'sessions', look: 'timeline', bubble: { at: 'timeline', title: '派了几次，各干了多久', lines: ['横线上下叠着，就是同时在干。', '点名字，能看这一次做了什么。'] } },
         { id: 'compare', text: '和任务 1 那次比一比', hint: '', go: 'sessions', look: 'compare' },
       ],
     },
@@ -151,13 +151,14 @@ export const levelTenGuide: SessionGuidedLevel = {
       seenNow: now => { const run = found(now, trialRun(now, SHORT)); return run ? shortTrialSeen(run.archive, run.report) : null; },
       learned: '帮手没办成，平台照实交回原因。想管住一个帮手，就给它写上最多几次。停下她，帮手一起停。',
       steps: [
-        { id: 'calls', text: '到“帮手”页，把「读书的」的“最多叫它几次”改成 1，保存', hint: '读一本书至少要叫两次模型：一次要书，一次写结果。', go: 'helpers', help: { does: 'calls', calls: 1 }, done: now => tried(now, SHORT) || readerCallsNow(now)?.limit === 1 },
+        { id: 'calls', text: '到“帮手”页，把「读书的」的“最多叫它几次”改成 1，保存', hint: '读一本书至少要叫两次模型：一次要书，一次写结果。', go: 'helpers', show: 'calls', help: { does: 'calls', calls: 1 }, done: now => tried(now, SHORT) || readerCallsNow(now)?.limit === 1 },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', help: FRESH, trial: { key: SHORT, letter: URGENT } },
         // 存好了当场打勾，接着才叫他去会话：合成一步的时候，存好了还写着“去帮手”，看着像没存上。
-        { id: 'restore', text: '到“帮手”页，把「读书的」改回不限，保存', hint: '', go: 'helpers', help: { does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }, done: now => !!allDoneRun(now) || tried(now, SHORT) && readerCallsNow(now)?.limit === null },
+        { id: 'restore', text: '到“帮手”页，把「读书的」改回不限，保存', hint: '', go: 'helpers', show: 'calls', help: { does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls }, done: now => !!allDoneRun(now) || tried(now, SHORT) && readerCallsNow(now)?.limit === null },
         { id: 'again', text: '新建一个会话，用示例文字再跑一次', hint: '还是那封信。', go: 'sessions', letter: URGENT, help: { ...FRESH, letter: URGENT }, done: now => !!allDoneRun(now) },
         {
           id: 'stop', text: '新建一个会话再跑一次，帮手干活的时候点“停止”', hint: '看看帮手是不是一起停。', go: 'sessions', letter: URGENT, help: { does: 'stop', fresh: true, letter: URGENT }, trouble: ROUND_COPY[3].help,
+          hintNow: stopMissed,
           saidNow: now => { const stopped = lastStopped(now); return stopped ? stopSaid(stopped.report) : null; },
           done: now => !!lastStopped(now),
         },
@@ -177,7 +178,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           said: '两个帮手改了同一段，平台不知道听谁的，后交回的那个一处也没合进来。这叫合并冲突。\n办法是让两个帮手能改的文件别重叠。',
         },
         { id: 'cards', text: '到“帮手”页，把改程序的两张卡加进来', hint: '「修保管费的」只许改 src/fees.py；「修周报的」只许改 src/report.py，改之前先问您。', go: 'helpers', help: { does: 'helpers' }, done: fixerCards },
-        { id: 'preview', text: '在“帮手”页预演一件：「修保管费的」改 src/report.py', hint: '她的权限放行，帮手的不放行，最后是拒绝。', go: 'helpers', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修保管费的' })] },
+        { id: 'preview', text: '在“帮手”页预演一件：「修保管费的」改 src/report.py', hint: '她的权限放行，帮手的不放行，最后是拒绝。', go: 'helpers', show: 'preview', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修保管费的' })] },
         {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '开跑前会请您先恢复底稿。「修周报的」来问时，您来定。', go: 'sessions', letter: SPLIT, help: FRESH, trouble: ROUND_COPY[4].help,
           // 卡的权限太宽，怎么跑都不算：先说这个。
