@@ -25,6 +25,12 @@ describe('上下文由哪些部分组成', () => {
     const parts = (messages: Message[]) => Object.fromEntries(contextUsage(request(messages, [declaration]), usage(total(messages), 1)).parts.map(part => [part.id, part.tokens]));
     expect(parts(first)).toMatchObject({ system: 8, user: 23 }); expect(parts(later)).toMatchObject({ system: 8, user: 23, toolResult: 300 }); expect(parts(first).tools).toBe(parts(later).tools);
   });
+  it('中文和英文混着，服务商数的和课程估的又不一样：同一段中文，在英文少的和英文多的两次里，分到的数差不多', () => {
+    // 假的服务商：一个汉字 0.62，一个英文字母 0.27。中文那段 400 字，真的是 248。
+    const said: Message = { role: 'user', content: '说'.repeat(400) }, short: Message = { role: 'tool', tool_call_id: 'call-1', content: 'a'.repeat(100) }, long: Message = { role: 'tool', tool_call_id: 'call-1', content: 'a'.repeat(2100) };
+    const chinese = (page: Message, total: number) => contextUsage(request([said, page]), usage(total, 1)).parts.find(part => part.id === 'user')!.tokens;
+    const few = chinese(short, 248 + 27), many = chinese(long, 248 + 567); expect(few).toBeGreaterThan(240); expect(Math.abs(many - few) / few).toBeLessThan(0.1);
+  });
   it('没有内容的部分不列出来', () => {
     expect(contextUsage(request([user]), usage(12, 3)).parts.map(part => part.id)).toEqual(['user']);
     expect(contextUsage(request([{ role: 'user', content: '' }]), usage(4, 3)).parts).toEqual([]);
