@@ -9,7 +9,7 @@ import { demoGraph } from '../../demo/graphs';
 import { gatherModules } from '../../editor/modules';
 import { defaultConfig } from '../../editor/sharedcanvas';
 import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
-import { GUIDE_START, flows, guideView, nextWire, pickNode, portLevel, stepWire, taskCount, taskName, wired } from './guide';
+import { GUIDE_START, STRIP_HINT, flows, guideView, nextWire, pickNode, portLevel, stepWire, taskCount, taskName, wired } from './guide';
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
@@ -133,6 +133,18 @@ it('导入带着第三关的两根执行线：断了一根，先接回去再跑�
   // 讲过的那张卡，没看过的人在接执行线那一步补弹一次；这一步说清第三关那两根不用删。
   const chain = four.tasks[1]!.steps.find(step => step.id === 'chain-loop')!; expect(chain.card).toBe('wires'); expect(chain.lead).toContain('第三关接的那两根会自动换掉');
   expect(four.tasks.flatMap(task => task.steps).filter(step => step.card)).toHaveLength(1);
+});
+
+it('第四关第 9 步“接执行线”：标题写一共几根，提示和顶条上写接了几根，接一根变一次；接完就过', () => {
+  let situation = now(demoGraph('call-tools')); for (const task of [1, 2]) [situation] = walk(task, { ...situation, passed: false, seen: [] });
+  let graph: CanvasGraph = { ...situation.graph, edges: situation.graph.edges.filter(edge => edge.kind !== 'control') };
+  const current = () => { const view = guideView(four, at(2), now(graph)); return { index: view.at, step: view.steps[view.at]!.step }; };
+  for (let joined = 0; joined < LOOP_CHAIN.length; joined++) {
+    const { index, step } = current(), count = `接了 ${joined} 根，还差 ${6 - joined} 根。`; expect([index, step.text]).toEqual([8, '接执行线，一共 6 根']);
+    expect(step.hint.startsWith(`${count}她说完一段，就更新一次`)).toBe(true); expect(step.brief).toBe(`${count}照着发亮的那一根接，一次接一根。`); expect(step.brief!.length).toBeLessThanOrEqual(STRIP_HINT);
+    graph = connect(graph, stepWire(step, graph)!);
+  }
+  expect(current().step.id).toBe('chain-repeat');
 });
 
 it('两张“更新本轮上下文”分得清：接串了不打勾，只亮说的那一张', () => {

@@ -20,6 +20,8 @@ export interface CoachBubbleProps {
   close?(): void;
   /** 学习者自己点开的，焦点放到写了 data-autofocus 的按钮上。自动出来的不抢焦点，免得打断正在填的人。 */
   focus?: boolean;
+  /** 先放在它上面：指着横着一排按钮里的一个时用（coach-place.ts）。 */
+  above?: boolean;
 }
 
 /** 看得见才指：藏在别的标签页里、被展开的引导盖住、上面开着别的弹窗，都算看不见。
@@ -49,9 +51,9 @@ export function bringIntoView(element: Element, smooth = false): void {
  * 贴着某一栏的小气泡（docs/plans/browser-only/guide-popups-spec.md 第二节）：介绍这一栏，或者叫人看这一处。
  * 不挡页面，开着时照样能填。被指着的那一块描上边。画在 body 上；那一栏在模态弹窗里时，画在那个弹窗里，不然点不到。
  */
-export function CoachBubble({ target, kicker, title, lines, more, children, close, focus = false }: CoachBubbleProps) {
-  const bubble = useRef<HTMLDivElement>(null), latest = useRef({ target, close }), tick = useRef(() => {});
-  latest.current = { target, close };
+export function CoachBubble({ target, kicker, title, lines, more, children, close, focus = false, above = false }: CoachBubbleProps) {
+  const bubble = useRef<HTMLDivElement>(null), latest = useRef({ target, close, above }), tick = useRef(() => {});
+  latest.current = { target, close, above };
   const [place, setPlace] = useState<(CoachPlace & { host: Element }) | null>(null), visible = useRef(false); visible.current = place !== null;
   useLayoutEffect(() => {
     let frame = 0, lit: Element | null = null, panel: Element | null = null, last = '', host: Element | null = null;
@@ -65,7 +67,7 @@ export function CoachBubble({ target, kicker, title, lines, more, children, clos
       const found = latest.current.target(), element = shown(found) ? found : null;
       light(element);
       if (!element) { if (last) { last = ''; host = null; setPlace(null); } return; }
-      const whole = element.getBoundingClientRect(), next = placeCoach(panel ? clipBox(whole, panel.getBoundingClientRect()) : whole, { width: bubble.current?.offsetWidth ?? 0, height: bubble.current?.offsetHeight ?? 0 }, { width: window.innerWidth, height: window.innerHeight });
+      const whole = element.getBoundingClientRect(), next = placeCoach(panel ? clipBox(whole, panel.getBoundingClientRect()) : whole, { width: bubble.current?.offsetWidth ?? 0, height: bubble.current?.offsetHeight ?? 0 }, { width: window.innerWidth, height: window.innerHeight }, latest.current.above);
       const at = element.closest('dialog[open]') ?? document.body, key = JSON.stringify(next);
       if (key !== last || at !== host) { last = key; host = at; setPlace({ ...next, host: at }); }
     };

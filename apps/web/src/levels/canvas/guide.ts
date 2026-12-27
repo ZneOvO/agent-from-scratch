@@ -102,6 +102,10 @@ export interface GuideStep {
   readonly look?: GuideLook;
   /** 设置里要填的那一栏，打开了就贴着它提醒一句。填好了自己收起来，不算步骤做没做到。 */
   readonly tip?: GuideTip;
+  /** 走到这一步，顺便提一句画布上的一个按钮。不算步骤，不点也能往下走；这个浏览器里只提一回，以前点过那个按钮的不提。 */
+  readonly aside?: GuideAside;
+  /** 一步里要接好几根线时，写接了几根。放在提示和 brief 的最前面，接一根变一次。 */
+  tally?(now: GuideSituation): string;
   /** 只是看一眼的一步，不看也行（第一关最后一封信）。先照现在的样子跑一次的，不给跳过。 */
   readonly skip?: { readonly label: string; readonly does: GuideAction };
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
@@ -140,10 +144,17 @@ export interface GuideTip {
   /** 这一栏已经填好了。 */
   filled(element: Element, staff: string): boolean;
 }
+export interface GuideAside {
+  /** 点过那个按钮，就记在这个名下（../../ui/coach-tour.ts）。提过没有另记一笔。 */
+  readonly id: string;
+  /** 在工作台里指着哪个按钮：CSS 选择器。 */
+  readonly at: string;
+  readonly title: string; readonly lines: readonly string[];
+}
 /** “本轮详情”那一页里的东西。配置页也留在页面上，只是藏着，所以要写清是哪一页。 */
 export const LATEST = '.detail-body:not([hidden]) ';
-/** 发给模型的消息；模型的回复里提出的工具请求。 */
-export const SENT = `${LATEST}.detail-messages`, ASKED = `${LATEST}.detail-messages:last-of-type .detail-tool-request`;
+/** 发给模型的消息；模型的回复里提出工具请求的那一条，连上面的“模型”两个字一起，只圈请求那一行会压着它。 */
+export const SENT = `${LATEST}.detail-messages`, ASKED = `${LATEST}.detail-messages:last-of-type > li:has(.detail-tool-request)`;
 /** 顶条上的提示最多几个字，再长两行放不下。 */
 export const STRIP_HINT = 42;
 /** 引导卡里从运行记录摘出来的一段：原样引的一段话，或者并排的几行，下面接几句讲解。 */
@@ -312,6 +323,11 @@ export function portLevel(level: Pick<GuidedLevel, 'newPorts' | 'controlsFrom'>,
 function swappedStep({ action: _done, brief: _brief, ...step }: GuideStep, { text }: GuestLetter): GuideStep {
   return { ...step, text: '点“运行”，看她怎么答这一封', hint: `新来的信：“${text}”` };
 }
+/** 还没做完的这一步，提示前面写上接了几根。 */
+function tallied(step: GuideStep, now: GuideSituation): GuideStep {
+  const count = step.tally?.(now); if (!count) return step;
+  return { ...step, hint: `${count}${step.hint}`, ...(step.brief ? { brief: `${count}${step.brief}` } : {}) };
+}
 /** 先跑的那次没跑成（连不上、断了、自己停了）：不给跳过，就在这一步上说清那次不算，再点一次。 */
 export const TRY_AGAIN = '刚才那次没跑成，不算。再点一次“运行”。';
 /** 给现在这一步换上“没跑成，再点一次”。letter 是没跑成的那次用的信：不是这一步要跑的那封就不说。 */
@@ -327,7 +343,7 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   const helps = task.steps.map(step => moduleHelp(step.help));
   const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => {
     const module = helps[index], done = index <= ran || step.done(now) || !!module && moduleGone(module, helps, moduleSight(now)), letter = !done && step.action?.does === 'letter' && step.trial?.letter?.text === now.letter ? step.trial?.letter : undefined;
-    return { step: letter ? swappedStep(step, letter) : step, done, note: done ? step.note?.(now) ?? null : null, ...(letter ? { swapped: true } : {}) };
+    return { step: letter ? swappedStep(step, letter) : done ? step : tallied(step, now), done, note: done ? step.note?.(now) ?? null : null, ...(letter ? { swapped: true } : {}) };
   })];
   const letter = task.steps.find(step => step.action?.does === 'letter' && step.trial?.letter?.text === now.letter)?.trial?.letter ?? task.letter;
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));

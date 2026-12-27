@@ -17,6 +17,10 @@ it('内容比面板长、滚走了一截，只对着露出来的那一截；全�
   expect(clipBox(long, panel)).toMatchObject({ left: 1560, top: 330, bottom: 800, height: 470 }); expect(placeCoach(clipBox(long, panel), bubble, view)).toEqual({ side: 'left', left: 1222, top: 322, arrow: 182 });
   expect(clipBox(at(1560, 400), panel)).toEqual(at(1560, 400)); expect(clipBox(at(1560, 0), panel)).toMatchObject({ top: 330, height: 0 });
 });
+it('指着工具条里的一个按钮：先放上面，往左伸，不盖住它前面的几个；上面放不下，照旧', () => {
+  expect(placeCoach(at(895, 1025, 62, 36), bubble, view, true)).toEqual({ side: 'above', left: 637, top: 807, arrow: 289 }); expect(placeCoach(at(895, 1025, 62, 36), bubble, view)).toMatchObject({ side: 'left' });
+  expect(placeCoach(at(895, 100, 62, 36), bubble, view, true)).toMatchObject({ side: 'left' });
+});
 it('左边放不下就放下面，下面也放不下放上面', () => {
   expect(placeCoach(at(40, 300), bubble, { width: 700, height: 900 })).toEqual({ side: 'below', left: 40, top: 378, arrow: 158 });
   expect(placeCoach(at(40, 800), bubble, { width: 700, height: 900 })).toMatchObject({ side: 'above', left: 40, top: 582 });

@@ -19,3 +19,6 @@
 .coach-bubble .coach-skip:hover { background:none; color:var(--ink); text-decoration:underline; }
 /* 正被指着的那一栏。 */
 [data-coached] { outline:2px solid var(--accent); outline-offset:6px; border-radius:var(--radius-sm); }
+/* 挨着别的东西的收紧一点：一条消息上面就是“模型的回复”，工具条里左右都是按钮。 */
+.detail-messages > li[data-coached] { outline-offset:3px; }
+.canvas-arrange[data-coached] { outline-offset:1px; }

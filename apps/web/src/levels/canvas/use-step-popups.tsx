@@ -1,4 +1,4 @@
-// 步骤上的弹窗（docs/plans/browser-only/guide-popups-spec.md）：讲概念的卡片、“看这里”的气泡、要填的那一栏旁边的提醒、演示里替人写进组件以后的一句反馈。
+// 步骤上的弹窗（docs/plans/browser-only/guide-popups-spec.md）：讲概念的卡片、“看这里”的气泡、要填的那一栏旁边的提醒、顺便提一句的气泡、演示里替人写进组件以后的一句反馈。
 // 步骤里写了什么由 guide.ts 定，这里只管开和关。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -7,12 +7,16 @@ import { CoachBubble } from '../../ui/Coach';
 import { coachSeen, markCoachSeen } from '../../ui/coach-tour';
 import { ConceptCard } from '../guide/ConceptCard';
 import { LATEST } from './guide';
-import type { GuideCard, GuideLook, GuideStep, GuideTip } from './guide';
+import type { GuideAside, GuideCard, GuideLook, GuideStep, GuideTip } from './guide';
 
 export interface StepPopupsInput {
   step: GuideStep | undefined;
   /** 没在运行，也没有别的弹窗。 */
   ready: boolean;
+  /** 正在运行。顺便提的那一句，点了“运行”就算提过了。 */
+  running?: boolean;
+  /** 正在模块里面。顺便提的那一句等回到外面再说。 */
+  inside?: boolean;
   root: RefObject<HTMLElement | null>;
   /** 要看的那块东西开着没有。unread 是开着，可是这次的记录没读到。 */
   shown: 'ready' | 'unread' | null;
@@ -34,14 +38,14 @@ export interface StepPopups {
   /** 要看的已经摆在眼前，就差点“看完了”。没到这一步是 null。 */
   read: (() => void) | null;
 }
-export function useStepPopups({ step, ready, root, shown, turn, staff, record = null, seen }: StepPopupsInput): StepPopups {
+export function useStepPopups({ step, ready, running = false, inside = false, root, shown, turn, staff, record = null, seen }: StepPopupsInput): StepPopups {
   // 卡片讲的是概念，演示和正式模式看过一次就够，记在同一份里。
   const [asked, setAsked] = useState<GuideCard | null>(null), [, setClosed] = useState(0), due = step?.card && !coachSeen(`card-${step.card}`, false) ? step.card : null;
   const card = ready ? asked ?? due : null, look = ready && !card && shown ? step?.look : undefined, tip = ready && !card ? step?.tip : undefined;
   // 看过没有记在存储里，关了要自己重画一遍。
   const close = () => { if (card) markCoachSeen(`card-${card}`, false); setAsked(null); setClosed(count => count + 1); };
   const elsewhere = Boolean(look?.turn && shown === 'ready' && turn !== look.turn), read = look && !elsewhere ? () => seen(look.id) : null;
-  const nothing = look?.nothing?.(record) ?? null;
+  const nothing = look?.nothing?.(record) ?? null, aside = useAside(step?.aside, ready && !card && !inside, running);
   // “帮我做这一步”：要看的还折着，先替他点开；开着了，再按才算看完。
   const readOrUnfold = read && (() => {
     const button = (open: boolean) => look?.unfold && !nothing ? root.current?.querySelector<HTMLElement>(`${look.unfold}[aria-expanded="${open}"]`) : null, folded = button(false);
@@ -53,8 +57,18 @@ export function useStepPopups({ step, ready, root, shown, turn, staff, record = 
       {look && (read ? <LookBubble key={look.id} look={look} root={root} instead={shown === 'unread' ? UNREAD : nothing} read={read} />
         // 还没切到要看的那一次：先叫他去点。指着整排按钮，气泡就在这一排的左边；只指那一个，会盖住它前面的几个。这时不拦 Esc，照旧关详情。
         : <CoachBubble key={`${look.id}-turn`} target={() => root.current?.querySelector(`${LATEST}.detail-activations:has(button:nth-of-type(${look.turn}))`) ?? null} kicker="看这里" title="先点这里" lines={[`切到“第 ${look.turn} 次”。`]} />)}
-      {tip && <TipBubble key={step!.id} tip={tip} root={root} staff={staff} />}</>,
+      {tip && <TipBubble key={step!.id} tip={tip} root={root} staff={staff} />}
+      {aside && <CoachBubble key={aside.said.id} above target={() => root.current?.querySelector(aside.said.at) ?? null} title={aside.said.title} lines={aside.said.lines} close={aside.close}><button type="button" className="primary" onClick={aside.close}>知道了</button></CoachBubble>}</>,
   };
+}
+
+/** 顺便提一句（GuideStep.aside）。一出来就记下提过了，以后不再提；这一回一直留着，直到点了“知道了”、点了那个按钮、点了“运行”，或者去了别的步骤。 */
+function useAside(aside: GuideAside | undefined, ready: boolean, running: boolean): { said: GuideAside; close(): void } | null {
+  const [open, setOpen] = useState<string | null>(null), told = `${aside?.id}-told`;
+  const said = aside && ready && !coachSeen(aside.id, false) && (open === aside.id || !coachSeen(told, false)) ? aside : null;
+  useEffect(() => { if (said && open !== said.id) { markCoachSeen(told, false); setOpen(said.id); } }, [said?.id, open]);
+  useEffect(() => { if (open && (running || aside?.id !== open)) setOpen(null); }, [running, aside?.id, open]);
+  return said && { said, close: () => setOpen(null) };
 }
 
 const UNREAD = { title: '没读到这次的记录', lines: ['可以先往下走。'] };
