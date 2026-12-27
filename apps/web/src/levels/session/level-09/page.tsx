@@ -8,7 +8,7 @@ import {
 import type { SessionLevelPage } from '../page';
 import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { CodingCompareExtra, CodingWorkView, readCodingWorks } from './CodingLesson';
-import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { CHECKED, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { reaction } from './progress';
 import { RESTORE_PROMPT, TASK_DRAFTS } from './tasks';
 
@@ -33,5 +33,5 @@ export const levelNinePage: SessionLevelPage = {
   story: { opening: 'level-09/opening', closing: 'level-09/closing', reaction },
   // 演示里她来问时替他点哪个：只有改 src/ 里的程序允许这一次。改派件记录、删文件、往项目外写，别的不认识的，一律拒绝。
   demoAnswer: ({ kind, path }) => { const file = projectPath(path ?? ''); return kind === 'edit' && file.ok && file.path.startsWith('src/') ? 'once' : 'deny'; },
-  rewards: ['编程工具与权限'], madeIn: '任务 5',
+  rewards: ['编程工具与权限'], madeIn: '任务 5', checked: CHECKED,
 };

@@ -6,7 +6,7 @@ import { PARCELS_FAQ_PROMPT, parseParcelsFaq } from '../../../../../../packages/
 import { isSkillsCard, onlyRun, READ_SKILL_EXAMPLE, readSkillDeclaration, readSkillReady, skillsDefinition, SKILLS_INPUTS, skillsOpened, skillsShelf, withReadSkill } from '../../../../../../packages/levels/src/skills-level';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
-import { FAQ_FORMAT, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { CHECKED, FAQ_FORMAT, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { FaqBody, faqTitle, FaqView, readNoticeCard } from './Faq';
 import { isFaq, nextStep, reaction } from './progress';
 
@@ -36,5 +36,5 @@ export const levelSevenPage: SessionLevelPage = {
   skills: { examples: EXAMPLE_SKILLS, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },
   story: { opening: 'level-07/opening', closing: 'level-07/closing', reaction },
   nextStep,
-  rewards: ['Skill'], madeIn: '任务 3',
+  rewards: ['Skill'], madeIn: '任务 3', checked: CHECKED,
 };

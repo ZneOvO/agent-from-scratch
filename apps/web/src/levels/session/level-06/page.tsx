@@ -5,7 +5,7 @@ import { parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../../../../packages/
 import type { SessionLevelPage, SessionWork } from '../page';
 import { cutAt } from '../page/chat-items';
 import { sessionOutputs } from '../presentation';
-import { GENERAL_HELP, LOOKUP, NOTICE_FORMAT, ROUND_COPY } from './copy';
+import { CHECKED, GENERAL_HELP, LOOKUP, NOTICE_FORMAT, ROUND_COPY } from './copy';
 import { NoticeBody, noticeTitle, NoticeView } from './Notice';
 import { nextStep, reaction } from './progress';
 import { readLabel, runSentence } from './record';
@@ -27,5 +27,5 @@ export const levelSixPage: SessionLevelPage = {
   context: { compactFromRound: 2, compareRound: 3, thresholdFromRound: 4, trials: COMPACTION_TRIALS, checklist: (messages, archive) => keptRequirements(messages, archive ? unreadPieces(archive)[0] ?? null : undefined), readLabel, runSentence },
   story: { opening: 'level-06/opening', closing: 'level-06/closing', reaction },
   nextStep,
-  rewards: ['上下文管理'], madeIn: '任务 5',
+  rewards: ['上下文管理'], madeIn: '任务 5', checked: CHECKED,
 };

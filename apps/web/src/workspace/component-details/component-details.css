@@ -182,6 +182,9 @@
 .detail-messages > li[data-role=assistant] { background: color-mix(in srgb, var(--accent-soft), transparent 30%); }
 .detail-messages > li[data-role=system] { border-style: dashed; }
 .detail-messages .detail-text { margin-top: 4px; font-family: var(--font-ui); }
+.detail-sent-tools { margin-top: 8px; padding: 8px 12px; border: 1px dashed var(--workshop-line); border-radius: 10px; background: var(--workshop-paper); font-size: 13px; overflow-wrap: anywhere; }
+.detail-sent-tools ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.detail-sent-tools li + li { margin-top: 4px; }
 .detail-role { font-size: 12px; font-weight: 600; color: var(--workshop-muted); }
 .detail-tool-request { margin: 4px 0 0; font-size: 13px; }
 .detail-conversation { padding: 12px; border: 1px solid var(--workshop-line); border-radius: var(--radius-lg); background: var(--workshop-node); }

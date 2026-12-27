@@ -18,7 +18,7 @@ import { bookNames, overflowed, reportOf, usedBooksLetter } from './records';
 
 /** 意见簿里的一条。marked：说的是那本提得最多的三件事之一。 */
 export interface HandEntry { readonly who: string; readonly text: string; readonly marked: boolean }
-/** 她手里的一段。tokens 照字数分到的，约数。 */
+/** 她手里的一段。tokens 是照课程估的 token 分到的，约数。 */
 export type HandPiece = { readonly id: string; readonly title: string; readonly tokens: number } & (
   /** 工牌、工具定义、信、她自己说的，合成一段。 */
   | { readonly kind: 'rest' }
@@ -172,7 +172,7 @@ function afterSaid(hand: Hand, helpers: readonly HelperHand[], asked: boolean): 
     ...hand.pieces.some(piece => piece.kind === 'summary') ? ['她手里还有一份压缩过的摘要。'] : [],
     ...failed && done.length ? [`有${again ? few(failed, '次') : `${few(failed, '个')}帮手`}没办成，交回的是原因。`] : []];
 }
-/** 几个帮手各用了多少：差不多就写平均的“约 6,800”，差过一成写“约 4,500 到 6,900”。 */
+/** 几个帮手手里一共多少：差不多就写平均的“约 6,800”，差过一成写“约 4,500 到 6,900”。 */
 function range(values: readonly number[]): string {
   const low = Math.min(...values), high = Math.max(...values), near = (value: number) => formatTokens(Math.round(value / 100) * 100);
   return `约 ${high - low > high / 10 ? `${near(low)} 到 ${near(high)}` : near(sum(values) / values.length)} token`;
@@ -184,7 +184,9 @@ function whereSaid(helpers: readonly HelperHand[], entries: number): Said[] {
   const read = booksOf(holders.flatMap(item => item.hand!.pieces)), size = range(holders.map(item => item.hand!.total)), one = holders.length === 1, each = holders.every(item => item.books.slugs.length === 1 && item.whole);
   // 同一个帮手派了三次，说三次，不说三个帮手。
   const again = repeated(holders.map(item => item.run.helper)), times = holders.length === helpers.length ? `她派了${few(holders.length, '次')}帮手` : `有${few(holders.length, '次')}派的帮手读到了`;
-  const held = one ? `${holders[0]!.name}一个拿着${each ? '一整本' : few(read.slugs.length, '本')}，${size}` : each ? `${again ? `${times}，每次` : '每个帮手'}拿着一整本，${size}` : `${again ? `${times}，` : `${few(holders.length, '个')}帮手`}一共拿着${few(read.slugs.length, '本')}，每${again ? '次' : '个'}${size}`;
+  // 这是帮手手里的总数，比那本书多出工牌和派活单这些：写明，不然和左边那本书的数对不上（第九轮走查）。
+  const all = `连工牌、派活单一共${size}`;
+  const held = one ? `${holders[0]!.name}一个拿着${each ? '一整本' : few(read.slugs.length, '本')}，${all}` : each ? `${again ? `${times}，每次` : '每个帮手'}拿着一整本，${all}` : `${again ? `${times}，` : `${few(holders.length, '个')}帮手`}一共拿着${few(read.slugs.length, '本')}，每${again ? '次' : '个'}连工牌、派活单${size}`;
   const backs = holders.flatMap(item => item.back ? [item.back] : []), done = backs.filter(back => back.done), rows = new Set(done.map(rowsOf)), long = done.some(isLong), allLong = done.every(isLong), lost = holders.length - done.length;
   const gave = !done.length ? '没办成，只交回了原因' : long && allLong ? '交回一大段就散了' : rows.size === 1 && !lost && !long ? `交回${few([...rows][0]!, '行')}就散了` : '交回结果就散了';
   return [{ strong: `${read.entries === entries ? '那' : '帮手读的'} ${read.entries} 条去哪了？` }, `在帮手那边。${held}，自己读、自己数，${gave}。`,

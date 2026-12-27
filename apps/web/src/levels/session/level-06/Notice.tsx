@@ -23,6 +23,6 @@ export function NoticeView({ value, preferred = false }: { value: SessionWork; p
     <h3>{notice.ok ? notice.value.title : '这份公告的格式不对'}</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
     {notice.ok ? <NoticeBody raw={value.raw} /> : <ul>{notice.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>}
-    <details><summary>模型写的原文</summary><RawText text={value.raw} label="公告原文" /></details>
+    <details><summary>模型写的原文</summary><RawText wrap text={value.raw} label="公告原文" /></details>
   </article>;
 }

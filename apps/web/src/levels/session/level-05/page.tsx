@@ -5,7 +5,7 @@ import type { SessionRound } from '../../../../../../packages/levels/src/session
 import type { SessionLevelPage } from '../page';
 import { cutAt } from '../page/chat-items';
 import { ArtifactBody, artifactTitle, SessionArtifact } from './Artifact';
-import { FORMAT_SUMMARY, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { CHECKED, FORMAT_SUMMARY, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { reaction } from './progress';
 import { readArtifacts } from './works';
 
@@ -22,6 +22,6 @@ export const levelFivePage: SessionLevelPage = {
     formatOf: cutAt('最终交付 kind="exercise"', 'kind="self-test"', '输出完整纯 JSON 对象'), countsUnsaved: true,
     work: { name: '卷子', parses: raw => parseSessionArtifact(raw).ok }, card: { title: artifactTitle, Body: ArtifactBody },
   },
-  rewards: ['会话与运行控制'], madeIn: '任务 5',
+  rewards: ['会话与运行控制'], madeIn: '任务 5', checked: CHECKED,
   story: { opening: 'level-05/opening', closing: 'level-05/closing', reaction },
 };

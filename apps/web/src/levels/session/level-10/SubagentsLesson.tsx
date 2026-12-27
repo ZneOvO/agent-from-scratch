@@ -106,7 +106,7 @@ const mergeLabel = (run: HelperRun) => !run.copy ? '没拿副本' : run.copy.mer
 export function SubagentsWorkView({ value, preferred = false }: { value: SessionWork; preferred?: boolean }) {
   const work = 'helpers' in value ? value as SubagentsWork : null, helpers = work?.helpers ?? [], names = helperRowNames(helpers), after = work?.afterMerges ?? null;
   return <article className={`session-artifact${preferred ? ' preferred-artifact' : ''}`} data-run-id={value.runId}>
-    <h3>分头修程序</h3>
+    <h3>分头修程序的结果</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
     <RawText text={value.raw} label="她的回复" className="her-reply" />
     {helpers.length ? <ul aria-label="派出去的帮手">{helpers.map((run, index) => <li key={run.agentId}>帮手{names[index]}：{run.status === 'done' ? '办完' : run.status === 'failed' ? `没办成${run.reason ? `，${run.reason}` : ''}` : run.status === 'stopped' ? '被停下' : '没交回'} · {mergeLabel(run)}</li>)}</ul> : <p>这次她没派帮手。</p>}
