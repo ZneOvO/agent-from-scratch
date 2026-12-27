@@ -17,7 +17,7 @@
 | 位置 | 内容 |
 | --- | --- |
 | `entry.ts` | 根路径展示首页。带 `?demo` 或 `?learn` 时加载课程 |
-| `home.ts`、`opening.ts` | 首页的动效和交互；“正在打开课程”那一屏。文字和图在 `index.html` 的两个 `<template>`，样式在 `styles/home.css`。不用 React |
+| `home.ts`、`opening.ts`、`open-course.ts` | 首页的动效和交互；“正在打开课程”那一屏；下载课程，卡住了再要一份。文字和图在 `index.html` 的两个 `<template>`，样式在 `styles/home.css`。不用 React |
 | `main.tsx` | 课程入口，限制能连的地址，装上本地后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` 或演示 |
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |

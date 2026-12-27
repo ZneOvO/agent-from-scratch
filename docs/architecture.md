@@ -53,7 +53,7 @@
 
 ## 启动
 
-`apps/web/src/entry.ts` 在根路径展示首页（`home.ts`）。只有地址带 `?demo` 或 `?learn` 时才加载 `apps/web/src/main.tsx`，脚本到齐以前先放“正在打开课程”（`opening.ts`）。首页会趁空把课程的脚本和样式下载进浏览器缓存，不执行；文件名由 `vite.config.ts` 的 `courseFiles` 在构建时写进首页。课程启动分四步。
+`apps/web/src/entry.ts` 在根路径展示首页（`home.ts`）。只有地址带 `?demo` 或 `?learn` 时才加载 `apps/web/src/main.tsx`，脚本到齐以前先放“正在打开课程”（`opening.ts`）。下载卡住了，过 15 秒换个地址再要一份，35 秒再要一份，谁先到用谁，课程只启动一次；50 秒还没好就给“再试一次”（`open-course.ts`）。首页会趁空把课程的脚本和样式下载进浏览器缓存，不执行；文件名由 `vite.config.ts` 的 `courseFiles` 在构建时写进首页。课程启动分四步。
 
 1. 看地址里有没有 `?demo`，决定进学习页面还是演示。
 2. 限制页面能连哪些地址（`local-backend/endpoint-policy.ts`）。

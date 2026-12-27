@@ -48,10 +48,22 @@ test('减少动态效果时首页不动，直接打开课程；课程没下载�
   await expect(page.locator('.station')).toHaveAttribute('data-still', '');
   await page.mouse.move(700, 500); await page.mouse.wheel(0, 100);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(100);
-  await page.route(/\/assets\/main-[^/]+\.js$/, route => route.abort());
+  // 再要的那两份地址后面带 ?again=，也一起断掉。
+  const script = /\/assets\/main-[^/]+\.js(?:\?|$)/; await page.route(script, route => route.abort());
   await page.goto('/?learn');
   await expect(page.getByRole('status')).toHaveText('课程没有下载下来。检查一下网络，再试一次');
-  await page.unroute(/\/assets\/main-[^/]+\.js$/);
+  await page.unroute(script);
   await page.getByRole('button', { name: '再试一次' }).click();
   await expect(page.getByRole('region', { name: '连接模型工作台' })).toBeVisible();
+});
+
+test('下载课程的连接卡住了：过一会儿自己再要一份，打开以后只有一个课程', async ({ page }) => {
+  // 第一份一直不回，直到第二份已经打开课程，再放它过去。
+  let release = () => {}; const held = new Promise<void>(done => { release = done; });
+  await page.route(/\/assets\/main-[^/]+\.js$/, async route => { await held; await route.continue(); });
+  await page.goto('/?learn');
+  await expect(page.getByText('网络有点慢，正在重新下载')).toBeVisible({ timeout: 30_000 });
+  const course = page.getByRole('region', { name: '连接模型工作台' }); await expect(course).toBeVisible();
+  const late = page.waitForResponse(/\/assets\/main-[^/]+\.js$/); release(); await late; await page.waitForTimeout(1_000);
+  await expect(course).toHaveCount(1); await expect(page.getByText('正在打开课程')).toHaveCount(0);
 });

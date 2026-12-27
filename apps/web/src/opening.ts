@@ -7,6 +7,10 @@ export interface Opening {
   element: HTMLElement;
   /** 纸飞机从按钮飞到正中间。飞到了才算完。 */
   flyFrom(from: DOMRect): Promise<void>;
+  /** 卡住了，正在再要一份。 */
+  again(): void;
+  /** 等得实在久，请学习者自己决定要不要重来。还在接着等。 */
+  offer(): void;
   /** 课程脚本没下载下来。 */
   failed(): void;
 }
@@ -36,6 +40,8 @@ export function openingScreen(): Opening {
         { translate: '0 0', scale: '1', rotate: '0deg' },
       ], { duration: 760, easing: 'cubic-bezier(.45, .05, .25, 1)' }).finished;
     },
+    again() { clearTimeout(timer); slow.textContent = '网络有点慢，正在重新下载'; slow.hidden = false; },
+    offer() { clearTimeout(timer); slow.textContent = '还没下载好。可以接着等，也可以再试一次'; slow.hidden = false; retry.hidden = false; },
     failed() {
       clearTimeout(timer);
       line.textContent = '课程没有下载下来。检查一下网络，再试一次';
