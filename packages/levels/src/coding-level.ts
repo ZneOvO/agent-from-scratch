@@ -210,7 +210,7 @@ export const codingDefinition = defineSessionLevel({
   inherits: { levelId: 'long-term-memory', start: passed => withPermissionToolUse(liftedSolution(passed)) },
   topics: [{ id: 'dispatch-program', title: '派件程序' }],
   rounds: [round(1), round(2), round(3, [PERMISSION_COMPONENT.kind]), round(4), round(5)],
-  delivery: { runs: [{ role: 'fees', title: '修保管费' }] },
+  delivery: { runs: [{ role: 'fees', title: '保管费的修改' }] },
   modelCalls: CODING_MODEL_CALLS, limits: codingLimits, rules: codingRules,
   reached: codingReached, reference: codingReference, advance: advanceCodingSolution, scope: codingRoundScope,
   inputs: number => ({ initial: ROUND_INPUT[number] ?? '', supplement: '', followUp: '' }),

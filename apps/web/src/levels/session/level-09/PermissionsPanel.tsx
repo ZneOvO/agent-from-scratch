@@ -92,7 +92,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
 
     <section aria-labelledby="permission-rules">
       <h3 id="permission-rules">规则</h3>
-      <p className="permission-note">每条写成“哪种工具 · 哪些文件 → 结果”。文件写一个路径、<code>目录/**</code> 或 <code>**</code>。</p>
+      <p className="permission-note">每条写成“哪种工具 · 哪些文件 → 结果”。文件写一个路径；<code>tests/**</code> 是 tests 里的所有文件，<code>**</code> 是项目里的所有文件。</p>
       {editable && !hasExample && <RuleSample />}
       {rows.length ? <table className="permission-rules">
         <thead><tr><th scope="col">工具</th><th scope="col">文件</th><th scope="col">结果</th><th scope="col"><span className="permission-hidden">删掉</span></th></tr></thead>

@@ -127,6 +127,8 @@ export interface SessionBubble {
   readonly needs?: 'turned' | 'both'; readonly first?: string;
   /** needs 是 turned 时，翻一下还不够：要翻到没有这一行的那次（第七关任务 2 找“Skill 正文”从哪一次进来）。 */
   readonly without?: 'skillBody';
+  /** 气泡叫他点页面上的哪个按钮：点了就算看完，气泡自己收掉，不压着点出来的东西。页面在那个按钮上写 data-look-done="……"。 */
+  readonly until?: 'tests';
 }
 
 export interface SessionGuideStep {

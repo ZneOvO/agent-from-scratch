@@ -72,7 +72,7 @@ function AnswerTable() {
  * “对照”里每边多的几块（细案第八节“对照”）：时间线、次数条、各人的消息（点帮手那行看它的）；
  * 读书的那几次放平台的答案表和她的汇总；改程序的那几次放副本和合并，和第九关那三块（她的请求、最后一次测试、改了哪些行）。
  */
-export function SubagentsCompareExtra({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {
+export function SubagentsCompareExtra({ now, run, beside = null }: { now: SessionGuideNow; run: SessionRunRef; /** 并排的另一次：两边的时间线用同一把尺子画。没有就各自撑满。 */ beside?: SessionRunRef | null }) {
   const archive = archiveOf(now.archives, run), report = reportOf(now.archives, run);
   if (!archive || !report) return <p>这次运行的记录找不到了。</p>;
   const helpers = report.helpers ?? [], copies = copyRuns([report])[0]?.rows ?? [], books = usedBooksLetter(archive, run.runId);
@@ -80,7 +80,7 @@ export function SubagentsCompareExtra({ now, run }: { now: SessionGuideNow; run:
   const coding = copies.length > 0 || projectRequests(archive, run.runId).length > 0;
   return <div className="subagents-compare helper-runs">
     {!helpers.length && <p>这次她没派帮手，都是自己做的。</p>}
-    <HelperRunDetail archive={archive} report={report} />
+    <HelperRunDetail archive={archive} report={report} beside={reportOf(now.archives, beside)} />
     {books && <>
       <h4>平台的答案和她的汇总</h4>
       <AnswerTable />

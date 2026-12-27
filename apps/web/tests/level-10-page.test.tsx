@@ -36,7 +36,7 @@ import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
-import { helpersKeptSaid, hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { helpersKeptSaid, hireRunSaid, introSeen, shortTrialSeen, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -250,6 +250,15 @@ describe('第十关的页面', () => {
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
+  it('任务 2 的“对照”：两边的时间线用同一把尺子，7.4 秒的比 12 秒的短；另一边还没跑过，就照旧撑满', () => {
+    const second = (value: number) => new Date(Date.parse('2026-12-19T10:00:00.000Z') + value * 1000).toISOString(), helpers = (starts: readonly number[]) => starts.map((startedAt, index) => helperRun(`h${index}`, { startedAt, endedAt: startedAt + 3000 }));
+    const slow = runReport('run-1', { endedAt: second(12), helpers: helpers([1000, 4000, 7000]) }), quick = runReport('run-2', { createdAt: second(60), startedAt: second(60), endedAt: second(67.4), helpers: helpers([1000, 1000, 1000]) });
+    const Extra = levelTenPage.project!.CompareExtra, lengths = (run: RunReport, reports: RunReport[], value: SessionGuideNow = nowOf(solution(2), 2, { archives: [archiveWith(reports)] })) => { cleanup(); render(<Extra now={value} run={{ agentSessionId: 'session-1', runId: run.runId }} />); return [...new Set([...document.querySelectorAll<HTMLElement>('.helper-timeline-track')].map(track => Math.round(parseFloat(track.style.width))))]; };
+    expect([lengths(slow, [slow, quick]), lengths(quick, [slow, quick])]).toEqual([[100], [62]]); expect(document.body.textContent).toContain('一共 7.4 秒');
+    expect([lengths(slow, [slow]), lengths(quick, [quick])]).toEqual([[100], [100]]);
+    // 横条还是照自己那次的比例放在里面：最后一段到头。
+    expect(lengths(quick, [slow, { ...quick, calls: [{ callId: 'c', runId: 'run-2', agentId: 'main', activationId: 'a', bindingId: 'model', kind: 'model', origin: 'test', requestedAt: second(60), completedAt: second(67.4), requestRef: null, resultRef: null, status: 'completed', finishReason: null, error: null }] } as unknown as RunReport])).toEqual([62]); expect(document.querySelector<HTMLElement>('.helper-timeline-track i')!.style.width).toBe('max(3px, 100%)');
+  });
   it('任务 3 先跑的那次：说的是帮手几次交回“没办成”，不是几个帮手：三本书各派两遍，都是同一个「读书的」', () => {
     const runs = ['码头线意见簿', '山脚线意见簿', '河湾线意见簿'].flatMap((book, index) => [0, 1].map(again => helperRun(`h${index}${again}`, { helper: READER, task: `读《${book}》`, status: 'failed', reason: '次数用完了（最多叫它 1 次）' })));
     const report = runReport('run-1', { helpers: runs });
@@ -388,6 +397,19 @@ describe('第十关：分头改程序那一趟', () => {
     HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute('open'); };
     render(<SessionCompareDialog compare={levelTenGuide.tasks[4]!.compare!} now={now} close={() => {}} Extra={SubagentsCompareExtra} Before={ConflictReplayView} />);
     await waitFor(() => expect(document.body.textContent).toContain('她跑测试：一共 8 条'));
+  }, 120_000);
+
+  it('没走通的那趟，“卡住了”说清没合进来的那个文件是哪个帮手没办成、为什么、去哪改；都合进来了就不说', async () => {
+    const { page, run } = await open({
+      her: [ask(delegate(FEES, '修保管费合计。'), delegate(REPORT, '修周报的“最忙”。')), ask(delegate(REPORT, '再修一次“最忙”。')), ask(['run_tests', {}]), say('周报那处没修成。')],
+      fees: [ask(FEES_FIX), say('改好了。')], report: [ask(['read_file', { path: 'src/report.py' }]), ask(['read_file', { path: 'src/report.py' }])],
+    });
+    const value = withRoster(solution(4), roster => { roster.helpers.find(card => card.name === REPORT)!.maxModelCalls = 1; }), runId = await run(value, 'draft-3', SUBAGENTS_INPUTS.split, '周报那个不够用'), archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!;
+    expect(report.helpers!.map(item => [item.helper, item.status])).toEqual([[FEES, 'done'], [REPORT, 'failed'], [REPORT, 'failed']]);
+    const trouble = view(5, nowOf(value, 4, { archive, archives: page.control.getSnapshot().archives, looked: ['replay'] })).steps.find(item => item.step.id === 'run')!.trouble;
+    expect(trouble).toContain(`src/report.py 没有帮手合进来的改动。帮手「${REPORT}」派了 2 次都没办成：次数用完了（最多叫它 1 次）。到“帮手”页把“最多叫它几次”调高一些，或者改成不限。她在最后一次合并以后`); expect(trouble).not.toContain(`帮手「${FEES}」`);
+    // 不是没办成的（这里是它没改动）：只说没有合进来的，不替它编原因。
+    expect(splitTrouble(archive, { ...report, helpers: report.helpers!.map(item => item.helper === REPORT ? { ...item, status: 'done' as const, reason: null } : item) })).toContain('src/report.py 没有帮手合进来的改动。她在最后一次合并以后');
   }, 120_000);
 
   it('作品：用便条原文要来的回复才算，带着派出去的帮手和合并以后的测试', async () => {

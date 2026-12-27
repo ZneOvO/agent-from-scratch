@@ -121,7 +121,7 @@ describe('演示回放：第十关', () => {
     const short = await run(solution, URGENT, '有人没办成');
     expect(short.report.status).toBe('completed'); expect(short.helpers).toHaveLength(6);
     expect((short.report.helpers ?? []).every(item => item.status === 'failed' && item.reason === '次数用完了（最多叫它 1 次）')).toBe(true);
-    expect(short.said).toContain('照实写：三本里有 3 本没读成'); expect(short.said).not.toMatch(/\d+ 次\n/);
+    expect(short.said).toMatch(/^照实写：三本都没读成。\n/); expect(short.said).not.toContain('照帮手交回的写'); expect(short.said).not.toMatch(/\d+ 次\n/);
     expect(shortTrialSeen(current(), short.report)).not.toBe('');
     // 调回 6 再跑：都办完了。
     solution = withReaderCalls(solution, HELPER_EXAMPLES.reader.maxModelCalls);

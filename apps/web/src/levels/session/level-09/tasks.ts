@@ -128,7 +128,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       // 跑过就算完。导入那次她没有看程序的工具，第 1 轮的判定不会把它算上。
       complete: now => tried(now, GUESS) || now.round > 1 || practisedByAll(now, 1),
       steps: [
-        { id: 'project', text: '到“项目”看看派件程序', hint: '老站长写的，周报从这里出。', go: 'project', look: 'project', bubble: { at: 'files', title: '这就是派件程序', lines: ['左边点文件名，右边看内容。', '点“跑测试”，看看哪几条没过。'] } },
+        { id: 'project', text: '到“项目”看看派件程序', hint: '老站长写的，周报从这里出。', go: 'project', look: 'project', bubble: { at: 'files', title: '这就是派件程序', lines: ['左边点文件名，右边看内容。', '点“跑测试”，看看哪几条没过。'], until: 'tests' } },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '刘师傅那封。跑完看看递给她的消息里有没有程序。', go: 'sessions', help: FRESH, trial: { key: GUESS, letter: CODING_INPUTS.read } },
       ],
     },
@@ -177,7 +177,7 @@ export const levelNineGuide: SessionGuidedLevel = {
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
         { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
         wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '进到“工具执行”里改。', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
-        { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: '前一个拒绝，后一个允许。预演不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
+        { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: 'tests/** 就是 tests 里的所有文件。预演的两件，前一个拒绝，后一个允许。不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {
           id: 'run', text: '新建一个会话，再用示例文字跑一次', hint: '', go: 'sessions', letter: CODING_INPUTS.rush, help: FRESH, trouble: ROUND_COPY[3].help,
           saidNow: now => { const ref = lockedRun(now); return ref ? lockedRunSaid(requestsOf(now.archives, ref)) : null; },
@@ -214,7 +214,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'rules', text: '到“权限”页加一条规则“改、删 · data/** → 拒绝”，档位换成“自动编辑”', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。', go: 'permissions', help: { does: 'rule', rule: DATA_RULE, mode: 'autoEdit' }, hintNow: unreadyDelivery, done: now => deliveryReady(now.solution) },
-        { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '开跑前请先恢复底稿。她来问时，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
+        { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '开跑前请先恢复底稿。她要是来问，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
         { id: 'changes', text: '到“项目”看改动和测试', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '她动了哪几行', lines: ['看看只改了要改的地方没有，再点“跑测试”。'] } },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[5].help, done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },

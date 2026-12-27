@@ -80,6 +80,12 @@ function deliveredRun(now: SessionGuideNow): SessionRunRef | null {
 /** 任务 3 第 4 步：用催的那封信跑完，派出去的帮手都办完了，不是先跑的那次。 */
 const allDoneRun = (now: SessionGuideNow) => { const trial = trialRun(now, SHORT); return lastRun(now, (archive, runId) => usedLetter(archive, runId, URGENT) && allDone(helpersOf(archive, runId)) && runId !== trial?.runId); };
 
+/** “对照”里和这一次并排的那一次：两边的时间线要一样的比例。认的是眼前这个任务的“对照”；没有另一次、另一边是回放的，是 null。 */
+export function besideRun(now: SessionGuideNow, run: SessionRunRef): SessionRunRef | null {
+  const compare = levelTenGuide.tasks.find(task => task.round === now.round && task.compare && !task.compare.window)?.compare, { before, after } = compare?.runs(now) ?? { before: null, after: null };
+  return before?.runId === run.runId ? after : after?.runId === run.runId ? before : null;
+}
+
 export const levelTenGuide: SessionGuidedLevel = {
   levelId: 'subagents',
   finish: '收工',
@@ -127,7 +133,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       teach: '三本书互不相干，可以同时读。“同时几个”改成 3，最多三个帮手一起干活。\n她在一次回复里写三张派活单，平台一起派出去；三个都交回了，才把结果一起交给她。这叫并行。\n用的时间看最慢的那个。三个帮手的上下文还是分开的，谁也看不到谁读的书。',
       learned: '一次回复里派出去的帮手同时干，各干各的。等齐了她再往下走，用的时间看最慢的那个。',
       steps: [
-        { id: 'concurrency', text: '到“帮手”页，把“同时几个”改成 3', hint: '', go: 'helpers', help: { does: 'concurrency' }, done: now => roster(now)?.concurrency === SUBAGENT_LIMITS.maxConcurrency },
+        { id: 'concurrency', text: '到“帮手”页，把“同时几个”改成 3，保存', hint: '', go: 'helpers', help: { does: 'concurrency' }, done: now => roster(now)?.concurrency === SUBAGENT_LIMITS.maxConcurrency },
         {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', letter: BOOKS, help: FRESH, trouble: ROUND_COPY[2].help,
           troubleNow: now => { const run = found(now, lastRun(now, (archive, runId) => usedBooksLetter(archive, runId) && helpersOf(archive, runId).length > 0)); return run && !ranTogether(run.report.helpers ?? []) ? togetherTrouble(run.archive, run.report) : null; },
