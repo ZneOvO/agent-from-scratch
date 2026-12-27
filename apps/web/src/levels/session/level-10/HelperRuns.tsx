@@ -42,18 +42,19 @@ export function LiveHelpers({ events }: { events: readonly DisplayEvent[] }) {
   return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls}{run.maxModelCalls === null ? '' : ` / ${run.maxModelCalls}`} 次、用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
 }
 
-function Timeline({ timeline, onOpen }: { timeline: RunTimeline; onOpen(id: string): void }) {
+/** longest：和别的一次并排看时，两边最长的那次多久。横线照它的比例画，短的就短；不写就撑满。 */
+function Timeline({ timeline, longest = timeline.total, onOpen }: { timeline: RunTimeline; longest?: number | undefined; onOpen(id: string): void }) {
   return <section aria-label="时间线" data-look="timeline">
     <h4>时间线</h4>
     <p className="helper-legend"><span data-kind="model" />叫模型<span data-kind="tool" />用工具<span data-kind="queued" />排队{timeline.waited > 0 && <><span data-kind="asked" />等您点头</>}<span className="helper-cross">✕</span>被停下<span className="helper-legend-total">一共 {seconds(timeline.ran)}{timeline.waited > 0 && `，等您点头的 ${seconds(timeline.waited)}不算`}</span></p>
-    <ol className="helper-timeline">{timeline.rows.map((row, index) => <TimelineLine key={row.id} row={row} index={index} timeline={timeline} onOpen={() => onOpen(row.id)} />)}</ol>
+    <ol className="helper-timeline">{timeline.rows.map((row, index) => <TimelineLine key={row.id} row={row} index={index} timeline={timeline} length={percent(timeline.total, Math.max(longest, timeline.total))} onOpen={() => onOpen(row.id)} />)}</ol>
   </section>;
 }
-function TimelineLine({ row, index, timeline, onOpen }: { row: TimelineRow; index: number; timeline: RunTimeline; onOpen(): void }) {
+function TimelineLine({ row, index, timeline, length, onOpen }: { row: TimelineRow; index: number; timeline: RunTimeline; length: string; onOpen(): void }) {
   const { total } = timeline, when = ({ kind, start, end }: TimelineRow['bars'][number]) => kind === 'asked' ? `${seconds(end - start)}，不算进运行时长` : timeline.waited ? seconds(end - start) : `${seconds(start)}–${seconds(end)}`;
   return <li className="helper-timeline-row" data-person={index}>
     <span className="helper-timeline-name">{row.run ? <button type="button" className="text-button" aria-label={`看${row.name}的消息`} onClick={onOpen}>{row.name}</button> : <strong>{row.name}</strong>}{row.statusLabel && <small>{row.statusLabel}</small>}</span>
-    <span className="helper-timeline-track" aria-label={`${row.name}：${row.bars.length ? row.bars.map(bar => bar.label).join('、') : '没有调用'}`}>
+    <span className="helper-timeline-track" style={{ width: length }} aria-label={`${row.name}：${row.bars.length ? row.bars.map(bar => bar.label).join('、') : '没有调用'}`}>
       {row.bars.map((bar, at) => <i key={at} data-kind={bar.kind} title={`${bar.label} · ${when(bar)}`} style={{ left: percent(bar.start, total), width: `max(3px, ${percent(bar.end - bar.start, total)})` }} />)}
       {row.stopped && <b className="helper-cross" style={{ left: percent(row.end, total) }} aria-label="被停下">✕</b>}
     </span>
@@ -95,13 +96,13 @@ function Workbench({ archive, report }: { archive: SessionArchive; report: Param
   </section>;
 }
 
-/** 一趟运行的帮手：时间线（点帮手的名字看它的消息）、次数条、各人的上下文。会话页和“对照”都用它；没派帮手的那趟没有时间线。 */
-export function HelperRunDetail({ archive, report }: { archive: SessionArchive; report: RunReport }) {
+/** 一趟运行的帮手：时间线（点帮手的名字看它的消息）、次数条、各人的上下文。会话页和“对照”都用它；没派帮手的那趟没有时间线。beside 是“对照”里并排的另一次。 */
+export function HelperRunDetail({ archive, report, beside }: { archive: SessionArchive; report: RunReport; beside?: RunReport | null | undefined }) {
   const [open, setOpen] = useState<string | null>(null);
-  const timeline = useMemo(() => runTimeline(report), [report]);
+  const timeline = useMemo(() => runTimeline(report), [report]), longest = useMemo(() => Math.max(timeline?.total ?? 0, beside ? runTimeline(beside)?.total ?? 0 : 0), [timeline, beside]);
   const row = timeline?.rows.find(item => item.id === open && item.run);
   return <>
-    {timeline && <Timeline timeline={timeline} onOpen={setOpen} />}
+    {timeline && <Timeline timeline={timeline} longest={longest} onOpen={setOpen} />}
     {row && <CenterDialog title={`${row.name}的消息`} className="session-dialog requests-dialog" close={() => setOpen(null)}><HelperMessages archive={archive} row={row} /></CenterDialog>}
     <Budget archive={archive} runId={report.runId} report={report} />
     <Workbench archive={archive} report={report} />

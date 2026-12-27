@@ -155,20 +155,22 @@ function beforeSaid(hand: Hand): Said[] {
   if (!entries) return ['她自己一本也没读'];
   return [slugs.length < YEAR_END_SLUGS.length ? `她自己只读了${few(slugs.length, '本')}，手里堆了 ` : '她自己读，手里堆了 ', { strong: `${entries} 条` }, '意见'];
 }
+/** 同一个帮手派了不止一次：说几次，不说几个帮手。 */
+const repeated = (names: readonly string[]) => new Set(names).size < names.length;
 /** 这次：帮手读，她手里多了什么。asked：信里要的就是那九行。 */
 function afterSaid(hand: Hand, helpers: readonly HelperHand[], asked: boolean): Said[] {
-  const mine = booksOf(hand.pieces), returns = hand.pieces.filter((piece): piece is ReturnPiece => piece.kind === 'return' && piece.fresh), done = returns.filter(piece => piece.back.done), failed = returns.length - done.length;
+  const mine = booksOf(hand.pieces), returns = hand.pieces.filter((piece): piece is ReturnPiece => piece.kind === 'return' && piece.fresh), done = returns.filter(piece => piece.back.done), failed = returns.length - done.length, again = repeated(returns.map(piece => piece.back.helper));
   const read = booksOf(helpers.flatMap(item => item.hand?.pieces ?? [])).slugs.length, who = read ? '帮手读' : '帮手去办', tokens = `约 ${about(sum(done.map(piece => piece.tokens)))} token`;
   // 她手里还有别的工具结果，就不说“只”。
   const only = hand.pieces.some(piece => piece.kind === 'tool') ? '' : '只';
-  const got: Said[] = !done.length ? [`${who}，一个也没办成`]
+  const got: Said[] = !done.length ? [`${who}，一${again ? '次' : '个'}也没办成`]
     : done.some(piece => isLong(piece.back)) ? [`${who}，可${done.every(piece => isLong(piece.back)) ? '' : '有的'}交回得长，她手里多了`, { strong: tokens }]
       : asked && sum(done.map(piece => rowsOf(piece.back))) === WANTED ? [`${who}，她手里${only}多了`, { strong: `这${few(WANTED, '行')}` }]
         : [`${who}，她手里${only}多了交回的`, { strong: few(done.length, '份结果') }, `，${tokens}`];
   return [...got, '。',
     ...mine.entries ? [`${bookNames(mine.slugs)}是她自己读的，那 `, { strong: `${mine.entries} 条` }, '还堆在她手里。'] : [],
     ...hand.pieces.some(piece => piece.kind === 'summary') ? ['她手里还有一份压缩过的摘要。'] : [],
-    ...failed && done.length ? [`有${few(failed, '个')}帮手没办成，交回的是原因。`] : []];
+    ...failed && done.length ? [`有${again ? few(failed, '次') : `${few(failed, '个')}帮手`}没办成，交回的是原因。`] : []];
 }
 /** 几个帮手各用了多少：差不多就写平均的“约 6,800”，差过一成写“约 4,500 到 6,900”。 */
 function range(values: readonly number[]): string {
@@ -180,11 +182,13 @@ function whereSaid(helpers: readonly HelperHand[], entries: number): Said[] {
   const holders = helpers.flatMap(item => { const books = booksOf(item.hand?.pieces ?? []); return books.entries ? [{ ...item, books, whole: item.hand!.pieces.filter((piece): piece is BookPiece => piece.kind === 'book').every(piece => piece.entries.length === YEAR_END_BOOKS[piece.slug].entries.length) }] : []; });
   if (!holders.length) return [{ strong: '这次帮手一本意见簿也没读到。' }, '它们手里有什么，点右边看。'];
   const read = booksOf(holders.flatMap(item => item.hand!.pieces)), size = range(holders.map(item => item.hand!.total)), one = holders.length === 1, each = holders.every(item => item.books.slugs.length === 1 && item.whole);
-  const held = one ? `${holders[0]!.name}一个拿着${each ? '一整本' : few(read.slugs.length, '本')}，${size}` : each ? `每个帮手拿着一整本，${size}` : `${few(holders.length, '个')}帮手一共拿着${few(read.slugs.length, '本')}，每个${size}`;
+  // 同一个帮手派了三次，说三次，不说三个帮手。
+  const again = repeated(holders.map(item => item.run.helper)), times = holders.length === helpers.length ? `她派了${few(holders.length, '次')}帮手` : `有${few(holders.length, '次')}派的帮手读到了`;
+  const held = one ? `${holders[0]!.name}一个拿着${each ? '一整本' : few(read.slugs.length, '本')}，${size}` : each ? `${again ? `${times}，每次` : '每个帮手'}拿着一整本，${size}` : `${again ? `${times}，` : `${few(holders.length, '个')}帮手`}一共拿着${few(read.slugs.length, '本')}，每${again ? '次' : '个'}${size}`;
   const backs = holders.flatMap(item => item.back ? [item.back] : []), done = backs.filter(back => back.done), rows = new Set(done.map(rowsOf)), long = done.some(isLong), allLong = done.every(isLong), lost = holders.length - done.length;
   const gave = !done.length ? '没办成，只交回了原因' : long && allLong ? '交回一大段就散了' : rows.size === 1 && !lost && !long ? `交回${few([...rows][0]!, '行')}就散了` : '交回结果就散了';
   return [{ strong: `${read.entries === entries ? '那' : '帮手读的'} ${read.entries} 条去哪了？` }, `在帮手那边。${held}，自己读、自己数，${gave}。`,
-    ...lost && done.length ? [`没办成的${few(lost, '个')}，只交回原因。`] : [], `过程留在它那儿，她只拿结果。${long ? `可${allLong ? '' : '有的'}结果写得长，她也得全收下。` : ''}`];
+    ...lost && done.length ? [`没办成的${few(lost, again ? '次' : '个')}，只交回原因。`] : [], `过程留在它那儿，她只拿结果。${long ? `可${allLong ? '' : '有的'}结果写得长，她也得全收下。` : ''}`];
 }
 
 /** 两次放在一起。before、after 是哪两次运行。 */

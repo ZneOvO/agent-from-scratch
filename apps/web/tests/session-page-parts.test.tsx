@@ -8,6 +8,7 @@ import { SessionChanges } from '../src/levels/session/level-09/SessionChanges';
 import { NoContext } from '../src/levels/session/ContextPanel';
 import { AnniversaryVerdict } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost, SessionSideTab } from '../src/levels/session/page';
+import { levelNineGuide } from '../src/levels/session/level-09/tasks';
 import { LookBubble, lookPlace } from '../src/levels/session/page/LookBubble';
 import { SessionList } from '../src/levels/session/page/SessionList';
 import { SessionSide, SideOpenButton, useSideTab } from '../src/levels/session/page/SessionSide';
@@ -44,6 +45,12 @@ describe('“看完了”的气泡', () => {
     rerender(scene(true, false)); expect(await screen.findByText('先把两种设置都试一次。')).toBeTruthy(); expect(named('看完了')).toBeNull();
     rerender(scene(true, true)); fireEvent.click(await screen.findByRole('button', { name: '看完了' })); expect(screen.getByText('左边省得多，右边记得全。')).toBeTruthy(); expect(read).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document.body, { key: 'Escape' }); expect(read).toHaveBeenCalledTimes(2);
+  });
+  it('气泡叫他点页面上的按钮：点了就算看完，气泡自己收掉；没写要点哪个的，点了还留着', async () => {
+    sized(); const read = vi.fn(), scene = (until: SessionBubble['until']) => <><main className="session-tab-content"><button data-look-done="tests"><span>跑测试</span></button><button>别的</button><section data-look="files" /></main><LookBubble bubble={{ at: 'files', title: '这就是派件程序', lines: ['点“跑测试”。'], ...until ? { until } : {} }} ready read={read} /></>;
+    const { rerender } = render(scene(undefined)); await screen.findByRole('button', { name: '看完了' }); fireEvent.click(screen.getByText('跑测试')); expect(read).not.toHaveBeenCalled();
+    rerender(scene('tests')); fireEvent.click(screen.getByText('别的')); expect(read).not.toHaveBeenCalled(); fireEvent.click(screen.getByText('跑测试')); expect(read).toHaveBeenCalledTimes(1);
+    expect(levelNineGuide.tasks[0]!.steps[0]!.bubble!.until).toBe('tests');
   });
 });
 

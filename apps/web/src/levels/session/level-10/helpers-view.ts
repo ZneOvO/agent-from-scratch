@@ -1,8 +1,9 @@
-// 第十关帮手页要显示的话：能用的工具勾得了哪些、帮手卡写到一半能不能存、三列的预演。细案第七节“帮手卡”“权限怎么叠”、第八节“帮手页”。
+// 第十关帮手页要显示的话：能用的工具勾得了哪些、正在写的一张卡、三列的预演。细案第七节“帮手卡”“权限怎么叠”、第八节“帮手页”。
+// 改了还没保存的、能不能存，在 helper-edits.ts。
 // 两边的权限怎么叠用 contracts 的 stackedPermission，这里只把结果排成页面上的样子。
-import { DELEGATE_TOOL, HelperCardSchema, helperForbiddenReason, PERMISSION_EFFECT_LABEL, permissionDecisionText, permissionRequest, PROJECT_TOOL_KIND, rosterKeyProblems, RosterSchema, stackedPermission, SUBAGENT_LIMITS, unattendedDecisionText, unattendedEffect } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, helperForbiddenReason, PERMISSION_EFFECT_LABEL, permissionDecisionText, permissionRequest, PROJECT_TOOL_KIND, stackedPermission, SUBAGENT_LIMITS, unattendedDecisionText, unattendedEffect } from '@agent-learning/contracts';
 import type { HelperCard, PermissionEffect, PermissionMode, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
-import { draftRule, PREVIEW_TOOLS, ruleDraft } from '../level-09/permissions-view';
+import { PREVIEW_TOOLS, ruleDraft } from '../level-09/permissions-view';
 import type { RuleDraft } from '../level-09/permissions-view';
 import { toolLabel } from './helper-runs';
 
@@ -10,6 +11,8 @@ export const STACK_NOTE = '帮手的每个请求先查她的权限，再查这�
 export const LOOSER_NOTE = '这一档比她的权限松，实际以她的为准。';
 /** 帮手卡跟着 Tool Use 存。画布上没有 Tool Use，这一页就只能看。 */
 export const UNPLACED_NOTE = '帮手卡跟着画布上的 Tool Use 存，现在画布上没有它。先到“接线”把 Tool Use 放上去。';
+/** 改了还没点“保存”，写在按钮旁边。 */
+export const UNSAVED_NOTE = '改了，还没保存。保存了才算数。';
 
 // ---- 能用的工具 ----
 
@@ -27,23 +30,6 @@ export const helperDraft = (card: HelperCard): HelperDraft => ({ name: card.name
 export const NEW_HELPER: Readonly<HelperDraft> = Object.freeze({ name: '', when: '', badge: '', keys: [], mode: 'readOnly', rules: [], maxModelCalls: null });
 /** “最多叫它几次”显示成什么。 */
 export const callsText = (limit: number | null): string => limit === null ? '不限' : `${limit} 次`;
-
-/** 这张卡能不能存。index 是它排第几张，新卡是 null。能存给新的一份；不能存给几句为什么。 */
-export function savedRoster(roster: Roster, index: number | null, draft: HelperDraft, herTools: readonly string[]): { ok: true; roster: Roster } | { ok: false; problems: string[] } {
-  const rules = draft.rules.map(draftRule), bad = rules.flatMap((item, at) => item.ok ? [] : [`第 ${at + 1} 条规则：${item.message}`]);
-  if (bad.length) return { ok: false, problems: bad };
-  const card = { name: draft.name.trim(), when: draft.when.trim(), badge: draft.badge, keys: herOrder(draft.keys, herTools), permissions: { mode: draft.mode, rules: rules.map(item => (item as Extract<typeof item, { ok: true }>).rule) }, maxModelCalls: draft.maxModelCalls };
-  const parsedCard = HelperCardSchema.safeParse(card);
-  if (!parsedCard.success) return { ok: false, problems: [...new Set(parsedCard.error.issues.map(issue => issue.message))] };
-  const helpers = index === null ? [...roster.helpers, parsedCard.data] : roster.helpers.map((item, at) => at === index ? parsedCard.data : item);
-  if (helpers.length > SUBAGENT_LIMITS.maxHelpers) return { ok: false, problems: [`最多 ${SUBAGENT_LIMITS.maxHelpers} 个帮手。`] };
-  const parsed = RosterSchema.safeParse({ ...roster, helpers });
-  if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map(issue => issue.message))] };
-  const keys = rosterKeyProblems({ ...parsed.data, helpers: [parsed.data.helpers[index ?? parsed.data.helpers.length - 1]!] }, herTools);
-  return keys.length ? { ok: false, problems: keys.map(item => item.message) } : { ok: true, roster: parsed.data };
-}
-/** 照她那几样工具的顺序排，她没有的放最后（存的时候会指出来）。 */
-const herOrder = (keys: readonly string[], herTools: readonly string[]) => [...herTools.filter(key => keys.includes(key)), ...keys.filter(key => !herTools.includes(key))];
 
 /** “加进来”：还没有的那几张加进去（名字一样就算有了），满 6 个不加。 */
 export function withExamples(roster: Roster, examples: readonly HelperCard[]): Roster {

@@ -125,6 +125,8 @@ export interface SessionBubble {
   readonly title: string; readonly lines: readonly string[];
   /** 还不能点“看完了”：turned 是先前后翻过一次，both 是两种设置都试过。这时气泡先写 first 那句，没有“看完了”。 */
   readonly needs?: 'turned' | 'both'; readonly first?: string;
+  /** 气泡叫他点页面上的哪个按钮：点了就算看完，气泡自己收掉，不压着点出来的东西。页面在那个按钮上写 data-look-done="……"。 */
+  readonly until?: 'tests';
 }
 
 export interface SessionGuideStep {

@@ -2,6 +2,7 @@
 // 第十关的帮手页和会话页上的帮手：能用的工具只列她有的，派活灰着；卡写错不存，说清为什么；写好的卡点一下加进来；权限比她松时提示以她为准；
 // 三列预演不调用模型；时间线她一行、帮手一行，点帮手那一行看派活单和交回；次数条分开记；帮手的确认卡说清规则写进哪张卡。
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_TOOL, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { HelperRun, PermissionQuestion, PermissionSettings, Roster, RunReport, SessionArchive } from '@agent-learning/contracts';
@@ -9,13 +10,15 @@ import type { RosterPlacement } from '../../../packages/levels/src/roster-settin
 import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
 import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
 import { HelperRuns, LiveHelpers, DelegateReturnView, DelegateSlipView } from '../src/levels/session/level-10/HelperRuns';
-import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
+import { HelpersPanel as Panel } from '../src/levels/session/level-10/HelpersPanel';
+import type { HelpersPanelProps } from '../src/levels/session/level-10/HelpersPanel';
+import { helpersUnsaved, NO_EDITS, savedRoster, shownCard, shownConcurrency, shownDraft, withCardEdit, withConcurrencyEdit } from '../src/levels/session/level-10/helper-edits';
 import { DelegateCard } from '../src/levels/session/page/ChatParts';
 import { toolLine } from '../src/levels/session/page/tool-lines';
 import { CopiesView } from '../src/levels/session/level-10/CopiesView';
 import { copyRuns } from '../src/levels/session/level-10/copy-view';
 import { delegateReturn, helperRowNames, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
-import { helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, UNPLACED_NOTE, withExamples } from '../src/levels/session/level-10/helpers-view';
+import { helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, STACK_NOTE, stackedPreview, UNPLACED_NOTE, withExamples } from '../src/levels/session/level-10/helpers-view';
 
 afterEach(cleanup);
 const PROJECT_TOOLS = ['list_files', 'read_file', 'run_tests', 'edit_file', 'delete_file'];
@@ -23,6 +26,8 @@ const FILES = ['src/fees.py', 'src/report.py', 'tests/test_station.py'];
 const EMPTY: Roster = { concurrency: 2, helpers: [] };
 const placed = (roster: Roster = EMPTY, change: Partial<RosterPlacement> = {}): RosterPlacement => ({ nodeId: 'tool-use', roster, invalid: false, tools: PROJECT_TOOLS, ...change });
 const READ_ONLY: PermissionSettings = { mode: 'readOnly', rules: [] };
+/** 没保存的由工作区拿着：单独画这一页时，这里替它拿着。 */
+function HelpersPanel(props: Omit<HelpersPanelProps, 'edits' | 'onEdit'>) { const [edits, setEdits] = useState(NO_EDITS); return <Panel {...props} edits={edits} onEdit={setEdits} />; }
 
 describe('帮手页上显示的话', () => {
   it('能用的工具只列她有的，派活和记忆的工具灰着写为什么', () => {
@@ -33,16 +38,34 @@ describe('帮手页上显示的话', () => {
     expect(options.find(option => option.key === 'read_file')!.reason).toBeNull();
   });
   it('卡写错不存：名字空着、工具她没有、名字重复、超过 6 个；写对了照她的工具顺序排', () => {
-    expect(savedRoster(EMPTY, null, { ...NEW_HELPER, when: '读书', badge: '工牌', keys: ['read_file'] }, PROJECT_TOOLS)).toEqual({ ok: false, problems: ['名字不能空着'] });
-    const missingKey = savedRoster(EMPTY, null, { ...NEW_HELPER, name: '读书的', when: '读书', badge: '工牌', keys: ['read_webpage'] }, PROJECT_TOOLS);
-    expect(missingKey).toEqual({ ok: false, problems: ['帮手「读书的」能用的工具里有 read_webpage，可她自己没有这样工具。'] });
-    const saved = savedRoster(EMPTY, null, { ...helperDraft(HELPER_EXAMPLES.fees), keys: ['edit_file', 'read_file'] }, PROJECT_TOOLS);
+    const added = (roster: Roster, fresh: typeof NEW_HELPER) => savedRoster(roster, { at: null, fresh }, PROJECT_TOOLS);
+    expect(added(EMPTY, { ...NEW_HELPER, when: '读书', badge: '工牌', keys: ['read_file'] })).toEqual({ ok: false, at: null, problems: ['名字不能空着'] });
+    const missingKey = added(EMPTY, { ...NEW_HELPER, name: '读书的', when: '读书', badge: '工牌', keys: ['read_webpage'] });
+    expect(missingKey).toEqual({ ok: false, at: null, problems: ['帮手「读书的」能用的工具里有 read_webpage，可她自己没有这样工具。'] });
+    const saved = added(EMPTY, { ...helperDraft(HELPER_EXAMPLES.fees), keys: ['edit_file', 'read_file'] });
     expect(saved.ok && saved.roster.helpers[0]!.keys).toEqual(['read_file', 'edit_file']);
     const one = saved.ok ? saved.roster : EMPTY;
-    expect(savedRoster(one, null, helperDraft(HELPER_EXAMPLES.fees), PROJECT_TOOLS).ok).toBe(false);
+    expect(added(one, helperDraft(HELPER_EXAMPLES.fees)).ok).toBe(false);
     const full: Roster = { concurrency: 2, helpers: Array.from({ length: SUBAGENT_LIMITS.maxHelpers }, (_, i) => ({ ...HELPER_EXAMPLES.fees, name: `帮手${i}` })) };
-    expect(savedRoster(full, null, helperDraft(HELPER_EXAMPLES.report), PROJECT_TOOLS)).toEqual({ ok: false, problems: [`最多 ${SUBAGENT_LIMITS.maxHelpers} 个帮手。`] });
-    expect(savedRoster(EMPTY, null, { ...helperDraft(HELPER_EXAMPLES.fees), rules: [{ kinds: [], path: 'src/fees.py', effect: 'allow' }] }, PROJECT_TOOLS)).toEqual({ ok: false, problems: ['第 1 条规则：至少勾一种工具。'] });
+    expect(added(full, helperDraft(HELPER_EXAMPLES.report))).toEqual({ ok: false, at: null, problems: [`最多 ${SUBAGENT_LIMITS.maxHelpers} 个帮手。`] });
+    expect(added(EMPTY, { ...helperDraft(HELPER_EXAMPLES.fees), rules: [{ kinds: [], path: 'src/fees.py', effect: 'allow' }] })).toEqual({ ok: false, at: null, problems: ['第 1 条规则：至少勾一种工具。'] });
+  });
+  it('没保存的：几张卡一起存，有一处存不了就都不存，说是哪张；两张对换名字也存得下', () => {
+    const { fees, report } = HELPER_EXAMPLES, two: Roster = { concurrency: 1, helpers: [fees, report] }; let edits = withConcurrencyEdit(two, NO_EDITS, 3);
+    expect([helpersUnsaved(two, NO_EDITS), helpersUnsaved(two, edits), helpersUnsaved(two, withConcurrencyEdit(two, edits, 1))]).toEqual([false, true, false]);
+    edits = withCardEdit(two, withCardEdit(two, edits, fees.name, { name: report.name }), report.name, { name: fees.name }); const swapped = savedRoster(two, edits, PROJECT_TOOLS);
+    expect(swapped.ok && [swapped.roster.concurrency, swapped.roster.helpers.map(card => [card.name, card.when])]).toEqual([3, [[report.name, fees.when], [fees.name, report.when]]]);
+    const broken = withCardEdit(two, edits, report.name, { badge: '' }); expect(savedRoster(two, broken, PROJECT_TOOLS)).toMatchObject({ ok: false, at: report.name });
+    // 只改了一张，存好以后还看着它，名字换了也认得。
+    const renamed = savedRoster(two, { ...withCardEdit(two, NO_EDITS, report.name, { name: '写周报的' }), at: report.name }, PROJECT_TOOLS); expect(renamed).toMatchObject({ ok: true, at: '写周报的', roster: { helpers: [fees, { ...report, name: '写周报的' }] } });
+  });
+  it('改到一半，存着的那份被换了：换了的那几栏照换了的，他改的别的栏还在；正看着的那张没了，就看第一张', () => {
+    const { reader, fees } = HELPER_EXAMPLES, two: Roster = { concurrency: 1, helpers: [reader, fees] }, edits = withCardEdit(two, withConcurrencyEdit(two, { at: reader.name }, 2), reader.name, { badge: '你是读书的。', maxModelCalls: 3 });
+    const helped: Roster = { concurrency: 3, helpers: [{ ...reader, maxModelCalls: 1 }, fees] };
+    expect([shownConcurrency(helped, edits), shownDraft(helped, edits, reader.name)]).toEqual([3, { ...helperDraft(reader), badge: '你是读书的。', maxModelCalls: 1 }]);
+    expect([shownCard(helped, edits), shownCard({ concurrency: 1, helpers: [fees] }, edits), shownCard(EMPTY, edits), shownCard(two, { at: null })]).toEqual([reader.name, fees.name, null, null]);
+    // 名字怎么写都不会认错成别的东西。
+    const odd: Roster = { concurrency: 1, helpers: [{ ...reader, name: 'constructor' }] }; expect(helpersUnsaved(odd, { cards: edits.cards! })).toBe(false);
   });
   it('加进来：同名的不再加，满 6 个不加', () => {
     const once = withExamples(EMPTY, [HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report]);
@@ -110,6 +133,17 @@ describe('帮手页', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(onChange).toHaveBeenCalledWith({ concurrency: 2, helpers: [{ name: '看代码的', when: '读代码，说说哪里算错了。', badge: '你是驿站的帮手，只读代码。', keys: ['read_file'], permissions: { mode: 'readOnly', rules: [] }, maxModelCalls: null }] });
     expect(screen.getByText('存好了。')).toBeTruthy();
+  });
+  it('存不了的是另一张：翻到那一张，说清为什么；别的改动一处也不存，也一处不丢；“保存”总在最底下那一条里', () => {
+    const onChange = vi.fn(), { reader, fees } = HELPER_EXAMPLES; render(<HelpersPanel placement={placed({ concurrency: 1, helpers: [fees, { ...reader, keys: ['read_file'] }] })} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[]} locked={false} onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('工牌'), { target: { value: '' } }); fireEvent.click(screen.getByRole('button', { name: new RegExp(`^「${reader.name}」`) })); fireEvent.change(screen.getByLabelText('工牌'), { target: { value: '你是读书的。' } });
+    const bar = document.querySelector<HTMLElement>('.helpers-page > .helpers-save:last-child')!; fireEvent.click(within(bar).getByRole('button', { name: '保存' })); expect(onChange).not.toHaveBeenCalled(); expect(within(bar).getByRole('alert').textContent).toContain('工牌'); expect(screen.getByRole('heading', { name: `帮手卡「${fees.name}」` })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('工牌'), { target: { value: fees.badge } }); fireEvent.click(within(bar).getByRole('button', { name: '保存' })); expect(onChange).toHaveBeenCalledWith({ concurrency: 1, helpers: [fees, { ...reader, keys: ['read_file'], badge: '你是读书的。' }] });
+  });
+  it('新卡写到一半去看别的卡：名单里多一行，点它接着写；“不加了”就没有了', () => {
+    render(<HelpersPanel placement={placed({ concurrency: 1, helpers: [HELPER_EXAMPLES.fees] })} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[]} locked={false} onChange={vi.fn()} />); const list = screen.getByRole('complementary', { name: '帮手卡' }), half = () => within(list).queryByRole('button', { name: /^新的帮手卡/ });
+    fireEvent.click(within(list).getByRole('button', { name: '加一个帮手' })); fireEvent.change(screen.getByLabelText('名字'), { target: { value: '看代码的' } }); expect(half()).toBeNull(); fireEvent.click(within(list).getByRole('button', { name: /^「修保管费的」/ })); fireEvent.click(half()!); expect(screen.getByLabelText<HTMLInputElement>('名字').value).toBe('看代码的');
+    fireEvent.click(screen.getByRole('button', { name: '不加了' })); expect(half()).toBeNull(); expect(screen.getByLabelText<HTMLInputElement>('名字').value).toBe('修保管费的'); expect(screen.queryByRole('button', { name: '不改了' })).toBeNull();
   });
   it('“最多叫它几次”：不限在第一个，新卡就是它；能改成几次，也能改回不限；以前存着 6 次的照样显示 6 次', () => {
     const onChange = vi.fn(), panel = (roster: Roster) => <HelpersPanel placement={placed(roster)} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[]} locked={false} onChange={onChange} />;
