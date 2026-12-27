@@ -10,15 +10,15 @@ import { PassageToFind, ToolResults } from '../src/workspace/component-details/l
 import type { GuideStep } from '../src/levels/canvas/guide';
 import { ToolTour } from '../src/levels/canvas/ToolTour';
 import { useStepPopups, useWritten } from '../src/levels/canvas/use-step-popups';
-import { coachSeen } from '../src/ui/coach-tour';
+import { ARRANGE_USED, coachSeen, markCoachSeen } from '../src/ui/coach-tour';
 
 beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const steps = guidedLevel('compose-messages')!.tasks[3]!.steps, step = (id: string) => steps.find(item => item.id === id)!;
 const seen = vi.fn();
-function Page({ step, ready = true, reply = true, shown = reply ? 'ready' : null, turn = null, record = null, children }: { step: GuideStep; ready?: boolean; reply?: boolean; shown?: 'ready' | 'unread' | null; turn?: number | null; record?: ExecutionEvidence | null; children?: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null), popups = useStepPopups({ step, ready, root, shown, turn, record, staff: '小白', seen });
+function Page({ step, ready = true, running = false, inside = false, reply = true, shown = reply ? 'ready' : null, turn = null, record = null, children }: { step: GuideStep; ready?: boolean; running?: boolean; inside?: boolean; reply?: boolean; shown?: 'ready' | 'unread' | null; turn?: number | null; record?: ExecutionEvidence | null; children?: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null), popups = useStepPopups({ step, ready: ready && !running, running, inside, root, shown, turn, record, staff: '小白', seen });
   return <div ref={root} data-open={popups.open} data-read={popups.read !== null}>{children}{reply && <div className="letter-results"><div className="letter-answer">{'{"地址":"码头镇"}'}</div></div>}<button type="button" onClick={() => popups.showCard('json')}>JSON 是什么</button><button type="button" onClick={() => popups.read?.()}>帮我做这一步</button>{popups.popup}</div>;
 }
 const title = () => screen.queryByRole('dialog')?.querySelector('h2, h4')?.textContent ?? null, press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -50,10 +50,10 @@ it('“本轮详情”打开就指着要看的那一块；记录没读到、画�
   unread.unmount(); render(<Page step={look} reply={false} shown="ready">{details('开发信息')}</Page>); await waitFor(() => expect(title()).toBe('这回是两条消息')); expect(coached()?.className).toBe('detail-body');
 });
 it('第四关要看第 2 次：没切过去先指着那一排按钮（只指一个，气泡会盖住它前面的），没有“看完了”；切过去才指着她请求的网址', async () => {
-  const step = of('build-loop', 3, 'see-second'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li></ol><ol className="detail-messages"><li><p className="detail-tool-request">请求工具</p></li></ol></section></>;
+  const step = of('build-loop', 3, 'see-second'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li></ol><ol className="detail-messages"><li><span className="detail-role">模型</span><p className="detail-tool-request">请求工具</p></li></ol></section></>;
   const view = render(<Page step={step} reply={false} shown="ready" turn={1}>{details(turns)}</Page>);
   await waitFor(() => expect(title()).toBe('先点这里')); expect(coached()?.className).toBe('detail-activations'); expect(screen.getByRole('dialog').textContent).toContain('切到“第 2 次”。'); expect(screen.queryByRole('button', { name: '看完了' })).toBeNull(); expect(document.querySelector('[data-read]')?.getAttribute('data-read')).toBe('false');
-  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('第二次请求的网址')); await waitFor(() => expect(coached()?.className).toBe('detail-tool-request'));
+  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('第二次请求的网址')); await waitFor(() => expect(coached()?.textContent).toBe('模型请求工具')); expect(coached()?.tagName).toBe('LI');
 });
 it('第四关任务 1 最后一步：切到“第 2 次”才算看，说清后面多了哪两条', async () => {
   const step = of('build-loop', 2, 'see-seen'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li><li>工具请求</li><li>寄信须知</li></ol></section></>;
@@ -117,6 +117,30 @@ it.each([['call-tools', 5, 'chain-tool'], ['build-loop', 2, 'chain-loop']] as co
   const words = screen.getByRole('dialog').textContent!; for (const line of ['管“接下来轮到谁”', '以前先后是系统看着数据线替您排的', '只有做事的组件接执行线', '别的只给数据，不用排先后。']) expect(words).toContain(line);
   expect(coachSeen('card-wires', false)).toBe(false); press('知道了'); expect(title()).toBeNull(); expect(coachSeen('card-wires', false)).toBe(true);
   view.unmount(); render(<Page step={step} reply={false} />); expect(title()).toBeNull();
+});
+/** 第三关任务 4 轮到“点运行”，和那时画布工具条上的“整理”。 */
+const tidyStep = () => of('call-tools', 5, 'run'), bar = <button type="button" className="canvas-arrange">整理</button>;
+it('第三关接完两根执行线，提一句“整理”：指着那个按钮，不算步骤；点“知道了”、按 Esc 都收，以后不再提', async () => {
+  const view = render(<Page step={of('call-tools', 5, 'chain-output')} reply={false}>{bar}</Page>); expect(title()).toBeNull();
+  view.rerender(<Page step={tidyStep()} reply={false}>{bar}</Page>); await waitFor(() => expect(title()).toBe('线绕在一起了？')); expect(coached()?.textContent).toBe('整理');
+  expect(screen.getByRole('dialog').textContent).toBe('线绕在一起了？点“整理”，卡片会顺着线排好。线不变，不喜欢还能撤销。知道了'); expect(document.querySelector('[data-open]')?.getAttribute('data-open')).toBe('false'); expect(document.querySelector('[data-read]')?.getAttribute('data-read')).toBe('false');
+  press('知道了'); expect(title()).toBeNull(); view.unmount();
+  const again = render(<Page step={tidyStep()} reply={false}>{bar}</Page>); expect(title()).toBeNull(); again.unmount();
+  localStorage.clear(); render(<Page step={tidyStep()} reply={false}>{bar}</Page>); await waitFor(() => expect(title()).toBe('线绕在一起了？')); fireEvent.keyDown(document.body, { key: 'Escape' }); expect(title()).toBeNull();
+});
+it('在模块里面、开着别的弹窗时先不提，回到外面再提；没点“知道了”就去运行，也算提过了，跑完不再出来', async () => {
+  const view = render(<Page step={tidyStep()} inside reply={false}>{bar}</Page>), show = (props: Partial<Parameters<typeof Page>[0]>) => view.rerender(<Page step={tidyStep()} reply={false} {...props}>{bar}</Page>); expect(title()).toBeNull(); show({ ready: false }); expect(title()).toBeNull();
+  show({}); await waitFor(() => expect(title()).toBe('线绕在一起了？')); show({ inside: true }); expect(title()).toBeNull(); show({}); await waitFor(() => expect(title()).toBe('线绕在一起了？'));
+  show({ running: true }); expect(title()).toBeNull(); show({}); expect(title()).toBeNull();
+});
+it('接好又断了一根，退回去重接：不再提第二回', async () => {
+  const view = render(<Page step={tidyStep()} reply={false}>{bar}</Page>); await waitFor(() => expect(title()).toBe('线绕在一起了？'));
+  view.rerender(<Page step={of('call-tools', 5, 'chain-output')} reply={false}>{bar}</Page>); expect(title()).toBeNull(); view.rerender(<Page step={tidyStep()} reply={false}>{bar}</Page>); expect(title()).toBeNull();
+});
+it('点了“整理”，气泡自己收；以前点过的，一回也不提', async () => {
+  const view = render(<Page step={tidyStep()} reply={false}>{bar}</Page>); await waitFor(() => expect(title()).toBe('线绕在一起了？'));
+  markCoachSeen(ARRANGE_USED, false); view.rerender(<Page step={tidyStep()} reply={false}>{bar}</Page>); expect(title()).toBeNull(); view.unmount();
+  localStorage.clear(); markCoachSeen(ARRANGE_USED, false); render(<Page step={tidyStep()} reply={false}>{bar}</Page>); expect(title()).toBeNull();
 });
 it('工具定义窗口：没确认过第一次打开自动逐栏介绍，确认过就不出，能重看', async () => {
   function Window({ confirmed }: { confirmed: boolean }) { const dialog = useRef<HTMLDivElement>(null); return <div ref={dialog}><ToolTour dialog={dialog} confirmed={confirmed} />{['tool-description', 'tool-type', 'tool-required', 'tool-parameter'].map(key => <label key={key} data-coach={key}>{key}</label>)}</div>; }

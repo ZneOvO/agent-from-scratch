@@ -57,7 +57,11 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   await join(page, '把工具目录交给电话线'); await said(page, '让她能说要用工具'); await page.locator('.canvas-node[data-node-id="call"] header').dblclick(); await page.locator('[data-coach="toolCalls"] input').check(); await close(page); await next(page, '任务 1', '下一个任务：她说要用工具');
   await run(page); await look(page, '看看她要用哪个工具', 'call', '她提出的工具请求'); await next(page, '任务 2', '下一个任务：让工具去取');
   await take(page, 'tools.execute'); await join(page, '把工具请求交给 Tool Use'); await cut(page, '删掉回答连到出口的线'); await join(page, '把取回的资料放到出口'); await said(page, '点“运行”'); await run(page); await look(page, '看看取回了什么', 'tools-execute', '取回来的原文'); await next(page, '任务 3', '下一个任务：先后由您定');
-  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click(); await join(page, '接执行线：LLM Call 做完'); await join(page, '再接一根：Tool Use 做完'); await said(page, '点“运行”'); await run(page); await finish(page, '第四关');
+  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click(); await join(page, '接执行线：LLM Call 做完'); await join(page, '再接一根：Tool Use 做完'); await said(page, '点“运行”');
+  // 画布头一回乱起来：气泡指着“整理”，在工具条上面，不盖住哪个按钮，每张卡也都还看得到大半。点了自己收。
+  const tidy = page.locator('.coach-bubble'), frame = async (name: string) => (await page.locator(name).boundingBox())!; await expect(tidy.locator('h4')).toHaveText('线绕在一起了？'); await expect(page.locator('.canvas-arrange')).toHaveAttribute('data-coached', ''); await expect(button(page, '运行')).toBeEnabled();
+  const bubble = await frame('.coach-bubble'); expect(bubble.y + bubble.height).toBeLessThan((await frame('.canvas-toolbar')).y); expect(await page.locator('.canvas-node').evaluateAll(nodes => nodes.filter(node => { const box = node.getBoundingClientRect(); return !node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }).length)).toBe(0);
+  await button(page, '整理布局').click(); await expect(tidy).toHaveCount(0); await run(page); await finish(page, '第四关');
 
   // 第四关：“上下文组装”一直收着，头一根线就从它的口接出去。
   await said(page, '点“运行”，听听她怎么答'); await expect(module(page, 'context')).toContainText('4 样'); await run(page); await said(page, '找另一份资料写在哪'); await page.locator('.letter-results .fetched-page-more').click(); await seen(page, '找另一份资料写在哪'); await look(page, '看看她被叫了几次', 'call', '她只被叫了一次'); await next(page, '导入', '下一个任务：看完再回');

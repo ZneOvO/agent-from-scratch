@@ -15,6 +15,9 @@ export function markCoachSeen(name: string, demo: boolean): void {
   try { globalThis.localStorage.setItem(key, JSON.stringify([...new Set([...stored(key), name])])); } catch { unsaved.add(`${key}/${name}`); }
 }
 
+/** 点过画布工具条上的“整理”。演示和正式模式记在同一份里；第三关提它的那一回看这个（level-03.ts）。 */
+export const ARRANGE_USED = 'arrange';
+
 /** 一段逐栏介绍开没开、讲到第几栏。`offer` 是该自动出的时候叫它，看过就不出；`replay` 是学习者点了“逐栏介绍”。 */
 export function useCoachTour(name: string, demo: boolean) {
   const [state, setState] = useState<{ at: number; asked: boolean } | null>(null);

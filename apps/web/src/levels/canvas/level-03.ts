@@ -4,10 +4,11 @@ import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { ASKED, LATEST, SENT, capable, fed, has, saw, tried, wired } from './guide';
 import { PLAIN_BADGE, withoutBadgeLine } from './handover';
-import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
+import type { GuideAside, GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { BADGE_FIELD, FIELDS } from './level-02';
 import { levelThreeReaction } from './level-03-story';
 import { seamHint } from './seam-hint';
+import { ARRANGE_USED } from '../../ui/coach-tour';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
 const TOOLS = 'tools.define', USE = 'tools.execute';
@@ -40,6 +41,8 @@ const PLAIN_TIP: GuideTip = {
   lines: [`用这句换掉原来的话：${PLAIN_BADGE}`, '您自己加过别的规矩，就留着，只删说 JSON 的那一段。'],
   copy: PLAIN_BADGE, filled: element => element instanceof HTMLTextAreaElement && element.value.trim() !== '' && plain(element.value),
 };
+/** 接完两根执行线，画布头一回乱起来：Tool Use 摆在 LLM Call 正下方，线都绕着两张卡走。只提一句，不替他摆（docs/plans/learner-experience/walk-8-fixes.md 第 14 条）。 */
+const TIDY: GuideAside = { id: ARRANGE_USED, at: '.canvas-arrange', title: '线绕在一起了？', lines: ['点“整理”，卡片会顺着线排好。线不变，不喜欢还能撤销。'] };
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
@@ -152,7 +155,7 @@ export const levelThree: GuidedLevel = {
         // 走到这一步先弹卡片，关掉以后执行端口才露出来。线后来断了，这两步自己变回没做到，引导也回到这里。
         { id: 'chain-tool', text: '接执行线：LLM Call 做完，轮到 Tool Use', hint: 'LLM Call 的“继续”→ Tool Use 的“进入”。', card: 'wires', wire: TOOL_CHAIN[0], help: { does: 'wire', wire: TOOL_CHAIN[0] }, done: ({ graph }) => wired(graph, TOOL_CHAIN[0]) },
         { id: 'chain-output', text: '再接一根：Tool Use 做完，轮到实际输出', hint: 'Tool Use 的“继续”→ 实际输出的“进入”。', wire: TOOL_CHAIN[1], help: { does: 'wire', wire: TOOL_CHAIN[1] }, done: ({ graph }) => wired(graph, TOOL_CHAIN[1]) },
-        { id: 'run', text: '点“运行”', hint: '这回要的是《线路时刻表》。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点“运行”', hint: '这回要的是《线路时刻表》。', aside: TIDY, help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],
     },

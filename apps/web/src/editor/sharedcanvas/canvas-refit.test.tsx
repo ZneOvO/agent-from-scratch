@@ -10,13 +10,17 @@ import { projectNodes } from './geometry';
 import { routeCanvas } from './routing';
 import { demoDraft } from '../../demo/director';
 import { demoGraph } from '../../demo/graphs';
+import { ARRANGE_USED, coachSeen } from '../../ui/coach-tour';
 
 /** 底下工具条占掉的高度，和 TeachingCanvas.tsx 里的 FIT_INSET.bottom 一样。 */
 const TOOLBAR = 76;
 let size = { width: 1400, height: 700 };
+const resized: (() => void)[] = [];
 beforeEach(() => {
   size = { width: 1400, height: 700 };
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
+  resized.length = 0;
+  // 只有画布自己那一份要跟着窗口变；画布组件库里的不管。
+  vi.stubGlobal('ResizeObserver', class { report: () => void; constructor(report: () => void) { this.report = report; } observe(element: Element) { if (element.classList.contains('canvas-surface')) resized.push(this.report); } unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => size.width); vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => size.height);
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -94,16 +98,59 @@ it('正在看教学时先不动，看完再动；方块没变高，一次都不�
   page.settle({ portLevel: 4, interactionSuspended: true }); expect(page.viewport()).toEqual(before);
   page.settle({ interactionSuspended: false }); expect(page.viewport().zoom).toBeLessThan(before.zoom); expect(page.outside()).toEqual([]);
 });
-it('接上的线绕到了右边引导底下，看不见另一头：缩小一点，整根都露出来，撤销一起退回；本来就看得全的，画面不动', () => {
-  const start = { ...loopCanvas(), graph: demoGraph('build-loop') }, kinds = ['history.loop', 'llm.call', 'round.append'], shapes = projectNodes(start.graph, {}, true, 1, 4), handle = createRef<CanvasTransactionHandle>();
-  const nodes = kinds.map(kind => start.graph.nodes.find(node => node.kind === kind)!), positions = Object.fromEntries(nodes.map((node, i) => [node.id, { x: 60 + i * 420, y: 140 }])), [loop, call, append] = nodes.map(node => node.id) as [string, string, string];
-  // 最右边那张卡离引导只有 8：从它右边绕回来的线一定露不全。
+/** 三张卡一排，最右边那张离画布右边只有 8：从它右边绕回来的线一定有一截在外面。 */
+function edged() {
+  const start = { ...loopCanvas(), graph: demoGraph('build-loop') }, shapes = projectNodes(start.graph, {}, true, 1, 4), nodes = ['history.loop', 'llm.call', 'round.append'].map(kind => start.graph.nodes.find(node => node.kind === kind)!);
+  const positions = Object.fromEntries(nodes.map((node, i) => [node.id, { x: 60 + i * 420, y: 140 }])), [loop, call, append] = nodes.map(node => node.id) as [string, string, string];
   size = { width: positions[append]!.x + shapes.get(append)!.width + 8, height: 800 };
-  const page = mount({ ...start, graph: { ...start.graph, nodes, edges: [], entryNodeId: null }, editorState: { ...start.editorState, positions, viewport: { x: 0, y: 1, zoom: 1 } } }); page.settle({ portLevel: 4, transactionRef: handle });
+  return { loop, call, append, start: { ...start, graph: { ...start.graph, nodes, edges: [], entryNodeId: null }, editorState: { ...start.editorState, positions, viewport: { x: 0, y: 1, zoom: 1 } } } };
+}
+it('接一根线，每张卡都露着，画面就一点不动，线绕到右边引导底下也不动（walk-8-fixes.md 第 13 条）', () => {
+  const { loop, call, append, start } = edged(), handle = createRef<CanvasTransactionHandle>(), page = mount(start); page.settle({ portLevel: 4, transactionRef: handle });
   const join = (from: string, port: string, to: string, into: string) => { act(() => handle.current!.connect({ nodeId: from, port }, { nodeId: to, port: into })); page.settle(); }, own = page.viewport();
-  /** 每根线最右边到哪（屏幕上）。 */
-  const right = (view = page.viewport()) => Math.max(...[...routeCanvas(page.value.graph, page.value.editorState, projectNodes(page.value.graph, {}, true, view.zoom, 4)).edges.values()].flatMap(route => route.points.map(point => point.x * view.zoom + view.x)));
-  join(loop, 'next', call, 'enter'); expect(page.value.graph.edges).toHaveLength(1); expect(page.viewport()).toEqual(own);
-  join(append, 'next', loop, 'repeat'); expect(page.value.graph.edges).toHaveLength(2); expect(right(own)).toBeGreaterThan(size.width); expect(right()).toBeLessThanOrEqual(size.width); expect(page.outside()).toEqual([]); expect(page.viewport().zoom).toBeLessThan(1);
-  fireEvent.click(page.view.getByRole('button', { name: '撤销' })); page.settle(); expect(page.value.graph.edges).toHaveLength(1); expect(page.viewport()).toEqual(own);
+  join(loop, 'next', call, 'enter'); join(append, 'next', loop, 'repeat'); expect(page.value.graph.edges).toHaveLength(2);
+  // 后接的这根真的绕到了外面。
+  const right = Math.max(...[...routeCanvas(page.value.graph, page.value.editorState, projectNodes(page.value.graph, {}, true, own.zoom, 4)).edges.values()].flatMap(route => route.points.map(point => point.x * own.zoom + own.x)));
+  expect(right).toBeGreaterThan(size.width); expect(page.outside()).toEqual([]); expect(page.viewport()).toEqual(own);
+});
+
+/** 刚打开的那一会儿过去了（TeachingCanvas.tsx 里的 OPENING_MS）。 */
+const opened = () => new Promise(resolve => setTimeout(resolve, 520));
+const resize = (width: number, height: number) => { size = { width, height }; act(() => { for (const report of resized) report(); }); };
+/** 所有的卡左右、上下是不是居中。 */
+const centred = (page: ReturnType<typeof mount>, width = size.width) => { const boxes = page.boxes(), left = Math.min(...boxes.map(box => box.left)), right = Math.max(...boxes.map(box => box.right)); return Math.abs(left - (width - right)) < 2; };
+/** 第二关打开时那三样，从上一关带来的：一排，不接线，好算居中。 */
+const carried = (): CanvasDocument => { const value = loopCanvas(), nodes = ['input.current', 'llm.call', 'output'].map(kind => value.graph.nodes.find(node => node.kind === kind)!); return { ...value, graph: { ...value.graph, nodes, edges: [], entryNodeId: null }, editorState: { ...value.editorState, positions: Object.fromEntries(nodes.map((node, i) => [node.id, { x: 40 + i * 360, y: 60 }])) } }; };
+it('带着组件打开：先摆正一次；右边一栏晚一拍才量出宽度，重新摆正', () => {
+  const page = mount(carried()); expect(centred(page)).toBe(true); const first = page.viewport();
+  page.settle({ sideInset: 260 }); expect(page.viewport()).not.toEqual(first); expect(centred(page, size.width - 260)).toBe(true);
+});
+it('打开以后，窗口变大变小、右边一栏打开又关上：每张卡都露着就不动，盖住了才重新放，放完都露着', async () => {
+  const page = mount(carried()), first = page.viewport(); await opened();
+  for (const [width, height] of [[1700, 900], [1360, 640], [1400, 700]] as const) { resize(width, height); page.settle(); expect(page.outside()).toEqual([]); expect(page.viewport()).toEqual(first); }
+  page.settle({ sideInset: 40 }); expect(page.viewport()).toEqual(first);
+  // 右边一栏盖住了最右边那张。
+  const right = Math.max(...page.boxes().map(box => box.right)), inset = Math.ceil(size.width - right) + 60; page.settle({ sideInset: inset }); expect(page.viewport()).not.toEqual(first); expect(Math.max(...page.boxes().map(box => box.right))).toBeLessThanOrEqual(size.width - inset); expect(page.outside()).toEqual([]);
+  const beside = page.viewport(); page.settle({ sideInset: 0 }); expect(page.viewport()).toEqual(beside);
+  // 窗口小到放不下：缩到全露着；再变大，照旧不动。
+  resize(760, 420); page.settle(); expect(page.outside()).toEqual([]); const small = page.viewport(); expect(small.zoom).toBeLessThan(beside.zoom); resize(1700, 900); page.settle(); expect(page.viewport()).toEqual(small);
+});
+it('从空画布放起来的：放下以后都露着，窗口变大变小也不动，盖住了才缩小', async () => {
+  const start = loopCanvas(), page = mount({ ...start, graph: { ...start.graph, nodes: [], edges: [] }, editorState: { ...start.editorState, positions: {} } }); await opened();
+  for (const kind of ['llm.call', 'input.current', 'output']) { fireEvent.click(page.view.container.querySelector(`[data-add="${kind}"]`)!); page.settle(); expect(page.outside()).toEqual([]); }
+  const own = page.viewport(); resize(1700, 900); page.settle(); expect(page.viewport()).toEqual(own);
+  resize(700, 420); page.settle(); expect(page.outside()).toEqual([]); expect(page.viewport().zoom).toBeLessThan(own.zoom);
+});
+it('方块变高，还是每张都露着：贴着边也不动，不为留空隙挪一下', () => {
+  const { start } = edged(), page = mount({ ...start, editorState: { ...start.editorState, viewport: { x: 0, y: 0, zoom: 1 } } }), small = page.boxes().map(box => box.bottom - box.top);
+  // 替他摆好的那个视野，再把画布收窄到最右边那张只剩 4。
+  resize(Math.ceil(Math.max(...page.boxes().map(box => box.right))) + 4, 800); page.settle(); const own = page.viewport();
+  page.settle({ portLevel: 4 }); expect(page.boxes().some((box, i) => box.bottom - box.top > small[i]!)).toBe(true); expect(page.outside()).toEqual([]); expect(page.viewport()).toEqual(own);
+});
+it('点过“整理”就记一笔，第三关不再提它', () => {
+  const page = mount(loopCanvas()); expect(coachSeen(ARRANGE_USED, false)).toBe(false); fireEvent.click(page.view.getByRole('button', { name: '整理布局' })); expect(coachSeen(ARRANGE_USED, false)).toBe(true);
+});
+it('“缩小”“放大”点一下看得出变化：66% 到 50%，不停在 65%', () => {
+  const start = loopCanvas(), page = mount({ ...start, editorState: { ...start.editorState, viewport: { x: 5, y: 5, zoom: 0.66 } } }), press = (name: string) => { fireEvent.click(page.view.getByRole('button', { name })); page.settle(); return page.viewport().zoom; };
+  expect(press('缩小画布')).toBe(0.5); expect(press('放大画布')).toBe(0.65); expect(press('放大画布')).toBe(0.8);
 });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { CanvasEditorStateSchema } from '@agent-learning/contracts';
-import { canvasPointFromScreen, editableViewport, editableZoom } from './viewport';
+import { canvasPointFromScreen, editableViewport, editableZoom, nextZoom } from './viewport';
 import { CanvasHistory, emptyCanvas } from './state';
 
 it('clamps historical views around the real visible center without narrowing the history schema', () => {
@@ -29,6 +29,12 @@ it('uses the effective transform immediately across continuous zooms and an expl
     expect(view.zoom).toBeGreaterThanOrEqual(0.5); expect(view.zoom).toBeLessThanOrEqual(1.5);
   }
   expect(editableZoom(NaN)).toBe(1);
+});
+
+it('“缩小”“放大”走到下一档；下一档太近就跳到再下一档，已经是最后一档就去最后一档', () => {
+  expect([0.66, 0.69, 0.75, 1, 0.997, 0.52].map(zoom => nextZoom(zoom, -1))).toEqual([0.5, 0.5, 0.65, 0.8, 0.8, 0.5]);
+  expect([0.64, 0.6, 0.78, 0.997, 1, 1.47].map(zoom => nextZoom(zoom, 1))).toEqual([0.8, 0.65, 1, 1.25, 1.25, 1.5]);
+  expect([nextZoom(0.5, -1), nextZoom(1.5, 1)]).toEqual([undefined, undefined]);
 });
 
 it('normalizes an old undo/redo view without losing positions, manual points or policy', () => {

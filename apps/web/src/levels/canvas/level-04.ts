@@ -123,10 +123,11 @@ export const levelFour: GuidedLevel = {
         wire('wire-answer', '把她的回信放到出口', 'LLM Call 的“文本”→ 实际输出的“文本”。', answerOut),
         { section: '排先后', meet: [BRANCH], ...wire('wire-requests', '让判断看她有没有工具请求', 'LLM Call 的“工具请求”→ 是否有工具请求的“工具请求”。', requestsToBranch) },
         {
-          id: 'chain-loop', text: '接执行线', hint: '她说完一段，就更新一次，再看有没有工具请求。资料取回来，也更新一次。要接的那一根会发亮。', brief: '照着发亮的那一根接，一次接一根。',
+          id: 'chain-loop', text: `接执行线，一共 ${LOOP_CHAIN.length} 根`, hint: '她说完一段，就更新一次，再看有没有工具请求。资料取回来，也更新一次。要接的那一根会发亮。', brief: '照着发亮的那一根接，一次接一根。',
           lead: '有了岔路和转圈，先后得您来定。第三关接的那两根会自动换掉，不用您删。',
           // 第三关已经弹过这张卡，这里不会再弹；没看过的人（换了浏览器、从演示直接进来）补弹一次。
           card: 'wires',
+          tally: ({ graph }) => { const joined = LOOP_CHAIN.filter(item => wired(graph, item)).length; return `接了 ${joined} 根，还差 ${LOOP_CHAIN.length - joined} 根。`; },
           help: { does: 'chain', wires: LOOP_CHAIN }, done: ({ graph }) => LOOP_CHAIN.every(item => wired(graph, item)),
         },
         { ...wire('chain-repeat', '转回循环历史', '资料加进去了，再叫她一次。收工具结果的那张“更新本轮上下文”的“继续”→ 循环历史的“再次执行”。', repeat), brief: '收工具结果的那张“更新”的“继续”→ 循环历史的“再次执行”。' },

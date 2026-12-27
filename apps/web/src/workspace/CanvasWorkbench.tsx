@@ -828,7 +828,7 @@ function WorkbenchView(p: ViewProps) {
     : detailsShown && !p.inspection?.old && inspectedNode?.kind === lookKind.current && shownTab === 'latest' && detailView!.status !== 'loading' ? detailView!.status === 'executed' ? 'ready' : 'unread' : null;
   // 这次运行没跑到要看的第几次，就不强求切过去。
   const lookTurn = guideStep?.look?.turn, turnShown = lookTurn && (detailView?.activations.length ?? 0) < lookTurn ? lookTurn : shownTurn && shownTurn.nodeId === inspectedNode?.id && shownTurn.runId === (outputRun?.runId ?? null) ? shownTurn.ordinal : null;
-  const popups = useStepPopups({ step: guideStep, ready: doneReady && !doneTask && !running && !guided?.trouble, root, shown: lookShown, turn: turnShown, staff: staffName, record, seen: seeStep });
+  const popups = useStepPopups({ step: guideStep, ready: doneReady && !doneTask && !running && !guided?.trouble, running, inside: inside !== null, root, shown: lookShown, turn: turnShown, staff: staffName, record, seen: seeStep });
   const guide = guided ? null : <div className="workbench-story"><EmployeeCard model={employeeModel} reaction={employeeLine} />{guideCard}</div>;
   // 选好员工、做完一个任务，就把详情和结果都让开，露出完整的引导。
   const clearRail = () => leaveDetails(() => { p.closeInspection(); setResultsOpen(false); });

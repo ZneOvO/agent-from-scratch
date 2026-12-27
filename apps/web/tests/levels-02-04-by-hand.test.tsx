@@ -77,7 +77,10 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
   await step('再点“运行”，和导入那次比一比'); await run(); await step('看看她要用哪个工具'); await look('call', '她提出的工具请求'); await close(); await onward('任务 2', '下一个任务：让工具去取');
   await step('放上“Tool Use”'); const use = await take('tools.execute'); await join('把工具请求交给 Tool Use', 'call 输出 toolRequests', `${use} 输入 toolRequests`); await cut('删掉回答连到出口的线', 'output', 'LLM Call'); await join('把取回的资料放到出口', `${use} 输出 results`, 'output 输入 toolResults');
   await step('点“运行”，和导入那次比一比'); await run(); await step('看看取回了什么'); await look('tools-execute', '取回来的原文'); await close(); await onward('任务 3', '下一个任务：先后由您定');
-  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await known('数据线和执行线'); await join('接执行线：LLM Call 做完', 'call 输出 next', `${use} 输入 enter`); await join('再接一根：Tool Use 做完', `${use} 输出 next`, 'output 输入 enter'); await step('点“运行”'); await run(); await finish('第四关', 4);
+  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await known('数据线和执行线'); await join('接执行线：LLM Call 做完', 'call 输出 next', `${use} 输入 enter`); await join('再接一根：Tool Use 做完', `${use} 输出 next`, 'output 输入 enter');
+  // 画布头一回乱起来：气泡指着“整理”提一句。不点也能运行；点了，线一根不少，气泡自己收（walk-8-fixes.md 第 14 条）。
+  await step('点“运行”'); await waitFor(() => expect(document.querySelector('.coach-bubble')?.textContent).toBe('线绕在一起了？点“整理”，卡片会顺着线排好。线不变，不喜欢还能撤销。知道了')); expect(document.querySelector('[data-coached]')).toBe(find('.canvas-arrange')); expect(runButton().disabled).toBe(false);
+  fireEvent.click(find('.canvas-arrange')!); await waitFor(() => expect(document.querySelector('.coach-bubble')).toBeNull()); expect(announce()).toContain('第 3 / 4 步。点“运行”'); await run(); await finish('第四关', 4);
 
   // 第四关：提示说的是看得见的那张模块卡，亮的也是它的口。
   await step('点“运行”，听听她怎么答'); await waitFor(() => expect(shown()).toContain('module-context')); await run(); await step('找另一份资料写在哪'); fireEvent.click(await waitFor(() => { const more = find('.letter-results .fetched-page-more'); expect(more).toBeTruthy(); return more!; })); await read('找另一份资料写在哪'); await step('看看她被叫了几次'); await look('call', '她只被叫了一次'); await close(); await onward('导入', '下一个任务：看完再回');
