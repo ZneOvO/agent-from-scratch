@@ -37,28 +37,31 @@ export function showHome(root: HTMLElement): void {
   addEventListener('pageshow', event => { if (event.persisted) root.querySelector('.opening')?.remove(); });
   // 先让第一屏的图到齐，再趁空下载课程，点进去就不用等。
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  void hero?.ready.then(() => { if (!connection?.saveData) void course(); });
+  void hero?.ready.then(() => { if (!connection?.saveData) course.start(); });
 }
 
 /** 过场放完、课程也下载好了才跳。网页的后退、新标签页打开都还是浏览器原来的样子。 */
-async function leave(event: MouseEvent, door: HTMLAnchorElement, root: HTMLElement, course: () => Promise<unknown>) {
+async function leave(event: MouseEvent, door: HTMLAnchorElement, root: HTMLElement, course: CourseDownload) {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (root.querySelector('.opening')) return;
   const opening = openingScreen();
   root.append(opening.element);
-  await Promise.all([opening.flyFrom((door.querySelector('svg') ?? door).getBoundingClientRect()), course()]);
+  await Promise.all([opening.flyFrom((door.querySelector('svg') ?? door).getBoundingClientRect()), course.settle()]);
   // 等的时候可能已经按了“后退”，过场收掉了，就不再跳。
   if (opening.element.isConnected) location.assign(door.href);
 }
 
+/** 提前下载最多等这么久，从开始下载算起；点了入口以后至少再等 3 秒。连接可能卡住了，跳过去以后会重新下载（open-course.ts）。 */
+const PATIENCE_MS = 15_000, LEAST_MS = 3_000;
+interface CourseDownload { start(): void; settle(): Promise<unknown> }
 /**
  * 课程的脚本和样式只下载进浏览器缓存，不执行、不生效。文件名构建时写在模板上（vite.config.ts 的 courseFiles），开发时没有。
  * 要和课程自己加载时用一样的 <link>，不能用 fetch：线上的响应头有 Vary: origin，fetch 不带 Origin，缓存对不上，点进去会再下载一遍。
  * 下载失败不要紧，跳过去还会再要一次。
  */
-function courseDownload(files = ''): () => Promise<unknown> {
-  let started: Promise<unknown> | undefined;
+function courseDownload(files = ''): CourseDownload {
+  let started: Promise<unknown> | undefined, since = 0;
   const download = (href: string) => new Promise<void>(done => {
     const link = document.createElement('link');
     if (href.endsWith('.css')) { link.rel = 'stylesheet'; link.media = 'not all'; } else link.rel = 'modulepreload';
@@ -67,7 +70,8 @@ function courseDownload(files = ''): () => Promise<unknown> {
     link.crossOrigin = ''; link.fetchPriority = 'low'; link.onload = link.onerror = () => done();
     link.href = href; document.head.append(link);
   });
-  return () => started ??= Promise.all(files.split(' ').filter(Boolean).map(download));
+  const start = () => { if (!started) since = performance.now(); return started ??= Promise.all(files.split(' ').filter(Boolean).map(download)); };
+  return { start, settle: () => Promise.race([start(), new Promise(done => setTimeout(done, Math.max(LEAST_MS, since + PATIENCE_MS - performance.now())))]) };
 }
 
 /** 哪一屏在正中间，圆点、纸飞机和背景的光跟着走；每一屏第一次露面时叫一声。 */

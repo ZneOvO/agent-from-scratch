@@ -14,8 +14,6 @@ if (!root) throw new Error('Missing application root');
 
 // 地址带 ?demo 就进演示：模型回复来自回放脚本，数据另存一份，不碰学习者的进度。
 const demo = demoRequest(location.search);
-// 先限制页面能连哪些地址，再做别的。
-applyConnectPolicy({ models: !demo });
 
 /** /api/v1 的请求由页面里的本地后端回答，不出网。 */
 function createServices(): WorkspaceServices {
@@ -25,6 +23,12 @@ function createServices(): WorkspaceServices {
   services.current = { ...createBrowserWorkspace(), bridge: installed.bridge, sessions: installed.backend.sessions, demo: demoEntry(false, location.pathname) };
   return services.current;
 }
-createRoot(root).render(demo
-  ? <DemoApp runtime={createDemoRuntime({ path: location.pathname, levelId: demo.levelId })} initializeDraft={initializeCourseDraft} />
-  : <WorkspaceApp services={createServices()} initializeDraft={initializeCourseDraft} />);
+// 下载卡住时入口会再要一份（open-course.ts），两份可能都到。先到的启动，后到的什么也不做。
+if (!root.hasAttribute('data-started')) {
+  root.setAttribute('data-started', '');
+  // 先限制页面能连哪些地址，再做别的。
+  applyConnectPolicy({ models: !demo });
+  createRoot(root).render(demo
+    ? <DemoApp runtime={createDemoRuntime({ path: location.pathname, levelId: demo.levelId })} initializeDraft={initializeCourseDraft} />
+    : <WorkspaceApp services={createServices()} initializeDraft={initializeCourseDraft} />);
+}
