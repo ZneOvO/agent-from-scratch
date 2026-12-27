@@ -45,7 +45,8 @@ function Files({ files, selected, onSelect }: { files: ProjectFiles; selected: s
   if (lines.at(-1) === '') lines.pop();
   return <div className="project-files">
     <ul className="project-file-list" aria-label="文件">{paths.map(path => <li key={path}><button type="button" aria-pressed={path === selected} onClick={() => onSelect(path)}>{path}</button></li>)}</ul>
-    <pre className="project-code" aria-label={selected ?? undefined}>
+    {/* 说明文字到边上自动换行；代码一行到底，横着滚。 */}
+    <pre className="project-code" data-prose={selected?.endsWith('.md') || undefined} aria-label={selected ?? undefined}>
       {lines.length ? lines.map((line, index) => <span key={index} className="project-code-line"><span className="project-number" aria-hidden="true">{index + 1}</span>{line}{'\n'}</span>)
         : <span className="project-note">（这个文件是空的）</span>}
     </pre>

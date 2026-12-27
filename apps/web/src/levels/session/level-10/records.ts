@@ -19,8 +19,8 @@ import { runSteps } from '../run-steps';
 import { archiveOf, testsLine } from '../level-09/records';
 import { helperRequestContent, helperRequests, helperRowNames, runConfiguration, runLimits, runWorkbench } from './helper-runs';
 
-/** 一本意见簿约 6,800 token（细案第五节）。上下文还剩不到这么多，再读一本就放不下。 */
-export const BOOK_TOKENS = 6_800;
+/** 一本意见簿读到手里约 6,600 token：按课程估的，和“她手里的东西”里那一段同一个算法。上下文还剩不到这么多，再读一本就放不下。 */
+export const BOOK_TOKENS = 6_600;
 /** 超出窗口停下时运行报告里的诊断码（第六关）。 */
 export const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
 const thousands = (value: number) => value.toLocaleString('en-US');
@@ -52,10 +52,23 @@ export const overflowed = (report: RunReport | null) => !!report?.diagnostics.so
 export const allDone = (helpers: readonly HelperRun[]) => helpers.length > 0 && helpers.every(run => run.status === 'done');
 /** 停下过一次运行，当时至少一个帮手在干活，记录里是“被停下”（任务 3 点“停止”那一步）。 */
 export const stoppedWithHelpers = (report: RunReport) => report.status === 'cancelled' && (report.helpers ?? []).some(run => run.status === 'stopped' && run.startedAt !== null);
-/** 任务 3 里最近一次停下过、当时帮手在干活的运行。任务 1、2 停过的不算：任务 3 是从第一次用催的那封信跑起的。 */
-export function lastStopped(now: Pick<SessionGuideNow, 'archives'>): { archive: SessionArchive; report: RunReport } | null {
+/** 任务 3 里的运行，按先后。任务 1、2 的不算：任务 3 是从第一次用催的那封信跑起的。 */
+function taskThreeRuns(now: Pick<SessionGuideNow, 'archives'>): { archive: SessionArchive; report: RunReport }[] {
   const all = now.archives.flatMap(archive => archive.reports.map(report => ({ archive, report }))).sort((a, b) => a.report.createdAt.localeCompare(b.report.createdAt)), from = all.findIndex(({ archive, report }) => usedLetter(archive, report.runId, SUBAGENTS_INPUTS.urgent));
-  return from < 0 ? null : all.slice(from).findLast(({ report }) => stoppedWithHelpers(report)) ?? null;
+  return from < 0 ? [] : all.slice(from);
+}
+/** 任务 3 里最近一次停下过、当时帮手在干活的运行。 */
+export const lastStopped = (now: Pick<SessionGuideNow, 'archives'>) => taskThreeRuns(now).findLast(({ report }) => stoppedWithHelpers(report)) ?? null;
+/**
+ * 任务 3 点“停止”那一步没打勾，是因为停的时候没有帮手在干活：说清停晚了还是停早了（第九轮走查第 14 条）。
+ * 只看最近一次：没点停止、自己跑完的，不说。
+ */
+export function stopMissed(now: Pick<SessionGuideNow, 'archives'>): string | null {
+  const report = taskThreeRuns(now).at(-1)?.report, helpers = report?.helpers ?? [];
+  if (report?.status !== 'cancelled') return null;
+  if (helpers.every(run => run.startedAt === null)) return '您点停止的时候，帮手还没开始干活。再新建一个会话跑一次，等帮手开始干活再点。';
+  if (!helpers.every(run => run.status === 'done' || run.status === 'failed')) return null;
+  return `您点停止的时候，帮手都${allDone(helpers) ? '办完' : '交回'}了。再新建一个会话跑一次，看到帮手在干活就点。`;
 }
 
 // ---- 读书 ----
@@ -150,11 +163,11 @@ const overlap = (a: HelperRun, b: HelperRun) => a.startedAt !== null && b.starte
 /** 每次回复只派了一张，派了不止一张：帮手还是一个接一个。 */
 export const oneSlipPerReply = (helpers: readonly HelperRun[]) => helpers.length > 1 && replyCount(helpers) === helpers.length;
 
-/** 任务 2 跑完：几个帮手的时间叠在一起，这一趟多久，任务 1 那次多久。 */
+/** 任务 2 跑完：几张单子的时间叠在一起，这一趟多久，任务 1 那次多久。三本书都是同一个帮手读的，不说几个帮手。 */
 export function togetherRunSaid(report: RunReport, before: RunReport | null): string {
   const helpers = report.helpers ?? [], shared = helpers.filter((a, i) => helpers.some((b, j) => i !== j && overlap(a, b))).length, took = runDuration(report), earlier = before ? runDuration(before) : null;
   return [
-    shared ? `${shared} 个帮手的时间叠在一起。` : '这次没有哪两个帮手的时间重叠。',
+    shared ? `${shared} 张单子的时间叠在一起。` : '这次没有哪两张单子的时间重叠。',
     took === null ? '' : `一共用了 ${seconds(took)} 秒${earlier === null ? '' : `，任务 1 那次 ${seconds(earlier)} 秒`}。`,
   ].filter(Boolean).join('');
 }
@@ -182,10 +195,10 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
   const mine = bookNames(booksRead(archive, report.runId)), cut = overflowed(report) ? `${mine ? `她自己去读${mine}，又放不下` : '她的上下文放不下'}，停了，一句话都没来得及说。` : report.status !== 'completed' ? '这次没跑完，她还没来得及说。' : null;
   return `帮手 ${failed.length} 次交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : cut ? cut : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
 }
-/** 任务 3 点“停止”那一步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
+/** 任务 3 点“停止”那一步：停下时几张单子在办、几张在排队，都没有交回结果。 */
 export function stopSaid(report: RunReport): string {
   const stopped = (report.helpers ?? []).filter(run => run.status === 'stopped'), working = stopped.filter(run => run.startedAt !== null).length, queued = stopped.length - working;
-  return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，都标着“被停下”，没有结果交给她。`;
+  return `停下时 ${working} 张单子在办${queued ? `、${queued} 张在排队` : ''}，都标着“被停下”，没有结果交给她。`;
 }
 
 // ---- 改程序的帮手 ----

@@ -1,5 +1,5 @@
 // 会话页中间的对话（session-page-spec.md 第二、三节）。存下的一条一条从上往下排，正在说的和没存下的接在后面。
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DisplayEvent, RunReport, SessionArchive } from '@agent-learning/contracts';
 import { MarkdownText } from '../../../components/ModelReply';
@@ -51,15 +51,26 @@ export function SessionChat(props: SessionChatProps) {
   const doing = run?.active ? doingNow({ events: run.events, asking: run.asking, stopping: run.stopping, saving: run.saving, compacting: run.compacting, writing }) : null, way = run?.active ? props.path(run.runId, null) : null;
   const empty = !saved.length && !taken.length && !lost.length && !run?.active;
 
-  // 您停在最下面，就跟着往下走；翻到上面去了，不拽您，只说一声有新的。
+  // 您停在最下面，就跟着往下走；翻到上面去了，不拽您，只说一声有新的。自己点了开始运行，不管停在哪都到底下去：排着的下一件自动接上不算，写摘要也不算。
   const box = useRef<HTMLDivElement>(null), stick = useRef(true), [newer, setNewer] = useState(false);
+  // at 是这一页自己最后把它放在哪，tall 是那时候对话框多高。
+  const at = useRef(0), tall = useRef(-1), sending = !!run?.active && !run.compacting, sent = useRef(sending);
   const mark = `${saved.length}/${taken.length}/${lost.length}/${live?.text.length ?? 0}/${live?.reasoning.length ?? 0}/${doing ?? ''}/${report?.status ?? ''}`, seen = useRef({ id: archive.session.agentSessionId, mark });
-  const toEnd = () => { const element = box.current; if (element) element.scrollTop = element.scrollHeight; stick.current = true; setNewer(false); };
+  const toEnd = () => { const element = box.current; if (element) { element.scrollTop = element.scrollHeight; at.current = element.scrollTop; } stick.current = true; setNewer(false); };
+  // 输入区变高、来了确认卡、窗口变矮，对话框就跟着变矮：原来停在底下的，还停在底下。
+  const fit = () => { const element = box.current; if (!element || element.clientHeight === tall.current) return; tall.current = element.clientHeight; if (stick.current) element.scrollTop = element.scrollHeight; at.current = element.scrollTop; };
+  useLayoutEffect(fit);
+  useEffect(() => { if (typeof ResizeObserver === 'undefined') return; const watch = new ResizeObserver(fit); watch.observe(box.current!); return () => watch.disconnect(); }, []);
   useLayoutEffect(() => {
-    const before = seen.current, same = before.id === archive.session.agentSessionId; seen.current = { id: archive.session.agentSessionId, mark };
-    if (!same || stick.current) toEnd(); else if (before.mark !== mark) setNewer(true);
-  }, [archive.session.agentSessionId, mark]);
-  const scrolled = () => { const element = box.current; if (!element) return; stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; if (stick.current) setNewer(false); };
+    const before = seen.current, same = before.id === archive.session.agentSessionId, started = sending && !sent.current; seen.current = { id: archive.session.agentSessionId, mark }; sent.current = sending;
+    if (!same || started || stick.current) toEnd(); else if (before.mark !== mark) setNewer(true);
+  }, [archive.session.agentSessionId, mark, sending]);
+  // 自己滚到底，“滚动了”也会来报，还晚一步：那时候对话框可能又矮了一截，离底有一段。比上次放的位置还靠上，才是您往上翻的。
+  const scrolled = () => {
+    const element = box.current; if (!element) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight < 48) { stick.current = true; setNewer(false); } else if (element.scrollTop < at.current) stick.current = false;
+    at.current = element.scrollTop;
+  };
 
   return <div className="session-scroll"><div className="session-messages" ref={box} role="region" aria-label="对话" tabIndex={0} onScroll={scrolled}><div>
     {empty && <p className="session-empty">{props.children ?? '这里还没有对话。'}</p>}

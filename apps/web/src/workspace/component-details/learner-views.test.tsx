@@ -11,7 +11,7 @@ import { moduleOfCard } from '../../../../../packages/levels/src/modules';
 import { moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { StructuredValue } from './StructuredValue';
-import { diagnosticText, leftoverWireHint, nodeName, PassageToFind, ToolResults, WireList } from './learner-views';
+import { Conversation, diagnosticText, leftoverWireHint, nodeName, PassageToFind, ToolResults, WireList } from './learner-views';
 
 afterEach(cleanup);
 function doc(nodes: [string, string][], edges: [string, string, string, string, string, ('data' | 'control')?][]): CanvasDocument {
@@ -44,6 +44,16 @@ it('Tool Use 没收到工具请求时，说清是她没说要用工具，不说�
   const canvas = doc([['tool', 'tools.execute']], []);
   const text = diagnosticText({ code: 'TOOL_BATCH_PROTOCOL', message: 'Batch requests must match every original assistant request in order.', nodeId: 'tool' }, canvas);
   expect(text).toContain('没有收到能执行的工具请求'); expect(text).toContain('资料的网址'); expect(text).not.toContain('还没有中文说明');
+});
+
+it('“发给模型的消息”后面写一起发过去的工具：名字和说明；这次没带工具，就没有这一格', () => {
+  const tool = (name: string, description: string) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties: { url: { type: 'string' } } } } });
+  const sent = (tools: unknown[]) => { cleanup(); return render(<Conversation call={{ activationId: 'a', request: { bindingId: 'b', messages: [{ role: 'system', content: '你在 AI 驿站接待客人。' }, { role: 'user', content: '一封信最重能寄多少？' }], maxOutputTokens: 100, tools, requiredCapabilities: [] }, response: { callId: 'c', message: { role: 'assistant', content: '我去查查。' }, completion: 'complete', finishReason: 'stop', usage: null } } as never} />).container; };
+  const view = sent([tool('read_webpage', '读一个网页。'), tool('remember', '')]), block = view.querySelector('.detail-sent-tools')!;
+  expect([...block.querySelectorAll('li')].map(row => row.textContent)).toEqual(['read_webpage：读一个网页。', 'remember']); expect(block.textContent).toContain('工具定义');
+  // 排在几条消息后面、回复前面；它不是消息，气泡圈的那几条还是那几条。
+  expect([...view.querySelector('section')!.children].map(part => part.className || part.textContent)).toEqual(['发给模型的消息', 'detail-messages', 'detail-sent-tools', '模型的回复', 'detail-messages']); expect(view.querySelectorAll('.detail-messages')[0]!.children).toHaveLength(2);
+  expect(sent([]).textContent).not.toContain('工具定义');
 });
 
 it('names the line left over from level one once the messages input is used', () => {

@@ -27,6 +27,7 @@ import type { SessionGuideNow } from '../src/levels/session/guide';
 import { readerCalls, withReaderCalls } from '../src/levels/session/help';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { ToolOffers } from '../src/levels/session/ToolOffers';
+import { sessionTexts } from '../src/levels/session/page';
 import { getSessionPage } from '../src/levels/session/pages';
 import { ConflictReplayView } from '../src/levels/session/level-10/ConflictReplay';
 import { HandsCompareDialog } from '../src/levels/session/level-10/HandsCompare';
@@ -35,6 +36,8 @@ import { levelTenPage } from '../src/levels/session/level-10/page';
 import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
+import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
+import { NO_EDITS } from '../src/levels/session/level-10/helper-edits';
 import { sessionContextCalls } from '../src/levels/session/presentation';
 import { helpersKeptSaid, hireRunSaid, introSeen, shortTrialSeen, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
@@ -99,7 +102,7 @@ describe('第十关的页面', () => {
     ]);
     expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '一起办完']);
     expect(levelTenGuide.tasks[0]!.steps.map(step => [step.text, step.hint])).toEqual([
-      ['打开一本意见簿看看', '一本约 6,800 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', ''], ['看看这次发给模型的消息', ''],
+      ['打开一本意见簿看看', '一本约 6,600 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', ''], ['看看这次发给模型的消息', ''],
     ]);
     expect(levelTenGuide.tasks[0]!.steps[1]!.trial).toEqual({ key: 'alone', letter: SUBAGENTS_INPUTS.books });
     expect(levelTenGuide.tasks[4]!.steps[0]!.said).toBe('两个帮手改了同一段，平台不知道听谁的，后交回的那个一处也没合进来。这叫合并冲突。\n办法是让两个帮手能改的文件别重叠。');
@@ -230,16 +233,16 @@ describe('第十关的页面', () => {
     expect(screen.getByRole('tabpanel', { name: '《河湾线意见簿》' }).textContent).toContain('https://yizhan.example/year-end/hewan-book');
   });
 
-  it('照记录写的话只留一句最要紧的：几个帮手叠在一起、用了多久；停下时几个在干活、几个在排队', () => {
+  it('照记录写的话只留一句最要紧的：几张单子叠在一起、用了多久；停下时几张在办、几张在排队', () => {
     const together = runReport('run-2', { helpers: [
       helperRun('h1', { startedAt: 0, endedAt: 4000 }), helperRun('h2', { startedAt: 100, endedAt: 5000, task: '读《山脚线意见簿》' }), helperRun('h3', { startedAt: 200, endedAt: 6000, task: '读《河湾线意见簿》' }),
     ] });
     const before = runReport('run-1', { endedAt: '2026-12-19T10:00:20.000Z' });
-    expect(togetherRunSaid(together, before)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 20 秒。');
+    expect(togetherRunSaid(together, before)).toBe('3 张单子的时间叠在一起。一共用了 10 秒，任务 1 那次 20 秒。');
     // 任务 1 那次等站长点头等了 8 秒：不算。
-    expect(togetherRunSaid(together, { ...before, budget: { elapsedMs: 12_000 } } as RunReport)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 12 秒。');
+    expect(togetherRunSaid(together, { ...before, budget: { elapsedMs: 12_000 } } as RunReport)).toBe('3 张单子的时间叠在一起。一共用了 10 秒，任务 1 那次 12 秒。');
     const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
-    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，都标着“被停下”，没有结果交给她。');
+    expect(stopSaid(stopped)).toBe('停下时 1 张单子在办、1 张在排队，都标着“被停下”，没有结果交给她。');
     // 任务 3 点“停止”那一步照这次停下打勾。任务 1、2 停过的不算：那时用的还是没催的那封信。
     const letter = (runId: string, text: string) => ({ consumedByRunId: runId, text }), session = (inputs: object[], ...reports: RunReport[]) => ({ ...archiveWith(reports), inputs }) as unknown as SessionArchive, late = { ...stopped, runId: 'run-5', createdAt: '2026-12-19T10:09:00.000Z' }, short = runReport('run-4', { createdAt: '2026-12-19T10:05:00.000Z' });
     expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books)], stopped)] })).stop).toBe(false);
@@ -248,6 +251,38 @@ describe('第十关的页面', () => {
     const now = nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.urgent)], stopped)] });
     expect(ticks(4, now).stop).toBe(true);
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
+  });
+
+  it('任务 3 点“停止”没点到点子上：停晚了、停早了各说一句，再停成了换成做到那句；没点停止、自己跑完的不说', () => {
+    const late = '您点停止的时候，帮手都办完了。再新建一个会话跑一次，看到帮手在干活就点。', early = '您点停止的时候，帮手还没开始干活。再新建一个会话跑一次，等帮手开始干活再点。', plain = '看看帮手是不是一起停。';
+    const at = (minute: number) => `2026-12-19T10:0${minute}:00.000Z`, first = runReport('run-1', { helpers: [helperRun('a')] });
+    /** 先跑完一次，再照这几次一次一次来：每次用催的那封信。 */
+    const step = (...runs: Partial<RunReport>[]) => {
+      const reports = [first, ...runs.map((over, index) => runReport(`run-${index + 2}`, { createdAt: at(index + 1), ...over }))], archive = { ...archiveWith(reports), inputs: reports.map(report => ({ consumedByRunId: report.runId, text: SUBAGENTS_INPUTS.urgent })) } as unknown as SessionArchive;
+      const { done, hint, said } = view(4, nowOf(solution(3), 3, { archives: [archive], trials: { 'short-calls': { runId: 'run-0', text: '' } } })).steps.find(item => item.step.id === 'stop')!; return done ? said : hint;
+    };
+    const cancelled = (...helpers: HelperRun[]): Partial<RunReport> => ({ status: 'cancelled', helpers }), stopped = helperRun('h1', { status: 'stopped' }), waiting = helperRun('h2', { status: 'stopped', startedAt: null }), failed = helperRun('h3', { status: 'failed', reason: '上下文放不下' });
+    expect(step()).toBe(plain);
+    // 帮手都办完了才停。有一个没办成的，不说“都办完”。
+    expect(step(cancelled(helperRun('h1'), helperRun('h2')))).toBe(late); expect(step(cancelled(helperRun('h1'), failed))).toBe(late.replace('办完', '交回'));
+    // 还没派活就停；派了还没轮到就停。
+    expect(step(cancelled())).toBe(early); expect(step({ status: 'cancelled' })).toBe(early); expect(step(cancelled(waiting))).toBe(early);
+    // 没点停止：跑完的、自己断了的。上一次停晚了，这一次没点停止，说的也是这一次。
+    expect(step({ helpers: [helperRun('h1')] })).toBe(plain); expect(step({ status: 'interrupted', helpers: [helperRun('h1')] })).toBe(plain); expect(step(cancelled(helperRun('h1')), { helpers: [helperRun('h1')] })).toBe(plain);
+    // 先停晚了，再停早了：说最近这一次。停成了就换成做到那句，后面再停晚也不变回去。
+    expect(step(cancelled(helperRun('h1')), cancelled())).toBe(early);
+    const done = '停下时 1 张单子在办，都标着“被停下”，没有结果交给她。'; expect(step(cancelled(helperRun('h1')), cancelled(stopped, helperRun('h2')))).toBe(done); expect(step(cancelled(stopped), cancelled(helperRun('h1')))).toBe(done);
+  });
+  it('作品名放进“选好一份……”里念着顺', () => {
+    const words = sessionTexts(levelTenPage); expect(words.choose).toBe('选好一份分头修程序的结果。只能选用现在的方案做的作品。'); expect(words.missingWorks).toBe('请选好分头修程序的结果。');
+  });
+  it('要改的那一格在“帮手”页底下：步骤上写着翻到哪，页面上真有那一格', () => {
+    const steps = levelTenGuide.tasks.flatMap(task => task.steps).filter(step => step.show); expect(steps.map(step => [step.id, step.go, step.show])).toEqual([['calls', 'helpers', 'calls'], ['restore', 'helpers', 'calls'], ['preview', 'helpers', 'preview']]);
+    render(<HelpersPanel placement={rosterPlacement(solution(4))} her={null} files={['src/report.py']} examples={[]} locked={false} edits={NO_EDITS} onEdit={() => {}} onChange={() => {}} />);
+    expect(document.querySelector('[data-look="calls"]')!.contains(screen.getByRole('combobox', { name: '最多叫它几次' }))).toBe(true); expect(document.querySelector('[data-look="preview"]')!.contains(screen.getByRole('combobox', { name: '预演哪个帮手' }))).toBe(true);
+  });
+  it('任务 2、3 说派了几次、几张单子，不说三个帮手：三本书都是「读书的」读的', () => {
+    const { rounds } = levelTenPage; expect(reactionFor('level-10/together-start', employeeFor({ id: 'whale', name: '' }))?.text).toBe('三本书一起派出去，回来我汇总。'); expect(JSON.stringify([levelTenGuide.tasks.slice(2, 4), rounds[2], rounds[3]])).not.toMatch(/[三3] ?个帮手|几个帮手/); expect(levelTenGuide.tasks[2]!.teach).toContain('写三张派活单，都给「读书的」');
   });
 
   it('任务 2 的“对照”：两边的时间线用同一把尺子，7.4 秒的比 12 秒的短；另一边还没跑过，就照旧撑满', () => {

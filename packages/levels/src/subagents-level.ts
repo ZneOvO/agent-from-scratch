@@ -195,7 +195,7 @@ export const subagentsDefinition = defineSessionLevel({
   inherits: { levelId: 'coding-permissions', start: passed => withDelegateToolUse(liftedSolution(passed)) },
   topics: [{ id: 'year-end', title: '年底的活' }],
   rounds: [round(1), round(2), round(3), round(4), round(5)],
-  delivery: { runs: [{ role: 'split-fix', title: '分头修程序' }] },
+  delivery: { runs: [{ role: 'split-fix', title: '分头修程序的结果' }] },
   modelCalls: SUBAGENTS_MODEL_CALLS, limits: subagentsLimits, rules: subagentsRules,
   reference: subagentsReference, advance: advanceSubagentsSolution, scope: subagentsRoundScope,
   inputs: number => ({ initial: ROUND_INPUT[number] ?? '', supplement: '', followUp: '' }),

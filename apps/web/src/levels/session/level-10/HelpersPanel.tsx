@@ -12,6 +12,7 @@ import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_
 import type { RuleDraft } from '../level-09/permissions-view';
 import { cardUnsaved, helpersUnsaved, NO_EDITS, savedRoster, shownCard, shownConcurrency, shownDraft, withCardEdit, withConcurrencyEdit, withoutCard } from './helper-edits';
 import type { HelperEdits } from './helper-edits';
+import { onPreviewAsk } from '../level-11/preview-ask';
 import { callsText, HELPER_LOOP, keyOptions, LOOSER_NOTE, STACK_NOTE, stackedPreview, UNPLACED_NOTE, UNSAVED_NOTE, withExamples } from './helpers-view';
 import type { HelperDraft } from './helpers-view';
 import '../level-09/permissions-panel.css';
@@ -43,6 +44,12 @@ export interface HelpersPanelProps {
   /** 第十一关：预演下面再放的一块（“没人在旁边那组”）。 */
   below?: ReactNode;
 }
+/** 工牌字多，照着打费劲：给一个“复制”，和前几关气泡里的一样。只复制，不替他填。 */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => { void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => { /* 浏览器不让复制，还能自己照着打。 */ }); };
+  return <button type="button" onClick={copy}>{copied ? '已复制' : '复制'}</button>;
+}
 /** 自己写的那一张：每一栏写什么都列出来，照着抄就能用。不放替他填好的按钮。 */
 function CardSample({ card }: { card: HelperCard }) {
   return <div className="write-sample" role="note" aria-label="可以照着写">
@@ -50,7 +57,7 @@ function CardSample({ card }: { card: HelperCard }) {
     <dl>
       <dt>名字</dt><dd>{card.name}</dd>
       <dt>什么时候找它</dt><dd>{card.when}</dd>
-      <dt>工牌</dt><dd>{card.badge}</dd>
+      <dt>工牌</dt><dd>{card.badge}<CopyText text={card.badge} /></dd>
       <dt>能用的工具</dt><dd>{card.keys.map(toolLabel).join('、')}</dd>
       <dt>权限</dt><dd>{MODE_ROWS.find(row => row.mode === card.permissions.mode)!.label}</dd>
       <dt>最多叫它几次</dt><dd>{callsText(card.maxModelCalls)}</dd>
@@ -128,7 +135,7 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
             </table> : <p className="permission-note">还没有规则。没有规则命中时照上面的档位办。</p>}
             <div className="actions"><button type="button" disabled={draft.rules.length >= PERMISSION_LIMITS.maxRules} onClick={() => change({ rules: [...draft.rules, { ...NEW_RULE, kinds: [...NEW_RULE.kinds] }] })}>加一条规则</button><span className="permission-note">{PRECEDENCE_NOTE}</span></div>
           </fieldset>
-          <label className="field">最多叫它几次<select aria-label="最多叫它几次" value={draft.maxModelCalls ?? ''} onChange={event => change({ maxModelCalls: event.target.value === '' ? null : Number(event.target.value) })}><option value="">{callsText(null)}</option>{Array.from({ length: SUBAGENT_LIMITS.maxModelCalls - SUBAGENT_LIMITS.minModelCalls + 1 }, (_, i) => i + SUBAGENT_LIMITS.minModelCalls).map(value => <option key={value} value={value}>{callsText(value)}</option>)}</select><small>平时不用限。限了的，每叫一次模型算一次，用完就停，交回“没办成”。</small></label>
+          <label className="field" data-look="calls">最多叫它几次<select aria-label="最多叫它几次" value={draft.maxModelCalls ?? ''} onChange={event => change({ maxModelCalls: event.target.value === '' ? null : Number(event.target.value) })}><option value="">{callsText(null)}</option>{Array.from({ length: SUBAGENT_LIMITS.maxModelCalls - SUBAGENT_LIMITS.minModelCalls + 1 }, (_, i) => i + SUBAGENT_LIMITS.minModelCalls).map(value => <option key={value} value={value}>{callsText(value)}</option>)}</select><small>平时不用限。限了的，每叫一次模型算一次，用完就停，交回“没办成”。</small></label>
         </fieldset>
         <div className="actions"><button type="button" disabled={!editable} onClick={remove}>{at === null ? '不加了' : '删掉这张卡'}</button></div>
       </section>
@@ -162,6 +169,8 @@ function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { ro
   const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
   const preview = useMemo(() => card ? stackedPreview(her, card, tool, path, unattended) : null, [her, card, tool, path, unattended]);
+  // 演示里点了“帮我做这一步”：要试的那一件替他选上、勾上，下面的表跟着变。只有第十一关这样，别的关的预演不听。
+  useEffect(() => unattendedSwitch ? onPreviewAsk(ask => { setName(ask.helper); setTool(ask.tool); setFile(files.includes(ask.path) ? ask.path : CUSTOM); setCustom(ask.path); setUnattended(ask.unattended); }) : undefined, [unattendedSwitch, files]);
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
   return <section data-look="preview" aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>

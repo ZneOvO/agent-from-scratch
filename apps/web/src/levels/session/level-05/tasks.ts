@@ -124,7 +124,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
         trial('load', '先在 A 上跑一次', ''),
         { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests' },
         wire('load', '把登记簿里的对话递给她', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。'),
-        ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。'),
+        ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”。比的是递给她的东西，不是回答。'),
       ],
     },
     {
@@ -145,7 +145,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '再排一件', stamp: '接着办', round: 5, opens: ['session.nextTask'], page: 'sessions', complete: doneOnA(5),
       teach: '练习卷做完，客人还要一份自测卷。先排上，看她会不会接着做。',
-      seen: '练习卷做完就停了，自测卷还在排队。',
+      seen: '第 1 步那次，练习卷做完就停了，自测卷还在排队。',
       after: '排队的事没人去看。看的事交给“检查下一任务”：这件办完，还有在排队的，就在同一本登记簿里接着开下一件。\n下一件是新的一次运行，上限重新算。',
       learned: '没有检查下一任务，做完一件就停；有了它，一件做完自动接下一件。',
       steps: [

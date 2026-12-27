@@ -5,7 +5,7 @@ import { isMemoryCard, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryDefinition, me
 import type { SessionLevelPage, SessionWork } from '../page';
 import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { sessionOutputs } from '../presentation';
-import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { CHECKED, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { LetterView, MemoryComparison } from './MemoryLesson';
 import { nextStep, reaction } from './progress';
 
@@ -35,5 +35,5 @@ export const levelEightPage: SessionLevelPage = {
   memory: { Compare: MemoryComparison },
   story: { opening: 'level-08/opening', closing: 'level-08/closing', reaction },
   nextStep,
-  rewards: ['长期记忆'], madeIn: '任务 5',
+  rewards: ['长期记忆'], madeIn: '任务 5', checked: CHECKED,
 };

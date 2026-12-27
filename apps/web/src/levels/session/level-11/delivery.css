@@ -11,8 +11,10 @@
 .delivery-summary[data-conclusion="not_passed"],.delivery-summary[data-conclusion="stopped"] { color:var(--danger-ink); }
 .delivery-rows { display:flex; flex-direction:column; gap:6px; }
 .delivery-row { padding:8px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); }
-.delivery-row summary { display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; }
-.delivery-row summary small { color:var(--ink-2); font-size:12px; }
+/* 不用 flex：用了，前面那个小三角就没了，看不出能点开。 */
+.delivery-row summary { cursor:pointer; }
+.delivery-row summary > * + * { margin-left:10px; }
+.delivery-row summary small { display:inline; color:var(--ink-2); font-size:12px; }
 .delivery-status { font-size:13px; font-weight:600; color:var(--ink-2); }
 .delivery-row[data-status="success"] .delivery-status { color:var(--success-ink); }
 .delivery-row[data-status="failure"] .delivery-status { color:var(--danger-ink); }

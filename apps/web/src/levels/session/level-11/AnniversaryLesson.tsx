@@ -12,6 +12,7 @@ import { overfitCheck, overfitSources, overfitSummary } from '../../../../../../
 import type { OverfitFinding } from '../../../../../../packages/levels/src/overfit-check';
 import { OVERFIT_NOTEBOOK, OVERFIT_PROMPT_LINES, OVERFIT_STORY, overfitReplayTrial } from '../../../../../../packages/levels/src/overfit-replay';
 import { trialBook } from '../../../workspace/memory-store';
+import type { SessionControl } from '../../../local-backend/session-control';
 import type { RehearsalRecord } from '../../../workspace/anniversary-ledger';
 import { bringIntoView } from '../../../ui/Coach';
 import { motionReduced } from '../../../ui/motion';
@@ -21,6 +22,8 @@ import { ProjectPanel } from '../level-09/ProjectPanel';
 import type { AnniversaryHost } from '../page';
 import { AnniversaryDelivery, VerdictChecks } from './AnniversaryDelivery';
 import { checksGreen, findConfiguration, latestPractice, latestRehearsal } from './board';
+import { reportModelCalls, unrecordedCalls } from './delivery-view';
+import type { LiveRun } from './delivery-view';
 import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
 import { formatKept, notebookRules } from './records';
@@ -203,10 +206,31 @@ export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
 
 // ---- 交付页 ----
 
+/** 多久看一次正在跑的那次叫了几次模型（毫秒）。真的模型叫一次要好几秒，一秒看一次够了。 */
+const LIVE_CALLS_MS = 1_000;
+/** 最后看到的那个数。换到别的页再回来，先接着它写，不闪回去。 */
+const seenCalls = new WeakMap<SessionControl, LiveRun>();
+/** 评测在跑时，正在跑的那次已经叫了几次模型。照它的运行报告数，和跑完以后记的是同一样东西。没在评测、还没读到是 null。 */
+function useLiveCalls({ services, control, now }: AnniversaryHost): LiveRun | null {
+  const evaluating = now.round?.status === 'running', [live, setLive] = useState<LiveRun | null>(() => seenCalls.get(control) ?? null);
+  const running = useSyncExternalStore(control.subscribe, () => { const { activeSession, run } = control.getSnapshot(); return evaluating && activeSession && run && run.status !== 'starting' ? run.connection.runId : null; });
+  useEffect(() => {
+    if (!running) return;
+    let timer: ReturnType<typeof setTimeout> | undefined, left = false;
+    const read = async () => {
+      try { const { report } = await services.api.getRun(running); if (!left) { const seen = { runId: running, calls: reportModelCalls(report) }; seenCalls.set(control, seen); setLive(seen); } } catch { /* 这一下没读到，下一次再读 */ }
+      if (!left) timer = setTimeout(() => void read(), LIVE_CALLS_MS);
+    };
+    void read();
+    return () => { left = true; clearTimeout(timer); };
+  }, [services, control, running]);
+  return live?.runId === running ? live : null;
+}
+
 export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
-  const { board, now } = host;
+  const { board, now } = host, live = useLiveCalls(host);
   const blocked = now.rehearsing ? '正在彩排，彩排完再开始。' : host.running ? '正在跑一次练习，跑完再开始。' : host.locked && !now.busy ? '方案正在保存，或者教学窗口开着，等一下再开始。' : null;
-  return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked}
+  return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked} unrecorded={unrecordedCalls(now.round, host.archives, live)}
     {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩不记，也不算毕业。' } : {}}
     onRead={() => host.look('history')}
     onStart={() => host.act(() => startEvaluation(host))}
