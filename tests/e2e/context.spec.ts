@@ -37,9 +37,9 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   // 不用自己翻回“现在”：停在以前那一次，下面一开跑就回到最新的。
   await expect(context.getByRole('button', { name: '下一次' })).toBeEnabled();
 
-  // 任务 2：顺着一份一份读，读到放不下，一次一次的清单里看得到哪一次满的；再自己拿三张卡接成一串，压缩。没接好时点“压缩”，会说清楚。
+  // 任务 2：顺着一份一份读，读到放不下，一次一次的清单里看得到哪一次满的；再自己拿三张卡接成一串，压缩。没接好时“压缩”是灰的，旁边说先去接。
   await next('写成摘要'); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.chat-stopped').last()).toContainText('超过了教学窗口 12000 token'); await expect(context).toContainText('最近一次运行，每次递给她多少'); await expect(employee).toContainText('放不下了');
-  await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(page.getByText('压缩那一串还没接好').first()).toBeVisible();
+  await expect(context.getByRole('button', { name: '压缩', exact: true })).toBeDisabled(); await expect(context).toContainText('先把压缩接好，在接线页。'); await expect(context).toContainText('压缩还没接好，先去接。');
   await wireCanvasRound(page, 2, LEVEL, '把这一串收成一个模块');
   // 照着圈出来的三张，按住 Shift 一张一张点，收成“上下文压缩”。
   const asked = page.locator('.session-wiring .canvas-node').filter({ has: page.locator('.canvas-spot-tag') }); while (await asked.count()) await asked.first().locator('header').click({ modifiers: ['Shift'] });
@@ -50,7 +50,7 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   // 任务 3：撤销，两种设置各试一次，选第二份。试的时候会话里的对话不变。
   await next('取舍'); await tab(page, '会话'); await context.getByRole('button', { name: '撤销', exact: true }).click(); await expect(context).toContainText('超出窗口');
   await context.getByRole('button', { name: '试两种设置' }).click();
-  const trials = page.getByRole('dialog', { name: '试两种设置' }), short = trials.getByRole('region', { name: '甲：尽量短' }), steady = trials.getByRole('region', { name: '乙：尽量稳' });
+  const trials = page.getByRole('dialog', { name: '试两种设置' }), short = trials.getByRole('region', { name: '设置 1：尽量短' }), steady = trials.getByRole('region', { name: '设置 2：尽量稳' });
   await short.getByRole('button', { name: '试一次' }).click(); await expect(short).toContainText('下一份资料的地址（丢了）'); await finished(page);
   await steady.getByRole('button', { name: '试一次' }).click(); await expect(steady.getByRole('button', { name: '用这份' })).toBeVisible(); await expect(steady).not.toContainText('丢了'); await finished(page);
   // 两边都试过，窗口里的气泡才有“看完了”。

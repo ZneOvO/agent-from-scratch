@@ -280,10 +280,10 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   await helpThrough(page);
   // 写成摘要：顺着一份一份往下读，读到放不下；把写摘要的那一串接起来，点“压缩”，再接着干。
   await next('写成摘要'); await helpThrough(page, '把旧内容写成摘要'); await tab(page, '会话'); await expect(context).toContainText('超出窗口'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已压缩：约'); await helpThrough(page);
-  // 取舍：撤销，甲、乙各试一次，挑要求一条没丢的那份。
+  // 取舍：撤销，两种设置各试一次，挑要求一条没丢的那份。
   await next('取舍'); await helpThrough(page, '比一比大小');
   await context.getByRole('button', { name: '试两种设置' }).click(); const trials = page.getByRole('dialog', { name: '试两种设置' });
-  for (const name of ['甲：尽量短', '乙：尽量稳']) await expect(trials.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
+  for (const name of ['设置 1：尽量短', '设置 2：尽量稳']) await expect(trials.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
   await trials.getByRole('button', { name: '关闭' }).click(); await helpThrough(page); await context.getByRole('button', { name: '试两种设置' }).click(); await expect(button(page, '正在用这份')).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
   // 自动压缩：把检查用量接到每次叫她之前；重读十三份，读到快满自动压缩一次，接着读完。
   await next('自动压缩'); await helpThrough(page, '和装满那次比一比'); await expect(context).toContainText('压缩：约');

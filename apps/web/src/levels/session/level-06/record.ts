@@ -3,6 +3,7 @@ import type { SessionArchive } from '@agent-learning/contracts';
 import { piecesRead } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import type { RainNightPiece } from '../../../../../../packages/levels/src/rain-night';
+import { formatTokens } from '../../../context/context-usage';
 import type { RunStep } from '../run-steps';
 
 const BY_URL = new Map(RAIN_NIGHT_PIECES.map(piece => [piece.url, piece]));
@@ -27,5 +28,13 @@ export function runSentence(archive: SessionArchive, steps: readonly RunStep[]):
   }
   if (!tidied) return null;
   const before = compactedAt(steps), read = new Set(pieceIndexes(steps)).size;
-  return `这次${before === undefined ? '一开头就' : `读到第 ${before} 份`}压缩了${tidied === 1 ? '一次' : ` ${tidied} 次`}${read ? `，读完了 ${read} 份` : ''}。`;
+  return `这次${before === undefined ? '一开头就' : `读到第 ${before} 份`}压缩了${tidied === 1 ? '一次' : ` ${tidied} 次`}${read ? `，读完了 ${read} 份` : ''}。${whyMore(steps)}`;
+}
+/**
+ * 压缩前那个数，为什么比前一次递给她的还多，常常比窗口都大：检查看的是上一次用了多少，那以后又读回来一份，还没递给她，压缩时一起算。
+ * 一开头就压缩的，前面没有哪一次可说，不写。
+ */
+function whyMore(steps: readonly RunStep[]): string {
+  const at = steps.findIndex(step => step.kind === 'compaction'), tidy = steps[at], last = steps[at - 1];
+  return tidy?.kind === 'compaction' && last?.kind === 'call' && tidy.before > last.tokens ? `第 ${last.number} 次过了阈值，所以先压缩。压缩前约 ${formatTokens(tidy.before)}，连刚读回来、还没递给她的那一份也算在里面。` : '';
 }

@@ -1,5 +1,6 @@
 // 一次模型调用的上下文：由哪些部分组成，各占多少 token。只算给人看，不影响运行、判分和方案身份。
-// 服务商只返回总数，不说每一部分各占多少。所以总数用真实的，各部分按字数分摊。
+// 服务商只返回总数，不说每一部分各占多少。所以总数用真实的，各部分按课程估的 token 分摊（汉字多算，英文少算）。
+// 不按字数分：工具定义全是英文，字多 token 少，它占得多的那一次，同一句系统提示就会少分一截（第八轮走查：约 12 和约 17）。
 import { estimateTextTokens, isMemoryTool, MEMORY_INTRO, memoryNotesIn, reasoningText, SKILL_LIST_INTRO, SUMMARY_PREFIX, usageWithoutReasoning } from '@agent-learning/contracts';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
 
@@ -11,7 +12,7 @@ export type ContextPartId = 'system' | 'skillList' | 'memory' | 'tools' | 'summa
 export interface ContextPart {
   readonly id: ContextPartId;
   readonly label: string;
-  /** 按字数分到的 token，各部分加起来正好是总数。 */
+  /** 分到的 token，各部分加起来正好是总数。 */
   readonly tokens: number;
   /** 占这次输入的比例，0–1。 */
   readonly share: number;
@@ -106,7 +107,6 @@ function skillBodyLabel(messages: readonly Message[], sent: Pick<ModelRequest, '
   });
   return `${labels.skillBody}：${marks.join('、')}`;
 }
-const characters = (text: string) => [...text].length;
 /** 这条消息带着的思考。只有模型的消息才有。 */
 const thoughts = (message: Message) => message.role === 'assistant' ? reasoningText(message) : '';
 /** 一条消息里模型真正读到的字：正文，加上它提出的工具请求。思考单独算一部分。 */
@@ -123,8 +123,8 @@ function divide(total: number, weights: readonly number[]): number[] {
   for (let left = total - result.reduce((a, b) => a + b, 0), i = 0; left > 0; left--, i++) result[byRemainder[i]!.index]!++;
   return result;
 }
-/** 一部分里的每条消息各占多少：把这一部分分到的数，照字数再分给每一条，加起来还是这一部分的数。 */
-export const messageTokens = (part: ContextPart): number[] => divide(part.tokens, part.messages.map(message => characters(part.id === 'reasoning' ? thoughts(message) : messageText(message))));
+/** 一部分里的每条消息各占多少：把这一部分分到的数，照估的 token 再分给每一条，加起来还是这一部分的数。 */
+export const messageTokens = (part: ContextPart): number[] => divide(part.tokens, part.messages.map(message => estimateTextTokens(part.id === 'reasoning' ? thoughts(message) : messageText(message))));
 /** 这次运行的第一次调用里，最后一条用户消息就是这次的任务。它前面的（系统提示除外）都是之前的对话。 */
 export function earlierMessages(firstRequest: Pick<ModelRequest, 'messages'>): readonly Message[] {
   const current = firstRequest.messages.findLastIndex(message => message.role === 'user');
@@ -137,11 +137,11 @@ export function earlierMessages(firstRequest: Pick<ModelRequest, 'messages'>): r
 export function contextUsage(request: Pick<ModelRequest, 'messages' | 'tools'>, usage: ModelResponse['usage'], firstRequest: Pick<ModelRequest, 'messages'> = request, sent?: Pick<ModelRequest, 'messages'> | null): ContextUsage {
   const toolText = request.tools.length ? JSON.stringify(request.tools) : '';
   const names = toolNames(request.messages), pieces = sorted(request.messages), groups = order.map(id => ({ id, messages: pieces.filter(piece => piece.id === id).map(piece => piece.message) }));
-  const texts = groups.map(group => group.id === 'tools' ? toolText : group.messages.map(group.id === 'reasoning' ? thoughts : messageText).join(''));
-  const weights = texts.map(characters), sum = weights.reduce((a, b) => a + b, 0);
-  const real = usage?.inputTokens ?? null, inputTokens = real ?? texts.reduce((total, text) => total + estimateTextTokens(text), 0);
+  // 一条一条估，再加起来：每条都进一次位，和别处的估算（estimateMessageTokens）加出来一样。
+  const weights = groups.map(group => group.id === 'tools' ? estimateTextTokens(toolText) : group.messages.reduce((total, message) => total + estimateTextTokens(group.id === 'reasoning' ? thoughts(message) : messageText(message)), 0)), sum = weights.reduce((a, b) => a + b, 0);
+  const real = usage?.inputTokens ?? null, inputTokens = real ?? sum;
   const tokens = divide(inputTokens, weights);
-  const earlier = earlierMessages(firstRequest).reduce((total, message) => total + characters(messageText(message) + thoughts(message)), 0);
+  const earlier = earlierMessages(firstRequest).reduce((total, message) => total + estimateTextTokens(messageText(message)) + estimateTextTokens(thoughts(message)), 0);
   return {
     inputTokens, estimated: real === null, outputTokens: usage?.outputTokens ?? null, reasoningTokens: usage?.reasoningTokens ?? 0,
     parts: groups.flatMap((group, index) => weights[index] ? [{ id: group.id, label: group.id === 'skillBody' ? skillBodyLabel(group.messages, sent) : group.id === 'memory' ? memoryLabel(group.messages) : group.id === 'memoryTool' ? memoryToolLabel(group.messages, names) : labels[group.id], tokens: tokens[index]!, share: weights[index]! / sum, messages: group.messages }] : []),

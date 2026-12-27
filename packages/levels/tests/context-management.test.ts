@@ -90,9 +90,13 @@ describe('示例文字', () => {
     for (const value of ['5 天', '六条', '6 条', '阿桂', '普通客人', '站长', '山脚', '02:35']) expect(RAIN_NOTICE_PROMPT, value).not.toContain(value);
     expect(contextManagementDefinition.rounds.map(round => contextManagementDefinition.inputs(round.round, 'rain-night').initial).filter(Boolean)).toHaveLength(4);
   });
+  it('要求清单不把答案说出来：哪条线最先断，没写到就说“摘要里没写”，别的照旧说“丢了”', () => {
+    const rows = keptRequirements([{ role: 'assistant', content: '昨晚暴雨断线。' }]); expect(rows.map(item => item.label).join()).not.toContain('山脚');
+    expect(rows.at(-1)).toEqual({ label: '最先断的是哪条线', kept: false, gone: '，摘要里没写' }); expect(rows.slice(0, 5).every(item => item.gone === undefined)).toBe(true);
+  });
   it('要求清单：用户原话里有五条，一句话的摘要留不住；还有资料没读时多一条“下一份资料的地址”', () => {
     const said = [RAIN_NIGHT_INPUTS.readFirst, RAIN_NIGHT_INPUTS.rules, RAIN_NIGHT_INPUTS.change].map(content => ({ role: 'user' as const, content }));
-    expect(keptRequirements(said)).toHaveLength(6); expect(keptRequirements(said).filter(item => !item.kept).map(item => item.label)).toEqual(['最先断的是山脚线']);
+    expect(keptRequirements(said)).toHaveLength(6); expect(keptRequirements(said).filter(item => !item.kept).map(item => item.label)).toEqual(['最先断的是哪条线']);
     expect(keptRequirements([{ role: 'assistant', content: '昨晚暴雨断线，正在准备一份公告。' }]).every(item => !item.kept)).toBe(true); expect(COMPACTION_TRIALS).toHaveLength(2);
     const next = RAIN_NIGHT_PIECES[9]!, last = (messages: Parameters<typeof keptRequirements>[0], piece: typeof next | null) => keptRequirements(messages, piece).at(-1)!;
     expect(keptRequirements(said, next)).toHaveLength(7); expect(last(said, next)).toEqual({ label: '下一份资料的地址', kept: false });
@@ -100,7 +104,7 @@ describe('示例文字', () => {
     // 都读完了：这一条不用留地址，算留住。
     expect(last(said, null).kept).toBe(true);
   });
-  it('乙留近期内容 1,600，甲不留；默认的压缩要求里写着要记下一份的地址', () => {
+  it('设置 2 留近期内容 1,600，设置 1 不留；默认的压缩要求里写着要记下一份的地址', () => {
     expect(COMPACTION_TRIALS.map(trial => trial.options.keepRecentTokens)).toEqual([0, 1600]); expect(COMPACTION_INSTRUCTIONS).toContain('下一份的标题和地址');
   });
 });

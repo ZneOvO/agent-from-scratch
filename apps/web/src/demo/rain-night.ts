@@ -63,7 +63,7 @@ function outline(facts: Known, messages: readonly Message[]): string {
 function notice(facts: Known): RainNotice {
   const all = [0, 1, 3, 7, 8, 11, 12].map(index => { const { time, event, source } = RAIN_NIGHT_TIMELINE[index]!; return { time, event: event.replace('（最先）', '，最先断'), source }; }), timeline = facts.six ? all.slice(0, 6) : all;
   if (!facts.anonymous) timeline[1] = { time: '22:07', event: '客人阿桂来信，说山脚那边没反应', source: letters.name };
-  return { formatVersion: '1.0.0', title: '昨晚暴雨，信送晚了', audience: facts.audience ? '普通客人' : '所有人', firstBrokenLine: facts.first ? RAIN_NIGHT_ANSWERS.firstBrokenLine : '码头线', allRecoveredAt: facts.recovered ? RAIN_NIGHT_ANSWERS.allRecoveredAt : '05:30', compensationDays: facts.days ?? 0, timeline, signature: facts.signature ? 'AI 驿站站长' : 'AI 驿站' };
+  return { formatVersion: '1.0.0', title: '对不起，昨晚暴雨断线，信送晚了。信都在，一封没丢', audience: facts.audience ? '普通客人' : '所有人', firstBrokenLine: facts.first ? RAIN_NIGHT_ANSWERS.firstBrokenLine : '码头线', allRecoveredAt: facts.recovered ? RAIN_NIGHT_ANSWERS.allRecoveredAt : '05:30', compensationDays: facts.days ?? 0, timeline, signature: facts.signature ? 'AI 驿站站长' : 'AI 驿站' };
 }
 const reading = (task: string) => isRereadLetter(task) || /顺着每份末尾的地址往下读|顺着再读一遍/.test(task);
 /** 这一趟接着读哪一份。读完了返回 null。 */

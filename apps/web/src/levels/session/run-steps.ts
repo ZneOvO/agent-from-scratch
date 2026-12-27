@@ -14,7 +14,7 @@ export interface RunCallStep {
   readonly over: boolean;
   /** 这次调用前面那批工具结果读的网页地址，按先后。 */
   readonly readUrls: readonly string[];
-  /** 各部分按字数分到的 token。 */
+  /** 各部分按估的 token 分到的数。 */
   readonly parts: Readonly<Partial<Record<ContextPartId, number>>>;
 }
 /** 半路自动压缩的那一次。before、after 是课程按字数估的。readUrls：压缩之前刚读进来、还没来得及递给她的那批网页。 */

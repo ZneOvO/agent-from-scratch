@@ -56,7 +56,7 @@ describe('演示回放：第六关', () => {
     await control.compact(await configure(solution(2))); await settle(); expect(String((await run(2)).report.outputs.result)).toContain('5 天'); expect(practised().slice(0, 2)).toEqual([true, true]);
     await control.undoCompaction(); for (const { options } of COMPACTION_TRIALS) { await control.tryCompaction(await configure(withCompactionOptions(solution(2), options))); await settle(); }
     const trials = control.contextStatus(solution(2))!.trials, kept = trials.map(record => keptRequirements(applyCompaction(archive().history.groups, record).messages, unreadPieces(archive())[0] ?? null).filter(item => item.kept).length);
-    // 甲的便签只有一句话：嘱咐丢了，读到哪儿也忘了。乙七条都在。
+    // 设置 1 的便签只有一句话：嘱咐丢了，读到哪儿也忘了。设置 2 七条都在。
     expect(kept[0]!).toBeLessThan(3); expect(kept[1]).toBe(7); expect(trials[0]!.estimatedTokens.after).toBeLessThan(trials[1]!.estimatedTokens.after);
     await control.chooseCompaction(trials[1]!.compactionId); expect(practised()[2]).toBe(true);
     // 任务 5：十三份从头重读，半路自己收一次桌子，接着读到最后一份。
@@ -79,6 +79,10 @@ describe('演示回放：第六关', () => {
     for (const text of ['十三份都读完了。', '已经读到第 9 份《客人来信（六）》。', '正在重读，已经重读到第 7 份《客人来信（四）》。']) { expect(reads(summary(text), first), text).toBe(1); expect(reads(summary(text), rest), text).toBe(6); }
     // 摘要排在信的后面，就是这一次半路压缩的。
     for (const letter of [first, rest]) expect(reads(letter, summary('正在重读，已经重读到第 8 份《客人来信（五）》。'))).toBe(9);
+  });
+  it('演示里的公告先道歉', async () => {
+    const { rainNight } = await import('../src/demo/rain-night');
+    const reply = rainNight({ model: 'm', tools: [], messages: [{ role: 'user', content: RAIN_NOTICE_PROMPT }] } as never)!, notice = parseRainNotice(reply.text!); expect(notice.ok && notice.value.title).toContain('对不起');
   });
   it('压缩时丢了要求，公告就真的会漏', async () => {
     const { rainNight } = await import('../src/demo/rain-night');

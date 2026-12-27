@@ -3,7 +3,7 @@
 // “最近一次运行，每次递给她多少”照存下的运行记录列：每次叫模型用了多少、半路在哪里压缩过。
 import { useMemo } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
-import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema, reasoningText } from '@agent-learning/contracts';
+import { applyCompaction, CONTEXT_BOUNDS, reasoningText } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { ContextView } from '../../context/ContextView';
 import type { ContextCall } from '../../context/ContextView';
@@ -12,25 +12,20 @@ import { useDemo } from '../../demo/entry';
 import type { CompactionAttempt, SessionContextStatus } from '../../local-backend/context-status';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { HelpTip } from '../../ui/HelpTip';
+import type { CompactionBlock } from './level-06/compaction-ready';
+import { contentNow } from './level-06/content-now';
 import type { ContextLesson } from './page';
 import type { TrialColumn } from './trial-columns';
 import { lastSteppedRun, runSteps } from './run-steps';
 import { NO_INSTRUCTIONS } from './context-problems';
 import './context-panel.css';
 
-/** “现在”：下次运行会带上的内容。系统提示和工具定义沿用最近一次调用的。 */
-function currentContext(archive: SessionArchive, status: SessionContextStatus): ContextCall {
-  return { id: 'now', label: '现在：下次运行会带上这些，还没算新任务', read() {
-    const last = archive.evidence.filter(item => item.envelope.payload.kind === 'request').map(item => ModelRequestSchema.safeParse(item.content.request)).findLast(item => item.success)?.data;
-    const messages = [...last?.messages.filter(message => message.role === 'system') ?? [], ...status.messages];
-    // 上一次的真实用量量的就是现在这份上下文时才用它；刚压缩完就只能估。
-    // 已用量存下来时就去掉了思考，这里只把消息里的思考去掉，不能再减一遍。
-    const plain = withoutReasoning({ request: { messages, tools: last?.tools ?? [] }, usage: null, firstRequest: { messages } });
-    return { ...plain, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, lastSent: last ?? null };
-  } };
-}
+/** “现在”：下次运行会带上的内容。 */
+const currentContext = (archive: SessionArchive, status: SessionContextStatus): ContextCall => ({ id: 'now', label: '现在：下次运行会带上这些，还没算新任务', read: () => contentNow(archive, status) });
 /** 右边的上下文还是空的时候。正在跑的，不说“还没叫过她”。 */
 export const NoContext = ({ running }: { running: boolean }) => <p className="session-side-empty">{running ? '跑完，这里就写着她手里有什么、各占多少。' : '还没叫过她。跑一次，这里就写着她手里有什么、各占多少。'}</p>;
+/** 还压不了的时候，按钮灰着，这一句说清先做什么。点“接线页”就过去。 */
+const Unready = ({ block, onWiring }: { block: CompactionBlock; onWiring?: (() => void) | undefined }) => <p className="context-note">{block === 'summary' ? '先把压缩接好' : '先把接线改好'}，在<button type="button" className="chat-link" onClick={onWiring}>接线页</button>。</p>;
 interface Props {
   archive: SessionArchive; calls: readonly ContextCall[]; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; round: number;
   /** 这个会话里最近开始的是哪一次运行，单独的压缩也算。 */
@@ -39,13 +34,17 @@ interface Props {
   disabled: boolean;
   /** 她正在这个会话里跑。 */
   running?: boolean;
+  /** 现在压不了的原因（./level-06/compaction-ready.ts）。能压缩是 null。 */
+  unready?: CompactionBlock | null;
+  /** 去接线页接。 */
+  onWiring?(): void;
   onCompact(): void; onUndo(): void;
   /** 打开“试两种设置”。 */
   onTrials(): void;
   /** 前后翻了一次。 */
   onMove?(): void;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, run = null, disabled, running = false, onCompact, onUndo, onTrials, onMove }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, run = null, disabled, running = false, unready = null, onWiring, onCompact, onUndo, onTrials, onMove }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
@@ -53,25 +52,27 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, r
   const about = status.estimated ? '约 ' : '', demo = Boolean(useDemo()?.active);
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
   if (empty && calls.length === 0) return <NoContext running={running} />;
-  const actions = <>{round >= lesson.compactFromRound && <div className="context-actions">
-      <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>
+  const taught = round >= lesson.compactFromRound, block = taught ? unready : null;
+  const actions = <>{taught && <div className="context-actions">
+      <button className="primary" disabled={disabled || empty || !!block} onClick={onCompact}>压缩</button>
       <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销</button>
       {round >= lesson.compareRound && <button type="button" data-look-open="trials" onClick={onTrials}>试两种设置</button>}
       <HelpTip topic="contextCompact" />
     </div>}
+    {block && <Unready block={block} onWiring={onWiring} />}
     {here?.status === 'running' && <p role="status">{here.trigger === 'trial' ? '正在试写摘要…' : '正在写摘要…'}</p>}
     {here?.status === 'failed' && <p role="alert">{here.reason?.message ?? '摘要没写成。'}上下文没有变，可以再试一次。</p>}</>;
   return <ContextView calls={all} run={run} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
-    {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
+    {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。{!taught ? null : block === 'summary' ? '压缩还没接好，先去接。' : block ? '接线还跑不起来，先去改。' : '先压缩。'}</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
-    {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
+    {threshold && <p className="context-next">用到 {formatTokens(threshold.tokens)} token（窗口的 {threshold.percent}%）就先压缩，这条线叫阈值。{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
     {steps.length > 0 && <section className="context-steps" aria-label="最近一次运行，每次递给她多少"><h4>最近一次运行，每次递给她多少<small>单位是 token{demo && '。演示里的数是一个模型的，您的模型会不一样'}</small></h4>
       <ol>{steps.map(step => { const read = step.readUrls.flatMap(url => lesson.readLabel?.(url) ?? []).join(''); return step.kind === 'call'
         ? <li key={step.callId} data-over={step.over}><span>第 {step.number} 次</span><strong>{step.estimated ? '约 ' : ''}{formatTokens(step.tokens)}</strong>{read && <small>读了{read}</small>}{step.over && <small>放不下，停在这里</small>}</li>
         : <li key={step.callId} data-tidy="true">{read && `读了${read}，`}压缩：约 {formatTokens(step.before)} → 约 {formatTokens(step.after)}</li>; })}</ol>
       {sentence && <p>{sentence}</p>}
     </section>}
-    {compaction && <section className="context-summary" aria-label="现在用的摘要"><p>已压缩：约 {formatTokens(compaction.estimatedTokens.before)} → 约 {formatTokens(compaction.estimatedTokens.after)} token。原文还在会话里。</p><SummaryText record={compaction} /></section>}
+    {compaction && <section className="context-summary" aria-label="现在用的摘要"><p>已压缩：约 {formatTokens(compaction.estimatedTokens.before)} → 约 {formatTokens(compaction.estimatedTokens.after)} token。这两个数只算对话，系统提示和工具定义不在里面。原文还在会话里。</p><SummaryText record={compaction} /></section>}
   </ContextView>;
 }
 function SummaryText({ record }: { record: CompactionRecord }) {
@@ -80,16 +81,21 @@ function SummaryText({ record }: { record: CompactionRecord }) {
 
 export interface TrialsDialogProps {
   archive: SessionArchive; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; disabled: boolean;
+  /** 和面板上一样：还压不了的原因，和去接线页。 */
+  unready?: CompactionBlock | null; onWiring?(): void;
   /** 两栏现在的设置和结果。关了窗口也留着，由页面拿着（./trial-columns.ts）。 */
   columns: readonly TrialColumn[]; onChange(index: number, value: CompactionOptions): void;
   onTry(index: number): void; onChoose(record: CompactionRecord): void; close(): void;
 }
+/** 清单上没留下的一条，后面写什么：交代过、压没了的写“丢了”；清单自己写了说法的，照它的。 */
+const goneText = ({ gone = '（丢了）' }: { readonly label: string; readonly gone?: string }) => gone;
 /** “试两种设置”的窗口：同一段历史，用两种设置各压缩一次，并排看大小和丢了什么。 */
-export function TrialsDialog({ archive, status, attempt: latest, lesson, disabled: locked, columns, onChange, onTry, onChoose, close }: TrialsDialogProps) {
+export function TrialsDialog({ archive, status, attempt: latest, lesson, disabled: locked, unready = null, onWiring, columns, onChange, onTry, onChoose, close }: TrialsDialogProps) {
   const attempt = latest?.sessionId === archive.session.agentSessionId ? latest : undefined, disabled = locked || archive.history.groups.length === 0;
   return <CenterDialog title="试两种设置" className="session-dialog trials-dialog" close={close}><div className="context-compare" data-look="trials">
     {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经压缩过。先点“撤销”，让两种设置压缩同一段对话。</p>}
     <p>各试一次，比一比大小，再看站长的要求还在不在。试的结果不影响现在的上下文。</p>
+    {unready && <Unready block={unready} onWiring={onWiring} />}
     {attempt?.trigger === 'trial' && attempt.status === 'running' && <p role="status">正在试写摘要…</p>}
     {attempt?.trigger === 'trial' && attempt.status === 'failed' && <p role="alert">{attempt.reason?.message ?? '摘要没写成。'}可以再试一次。</p>}
     <div className="context-trials">{columns.map(({ title, value, record }, index) => {
@@ -98,10 +104,10 @@ export function TrialsDialog({ archive, status, attempt: latest, lesson, disable
         <h4>{title}</h4>
         <CompactionFields compact value={value} disabled={disabled} name={title} onChange={patch => onChange(index, { ...value, ...patch })} />
         {!value.instructions.trim() && <p role="alert">{NO_INSTRUCTIONS}</p>}
-        <button disabled={disabled || !value.instructions.trim()} onClick={() => onTry(index)}>{record ? '再试一次' : '试一次'}</button>
+        <button disabled={disabled || !!unready || !value.instructions.trim()} onClick={() => onTry(index)}>{record ? '再试一次' : '试一次'}</button>
         {record && <div className="context-trial-result">
-          <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（压缩前约 {formatTokens(record.estimatedTokens.before)}）</p>
-          <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
+          <p>对话<strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（压缩前约 {formatTokens(record.estimatedTokens.before)}）</p>
+          <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && goneText(item)}</li>)}</ul>
           <SummaryText record={record} />
           <button className={chosen ? '' : 'primary'} disabled={disabled || chosen} onClick={() => onChoose(record)}>{chosen ? '正在用这份' : '用这份'}</button>
         </div>}
