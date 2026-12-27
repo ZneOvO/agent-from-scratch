@@ -66,11 +66,11 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   const original = globalThis.fetch;
   const api = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { requests.push(`${init?.method ?? 'GET'} ${String(input)}`); return original(input, init); });
 
-  // 演示说明一直挂在页面上，顶栏里有"退出演示"，地址是不带 ?demo 的学习页面。
+  // 退出演示直接回到闯关页，带走的方案在那里接收。
   expect(notice()).toContain('回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。'); expect(notice()).toContain('成绩不算数。'); expect(notice()).not.toContain('按字数模拟');
   const exits = screen.getAllByRole('link', { name: '退出演示' });
   expect(exits.length).toBe(2);
-  for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/');
+  for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/?learn');
   expect(screen.queryByRole('link', { name: '看演示' })).toBeNull();
   // 没有弹窗挡在前面，右边是和平时一样的引导。
   expect(screen.queryByRole('dialog')).toBeNull();

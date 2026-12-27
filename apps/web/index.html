@@ -1,5 +1,65 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>从零开始的 Agent 学习</title></head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="在 AI 驿站，用 11 关亲手搭出一个 Agent。免登录体验，或用自己的 API Key 正式闯关。" />
+    <title>AgentStep · 从零开始的 Agent 学习</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <template id="home">
+      <div class="station">
+        <header class="station-brand">
+          <svg aria-hidden="true" viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="12" fill="currentColor"/>
+            <path d="m8 19 23-10-8 23-4-10-11-3Z" fill="#fff"/>
+            <path d="m18 22 13-13-10.6 16.4-4.1 3.9Z" fill="#acc3ff"/>
+          </svg>
+          AgentStep <span>AI 驿站</span>
+        </header>
+        <main class="station-main">
+          <div class="station-copy">
+            <h1>动手搭出你的<br><em>第一个 Agent</em></h1>
+            <p>在画布上连接组件，带着 Agent 闯过 11 关。从回复第一封信开始，教它调用工具、记住信息、编写代码。</p>
+            <nav aria-label="选择学习模式">
+              <div>
+                <a class="station-try" href="?demo" aria-describedby="demo-hint">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5Z" fill="currentColor"/></svg>
+                  免 Key 体验
+                </a>
+                <small id="demo-hint">免登录，使用预设回复</small>
+              </div>
+              <div>
+                <a href="?learn" aria-describedby="learn-hint">
+                  正式闯关
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </a>
+                <small id="learn-hint">使用自己的 API Key</small>
+              </div>
+            </nav>
+          </div>
+          <div class="station-art" aria-hidden="true">
+            <svg viewBox="0 0 500 460" fill="none">
+              <circle cx="250" cy="231" r="188" fill="#e6eeff"/>
+              <circle cx="250" cy="231" r="202" stroke="#c3d3fb" stroke-dasharray="2 9" stroke-width="2" stroke-linecap="round"/>
+              <path d="M14 300c-28-94 148-197 317-171 105 16 97 91 57 77-34-13-4-87 61-121" stroke="#829fe8" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round"/>
+              <path d="m415 76 64-29-17 61-16-22Z" fill="#5374dc"/>
+              <path d="m446 86 33-39-40 35-5 27Z" fill="#a3baff"/>
+              <path d="m434 109 12-23 7 10Z" fill="#2a499c"/>
+              <path d="M87 57q2 18 17 20-15 2-17 20-2-18-17-20 15-2 17-20M440 297q3 24 22 26-19 2-22 26-3-24-22-26 19-2 22-26" fill="#f7ae39"/>
+              <path d="M55 351q1 12 12 14-11 2-12 14-1-12-12-14 11-2 12-14M376 39q1 10 10 12-9 2-10 12-1-10-10-12 9-2 10-12" fill="#7393e9"/>
+              <ellipse cx="246" cy="428" rx="126" ry="12" fill="#dce4fa"/>
+            </svg>
+            <img src="/characters/whale/whale-work-1.webp" width="560" height="560" alt="">
+          </div>
+        </main>
+        <footer>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+          建议使用电脑浏览器<span>学习进度保存在当前浏览器中</span>
+        </footer>
+      </div>
+    </template>
+    <script type="module" src="/src/entry.ts"></script>
+  </body>
 </html>

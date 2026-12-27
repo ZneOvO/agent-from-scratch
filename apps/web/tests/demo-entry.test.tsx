@@ -24,7 +24,7 @@ it('builds the addresses for entering and leaving the demo from the page path', 
   const entry = demoEntry(false, '/learn/');
   expect(entry.enter()).toBe('/learn/?demo');
   expect(entry.enter('call-tools')).toBe('/learn/?demo=call-tools');
-  expect(entry.exit).toBe('/learn/');
+  expect(entry.exit).toBe('/learn/?learn');
   expect(demoRequest(new URL(entry.enter('call-tools'), 'https://course.invalid').search)).toEqual({ levelId: 'call-tools' });
   expect(demoRequest(new URL(entry.exit, 'https://course.invalid').search)).toBeNull();
 });

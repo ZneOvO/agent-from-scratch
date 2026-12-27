@@ -72,7 +72,7 @@ it.each([[[]], [['https://api.moonshot.cn/v1']]])('去看演示：连着模型�
   await go(); fireEvent.click(screen.getByRole('button', { name: '去看演示' })); expect(leave).toHaveBeenCalledOnce();
 });
 it('退出演示：什么都没搭就直接走；搭过就列出要带的，再问一句', async () => {
-  const leave = vi.fn(); render(<Door active leave={leave} />); await go(); expect(leave).toHaveBeenCalledExactlyOnceWith('/learn/');
+  const leave = vi.fn(); render(<Door active leave={leave} />); await go(); expect(leave).toHaveBeenCalledExactlyOnceWith('/learn/?learn');
   noteCarry(LEVEL, built()); createStaffStore(DEMO_STORAGE.staff).set({ id: 'cat', name: '小橘' }); await go();
   const dialog = screen.getByRole('dialog', { name: '把演示里搭好的带走吗？' }); expect(dialog.textContent).toContain('第 1 关 · 连接模型3 个组件、2 根线'); expect(dialog.textContent).toContain('小橘');
   fireEvent.click(screen.getByRole('button', { name: '不带，直接退出' })); expect(readCarry()!.wanted).toBe(false); expect(leave).toHaveBeenCalledTimes(2);
