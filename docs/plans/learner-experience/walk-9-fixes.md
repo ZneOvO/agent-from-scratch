@@ -8,7 +8,7 @@
 | 二、第十关 | [ZneOvO/agent-from-scratch#220](https://github.com/ZneOvO/agent-from-scratch/pull/220) |
 | 三、评测页和“对照” | [ZneOvO/agent-from-scratch#222](https://github.com/ZneOvO/agent-from-scratch/pull/222) |
 | 四、第十一关 | [ZneOvO/agent-from-scratch#223](https://github.com/ZneOvO/agent-from-scratch/pull/223) |
-| 五、“帮我做”真的做给他看 | [ZneOvO/agent-from-scratch#228](https://github.com/ZneOvO/agent-from-scratch/pull/228) |
+| 五、“帮我做”真的做给他看 | [ZneOvO/agent-from-scratch#228](https://github.com/ZneOvO/agent-from-scratch/pull/228)、[ZneOvO/agent-from-scratch#232](https://github.com/ZneOvO/agent-from-scratch/pull/232) |
 
 一到四合完，在 main 的 `b5146f3e` 上跑了整套：单元测试 3550 条、端到端 69 条，全过，没有重试。又打了一个包，把改过的八关演示重走一遍，都走到通关，没有页面报错。几处长句子换行和“帮我做”灰着那条没在画面上专门看，靠测试看着。正式模式只有测试和子会话用假模型看过，没有用真的模型再跑。
 
