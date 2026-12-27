@@ -32,6 +32,6 @@ export function FaqView({ value, preferred = false }: { value: SessionWork; pref
       {faq.value.kind !== 'faq' && <p>交出来的种类是 {String(faq.value.kind)}，不是问答。</p>}
       <FaqBody raw={value.raw} />
     </> : <ul>{faq.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>}
-    <details><summary>模型写的原文</summary><RawText text={value.raw} label="问答原文" /></details>
+    <details><summary>模型写的原文</summary><RawText wrap text={value.raw} label="问答原文" /></details>
   </article>;
 }

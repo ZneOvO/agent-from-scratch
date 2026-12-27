@@ -67,7 +67,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       title: '先念一遍', stamp: '先念一遍', round: 3, opens: ['memory.notes'], page: 'sessions',
       compare: { before: '接长期记忆之前', after: '接好以后', runs: now => ({ before: trialRun(now, NOTEBOOK), after: lastRun(now, withNotes) }) },
       teach: '先开一个新对话，让她给王大爷回信。',
-      seen: '记忆页上有记录，可这次递给她的第一条消息里没有。',
+      seen: '第 1 步那次，记忆页上有记录，可递给她的第一条消息里没有。',
       after: '记下了，她不一定看得到，要有东西把它递进去。\n这个组件叫长期记忆：每次运行开始时读一次，把有效的记录接在系统提示后面，每条带着编号。\n运行中刚记、刚改的，要到下一次运行才带上。',
       learned: '记下了，不等于她看得到。每次运行开始时，把有效的记录递给她。',
       steps: [

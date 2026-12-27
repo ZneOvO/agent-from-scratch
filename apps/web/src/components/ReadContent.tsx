@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import './read-content.css';
 
 export function BoundedContent({ children, label, className = '' }: { children: ReactNode; label: string; className?: string }) {
   return <div className={`bounded-content ${className}`} role="region" aria-label={label} tabIndex={0}>{children}</div>;
 }
 const TEXT_PAGE = 12_000;
-/** Every slice is display-only; edits, copies and downloads always use the source. */
-export function RawText({ text, label = '原文', className = '' }: { text: string; label?: string; className?: string }) {
+/** Every slice is display-only; edits, copies and downloads always use the source. wrap：文章、信、手册这类长句子，到边上自动换行；不写就横着滚。 */
+export function RawText({ text, label = '原文', className = '', wrap = false }: { text: string; label?: string; className?: string; wrap?: boolean }) {
   const [page, setPage] = useState(0), [message, setMessage] = useState('');
   const count = Math.max(1, Math.ceil(text.length / TEXT_PAGE));
   const current = Math.min(page, count - 1);
   let from = current * TEXT_PAGE, to = Math.min(text.length, from + TEXT_PAGE);
   if (from && /[\uDC00-\uDFFF]/.test(text[from] ?? '')) from--;
   if (to < text.length && /[\uDC00-\uDFFF]/.test(text[to] ?? '')) to--;
-  return <div className={`raw-text ${className}`}><div className="reader-actions"><span>{label} · {text.length.toLocaleString()} 字符</span><button onClick={() => { void navigator.clipboard.writeText(text).then(() => setMessage('已复制完整原文。')).catch(() => setMessage('复制未完成，请使用原文选择或下载。')); }}>复制原文</button>{count > 1 && <><button disabled={!current} onClick={() => setPage(current - 1)}>上一段</button><span>{current + 1} / {count}</span><button disabled={current + 1 === count} onClick={() => setPage(current + 1)}>下一段</button></>}</div><BoundedContent label={label}><pre>{text.slice(from, to)}</pre></BoundedContent>{message && <p role="status">{message}</p>}</div>;
+  return <div className={`raw-text${wrap ? ' raw-text-wrap' : ''} ${className}`}><div className="reader-actions"><span>{label} · {text.length.toLocaleString()} 字符</span><button onClick={() => { void navigator.clipboard.writeText(text).then(() => setMessage('已复制完整原文。')).catch(() => setMessage('复制未完成，请使用原文选择或下载。')); }}>复制原文</button>{count > 1 && <><button disabled={!current} onClick={() => setPage(current - 1)}>上一段</button><span>{current + 1} / {count}</span><button disabled={current + 1 === count} onClick={() => setPage(current + 1)}>下一段</button></>}</div><BoundedContent label={label}><pre>{text.slice(from, to)}</pre></BoundedContent>{message && <p role="status">{message}</p>}</div>;
 }
 
 function summary(value: unknown): string {

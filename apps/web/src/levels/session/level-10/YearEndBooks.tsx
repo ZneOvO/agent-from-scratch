@@ -18,7 +18,7 @@ export function YearEndBooks() {
     <div className="year-end-tabs" role="tablist" aria-label="三本意见簿">{YEAR_END_SLUGS.map(item => <button key={item} type="button" role="tab" aria-selected={item === slug} onClick={() => setSlug(item)}>《{YEAR_END_MATERIALS[item].name}》</button>)}</div>
     <section role="tabpanel" aria-label={`《${material.name}》`}>
       <p className="delegate-slip-note">{material.line} · <code>{material.url}</code> · {thousands([...text].length)} 字</p>
-      <RawText text={text} label={`《${material.name}》原文`} />
+      <RawText wrap text={text} label={`《${material.name}》原文`} />
     </section>
   </div>;
 }

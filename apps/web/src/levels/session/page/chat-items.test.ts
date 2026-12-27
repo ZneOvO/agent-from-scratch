@@ -28,7 +28,8 @@ describe('动的每一样写成一行', () => {
     expect(line('remember', { content: '回信不用感叹号', quote: '别用感叹号' }, { result: '记好了：m1' }).line).toBe('记下了：“回信不用感叹号”');
     expect(line('remember', { content: '回信不用感叹号', quote: '别用感叹号' }, { result: '已经记过了：m1' }).line).toBe('已经记过了：“回信不用感叹号”');
     expect(line('revise', { id: 'm1', content: '回信 80 字以内', quote: '80 字' }, { result: '改好了：m1' }).line).toBe('改了一条记的：“回信 80 字以内”');
-    expect(line('forget', { id: 'm1', quote: '不用了' }, { result: '划掉了：m1' }).line).toBe('划掉了 m1');
+    // 只写编号，看不出划的是哪一条：带上您说的那句。
+    expect(line('forget', { id: 'm4', quote: '钱的那条不用了' }, { result: '划掉了：m4' }).line).toBe('划掉了 m4，就是您说的“钱的那条不用了”'); expect(line('forget', { id: 'm4' }, { result: '划掉了：m4' }).line).toBe('划掉了 m4');
   });
   it('没做成的看错误码，红字；认不出的错误照它说的话写', () => {
     const refused = (name: string, args: object, code: string) => line(name, args, { error: { code, message: '平台说的那句' } });

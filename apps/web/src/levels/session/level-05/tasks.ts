@@ -103,7 +103,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '记进登记簿', stamp: '记下了', round: 2, opens: ['session.save'], page: 'sessions',
       teach: '先照现在的样子办一次，看看登记簿里留下什么。',
-      seen: '先跑的那一次，她的回答没有存进 A。',
+      seen: '第 1 步那次，她的回答没有存进 A。',
       after: '办完没人记，回答就没了。记的事交给“保存会话”，组件箱里有。\n每圈有两条路：去取资料，或者去回信。哪条路上都要记一笔。',
       learned: '不保存，运行一结束回答就没了；保存会话把问题、读网页和回答记进登记簿。',
       steps: [
@@ -117,7 +117,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '接着上次办', stamp: '接上了', round: 3, opens: ['session.load'], page: 'sessions', compare: onA(3, 'load', '接载入会话之前'), complete: doneOnA(3),
       teach: '登记簿里有字了。让她照上次的笔记整理一份速查版，看看接不接得上。',
-      seen: '页面上 A 里有上次的问答，发给她的消息里没有。',
+      seen: '第 1 步那次，页面上 A 里有上次的问答，发给她的消息里没有。',
       after: '登记簿里记着，她不会自己去翻。翻的事交给“载入会话”：把存下的对话取出来。\n取出来还得递到她手上。页面上看得到，不等于她收到了。',
       learned: '会话里存着，模型不会自己看；载入会话每次开头把它递过去，才接得上。',
       steps: [
@@ -130,7 +130,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '客人补一句', stamp: '听到了', round: 4, opens: ['session.readSupplements'], page: 'sessions', compare: onA(4, 'supplement', '接读取补充之前'), complete: doneOnA(4),
       teach: '她正办着，客人又补一句，她听得到吗？跑的时候发一条试试。',
-      seen: '发给她的消息里，一次也没有您补的这句。',
+      seen: '第 1 步那次，发给她的消息里，一次也没有您补的这句。',
       after: '补充送到了，没人递给她。“读取补充”管看一眼：客人刚补了什么。\n看到了，还要加进本轮新增上下文，她下一圈才看得到。\n两个时候要看：资料取回来以后，回信写好以后。',
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [

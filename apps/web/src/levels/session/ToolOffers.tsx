@@ -46,7 +46,7 @@ function WriteTool({ tool, solution, change }: { tool: OfferedTool; solution: So
     {wrong && <p className="tool-offer-wrong" role="alert">名称要写 {tool.name}，读正文的工具只认这个名字。</p>}
     <label className="field">用途<textarea rows={2} value={description} onChange={event => setDescription(event.target.value)} /></label>
     <Parameters value={tool.example} />
-    <button type="button" className="primary" disabled={name.trim() !== tool.name || !description.trim()} onClick={() => change(current => tool.put(current, described(tool.example, description.trim())))}>加进来</button>
+    <button type="button" className="primary tool-offer-add" disabled={name.trim() !== tool.name || !description.trim()} onClick={() => change(current => tool.put(current, described(tool.example, description.trim())))}>加进来</button>
   </>;
 }
 /** 已经加进来的一个：用途能改，关掉就存。清空了不算改。 */
@@ -78,7 +78,7 @@ export function ToolOffers({ offers, solution, change }: { offers: readonly Tool
         {change && <button type="button" onClick={() => change(current => dropOffer(offer, current))}>去掉</button>}
       </> : offer.how === 'write' ? offer.tools.map(tool => <WriteTool key={tool.name} tool={tool} solution={solution} change={change!} />) : <>
         <ul className="tool-offer-list">{offer.tools.map(tool => <li key={tool.name}><code>{tool.name}</code>：{(tool.read(solution) ?? tool.example).function.description}</li>)}</ul>
-        <button type="button" className="primary" onClick={() => change!(current => putOffer(offer, current))}>{offer.tools.length > 1 ? '都加进来' : '加进来'}</button>
+        <button type="button" className="primary tool-offer-add" onClick={() => change!(current => putOffer(offer, current))}>{offer.tools.length > 1 ? '都加进来' : '加进来'}</button>
       </>}
     </section>;
   })}</>;
