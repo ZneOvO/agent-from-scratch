@@ -134,6 +134,12 @@ export function savedToolResults(saved: string): ReactNode {
   try { return pages.length ? <div className="fetched-pages">{pages.map(([, title, body, end], index) => <FetchedPage key={index} title={JSON.parse(`"${title}"`) as string} body={JSON.parse(`"${body}"`) as string} cut={!end} />)}</div> : null; } catch { return null; }
 }
 
+/** 和消息一起发过去的工具：每样的名字和那句说明。照这次发出去的请求画，不看画布；没带工具就没有这一格。 */
+function SentTools({ tools }: { tools: unknown }) {
+  const list = Array.isArray(tools) ? tools.map(tool => object(object(tool).function)) : [];
+  return list.length > 0 && <div className="detail-sent-tools"><span className="detail-role">工具定义</span><ul>{list.map((tool, index) => <li key={index}><strong>{text(tool.name)}</strong>{text(tool.description) && `：${text(tool.description)}`}</li>)}</ul></div>;
+}
+
 /** What went to the model and what came back, as a conversation. */
 export function Conversation({ call }: { call: DetailActivation['modelCalls'][number] }) {
   const response = object(call.response), reply = object(response.message);
@@ -141,6 +147,7 @@ export function Conversation({ call }: { call: DetailActivation['modelCalls'][nu
   return <section className="detail-conversation">
     <h3>发给模型的消息</h3>
     <MessageList messages={object(call.request).messages} />
+    <SentTools tools={object(call.request).tools} />
     <h3>模型的回复</h3>
     <MessageList messages={[reply]} empty="这次没有收到回复。" />
     {cut && <p className="detail-notice">回复没有写完，可能被截断了。思考也算在“单次回复上限”里：可以把上限调大，或者把思考强度调低。</p>}
