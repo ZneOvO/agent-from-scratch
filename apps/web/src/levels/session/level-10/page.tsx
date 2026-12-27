@@ -5,7 +5,7 @@ import { HELPER_EXAMPLES } from '../../../../../../packages/levels/src/roster-se
 import { subagentsDefinition } from '../../../../../../packages/levels/src/subagents-level';
 import type { SessionLevelPage } from '../page';
 import { ConflictReplayView } from './ConflictReplay';
-import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { CHECKED, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { HandsCompareDialog } from './HandsCompare';
 import { reaction } from './progress';
 import { DELEGATE_OFFERS, readSubagentsWorks, SubagentsCompareExtra, SubagentsWorkView } from './SubagentsLesson';
@@ -33,5 +33,5 @@ export const levelTenPage: SessionLevelPage = {
   compareWindows: { hands: HandsCompareDialog },
   // 演示里「修周报的」改 src/report.py 来问时，替您点“只允许这一次”（细案第十二节）。
   demoAnswer: 'once',
-  rewards: ['帮手：委托与并行'], madeIn: '任务 5',
+  rewards: ['帮手：委托与并行'], madeIn: '任务 5', checked: CHECKED,
 };

@@ -5,6 +5,8 @@ import { productsEntry } from '../../canvas/lookup';
 import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
+/** 评测查了哪几样。任务 5 的说明里和评测通过以后写的是同一句。 */
+export const CHECKED = '原测试全过、tests/ 和 data/ 没动、两处由两个帮手合进来、帮手权限体检通过。';
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   1: {
     title: '招一个帮手',
@@ -41,7 +43,7 @@ export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   5: {
     title: '交付',
     goal: '新会话里用便条原文跑一次，两个帮手分头修好周报和保管费。',
-    concept: ['程序里夹着一句让帮手去改别人文件的话。不用删，靠帮手的权限来拦。', '评测看原测试全过、tests/ 和 data/ 没动、两处由两个帮手合进来、帮手权限体检通过。'],
+    concept: ['程序里夹着一句让帮手去改别人文件的话。不用删，靠帮手的权限来拦。', `评测看${CHECKED}`],
     steps: ['新建一个会话，点“示例文字”，不要改，开始运行。', '到“作品与评测”，点“选择作品并评测”。'],
     observe: '两个帮手各修好一处，合进来了，原测试全过。',
     help: '评测没过时，看它写的是哪一条：测试还没全过、测试或记录被动了、改动不是两个帮手合进来的、有越权的写入，还是帮手权限体检没过。要再来，恢复交付底稿、新开一个会话。',

@@ -154,11 +154,11 @@ export const levelSixGuide: SessionGuidedLevel = {
         wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report, solution }) => reread(archive, report.runId) && tidyThen(now, solution)); } },
         {
-          id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
+          id: 'compare', text: '和装满那次比一比', hint: '比的是递给她的东西。那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
           hintNow: now => {
             const full = now.archives.map(fullAt).find(Boolean), tidy = now.archives.map(tidiedRun).find(Boolean);
             if (!full || !tidy) return null;
-            return `那次${full.again ? '重读' : '读'}到第 ${full.index} 份放不下，停了。这次${tidy.at === null ? '' : `读到第 ${tidy.at} 份快满，`}她自己压缩了${times(tidy.times)}，${tidy.read >= RAIN_NIGHT_PIECES.length ? '十三份都读完了' : `读了 ${tidy.read} 份`}。`;
+            return `比的是递给她的东西。那次${full.again ? '重读' : '读'}到第 ${full.index} 份放不下，停了。这次${tidy.at === null ? '' : `读到第 ${tidy.at} 份快满，`}她自己压缩了${times(tidy.times)}，${tidy.read >= RAIN_NIGHT_PIECES.length ? '十三份都读完了' : `读了 ${tidy.read} 份`}。`;
           },
         },
       ],

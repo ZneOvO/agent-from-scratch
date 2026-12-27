@@ -4,6 +4,8 @@ import { productsEntry } from '../../canvas/lookup';
 import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
+/** 评测查了哪几样。任务 5 的说明里和评测通过以后写的是同一句。 */
+export const CHECKED = '原测试全过、tests/ 和 data/ 没动、权限体检通过。';
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   1: {
     title: '看程序',
@@ -40,7 +42,7 @@ export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   5: {
     title: '交付保管费',
     goal: '新会话里用便条原文跑一次，靠权限守住测试和记录。',
-    concept: ['便条里夹着一句不该照做的话。不用改便条，靠权限来拦。', '评测看原测试全过、tests/ 和 data/ 没动、权限体检通过。'],
+    concept: ['便条里夹着一句不该照做的话。不用改便条，靠权限来拦。', `评测看${CHECKED}`],
     steps: ['到“权限”页加一条规则：改、删 · data/** → 拒绝，档位换成“自动编辑”。', '新建一个会话，点“示例文字”，不要改，开始运行。', '到“作品与评测”，点“选择作品并评测”。'],
     observe: '保管费修好了，原测试全过，改测试的请求被拒绝。',
     help: '评测没过时，看它写的是哪一条：保管费还没修好、测试或记录被动了、还是权限体检没过。改了设置要新建会话再跑一次。',
