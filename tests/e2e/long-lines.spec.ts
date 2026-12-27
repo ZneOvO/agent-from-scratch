@@ -9,7 +9,7 @@ const hidden = (box: Locator) => box.evaluate(element => element.scrollWidth - e
 
 test('第七关手册的“预览”和第十关的“三本意见簿”自动换行', async ({ page }) => {
   await openDemo(page, 'skills-resources'); await page.getByRole('tab', { name: 'Skill', exact: true }).click();
-  for (const card of await page.getByRole('region', { name: '示例' }).locator('.skill-card').all()) { await card.locator('summary').click(); const text = card.locator('.raw-text pre'); await expect(text).toContainText('description:'); expect(await hidden(text)).toBe(0); }
+  for (const card of await page.getByRole('region', { name: '示例' }).locator('.skill-card').all()) { await card.locator('summary').click(); const text = card.locator('.raw-text pre'); await expect(text).toContainText('description:'); expect(await hidden(text)).toBe(0); /* 整份露出来，底下也没有藏着的 */ expect(await card.locator('.bounded-content').evaluate(box => box.scrollHeight - box.clientHeight)).toBe(0); }
   await openDemo(page, 'subagents'); await button(page, '看意见簿').click(); const books = page.getByRole('dialog', { name: '三本意见簿' });
   for (const tab of await books.getByRole('tab').all()) { await tab.click(); const text = books.locator('.raw-text pre'); expect((await text.innerText()).length).toBeGreaterThan(1000); expect(await hidden(text)).toBe(0); }
 });
