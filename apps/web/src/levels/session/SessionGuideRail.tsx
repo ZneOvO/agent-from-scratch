@@ -8,7 +8,8 @@ import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
 import { TaskTitle } from '../guide/RealProducts';
 import type { LookupEntry } from '../canvas/lookup';
-import type { SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage, SessionSight } from './guide';
+import { withFilledBox } from './guide';
+import type { FilledBox, SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage, SessionSight } from './guide';
 import '../canvas/guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
@@ -29,6 +30,8 @@ export interface SessionGuideRailProps {
   busy: boolean;
   /** 演示里的“帮我做这一步”。不在演示里、这一步没法替做，是 null。 */
   help?: { readonly busy: boolean; run(): void } | null;
+  /** 演示里示例文字已经自动填在框里了。没填、不在会话页是 null。 */
+  filled?: FilledBox | null;
   go(page: SessionPage): void;
   compare(): void;
   /** 看的一步打开页面给的窗口（第十关：三本意见簿、冲突回放）：按钮上的字，按看的是什么找。 */
@@ -78,7 +81,7 @@ export function SessionGuideRail(p: SessionGuideRailProps) {
   useEffect(() => { if (hidden && news) setMissed(true); }, [news]);
   const named = useNamed(), position = view.task.intro ? '导入' : `${view.number - (p.level.tasks[0]?.intro ? 1 : 0)}/${view.total}`;
   const small = view.complete ? `${view.name} 完成` : `${view.name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
-  const line = view.complete ? '这个任务做完了' : step ? named(step.text) : '';
+  const line = view.complete ? '这个任务做完了' : step ? named(withFilledBox(step, '', p.filled).text) : '';
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}<button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${view.name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button></>;
@@ -117,12 +120,12 @@ function GuideBody(p: SessionGuideRailProps) {
       <Teach text={named(view.teach)} />
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
       <ol className="guide-steps">{view.steps.map(({ step, done, hint, said, trouble }, index) => {
-        const now = index === view.at;
+        const now = index === view.at, box = now ? withFilledBox(step, hint, p.filled) : { text: step.text, hint, filled: null };
         return <li key={step.id} ref={now ? current : null} data-state={done ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{done ? <Icon name="check" size={12} /> : index + 1}</i>
-          <div><strong>{named(step.text)}</strong>{done && <span className="guide-ticked">（做到了）</span>}
+          <div><strong>{named(box.text)}</strong>{done && <span className="guide-ticked">（做到了）</span>}
             {done && said && said.split('\n').map(line => <p key={line} className="session-guide-said">{named(line)}</p>)}
-            {now && <StepNow step={step} hint={hint} trouble={trouble} {...p} />}
+            {now && <StepNow step={step} hint={box.hint} ready={box.filled} trouble={trouble} {...p} />}
           </div>
         </li>;
       })}</ol>
@@ -146,12 +149,13 @@ function Stuck({ loose, selfs = [], wrong = [], move, missing, next, lit, light,
     {next && <button type="button" aria-pressed={lit} onClick={light}>{lit ? '不亮了' : '把该接的口亮出来'}</button>}
   </div>;
 }
-function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
+function StepNow({ step, hint, ready, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; ready: string | null; trouble: string | null }) {
   const named = useNamed();
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
   const sight = step.look && p.views?.[step.look] && p.openView ? step.look : null;
   return <>
     {hint && <p>{named(hint)}</p>}
+    {ready && <p>{ready}</p>}
     {step.trial && !step.trial.only && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
     {(trouble || p.stuck) && <details><summary>卡住了</summary>{trouble && <p>{named(trouble)}</p>}{p.stuck && <Stuck {...p.stuck} />}</details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}

@@ -1,4 +1,4 @@
-// 第六关“试两种设置”：甲、乙两栏现在写着什么、各自试出来的是哪一份。
+// 第六关“试两种设置”：设置 1、设置 2 两栏现在写着什么、各自试出来的是哪一份。
 // 试过的记在引导进度的 tried 里（“第几栏 + 哪一份”），关掉窗口、刷新都在；撤销、换到下一个任务就清掉。
 // 改了还没试的字只留在页面上，由 SessionWorkspace 拿着。
 import type { CompactionRecord } from '@agent-learning/contracts';

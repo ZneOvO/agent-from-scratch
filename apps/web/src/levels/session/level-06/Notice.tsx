@@ -10,7 +10,7 @@ export function NoticeBody({ raw }: { raw: string }) {
   return notice.ok && <>
     <p>写给：{notice.value.audience}</p>
     <ol>{notice.value.timeline.map((item, index) => <li key={index}><strong>{item.time}</strong> {item.event}<small>（{item.source}）</small></li>)}</ol>
-    <p>最先断开：{notice.value.firstBrokenLine}。全部恢复：{notice.value.allRecoveredAt}。补偿：{notice.value.compensationDays} 天。</p>
+    <p>最先断开：{notice.value.firstBrokenLine}。全部恢复：{notice.value.allRecoveredAt}。补偿：每人 {notice.value.compensationDays} 天免费寄信。</p>
     <p>{notice.value.signature}</p>
   </>;
 }
