@@ -3,7 +3,7 @@
 // 引导里打开的几个窗口：判定八条、下午的开场（记忆里两条规矩各记了没有）、任务 3 的写死回放。“对照”每边多放的：判定、改动记录新加的行。
 // 页面骨架（SessionWorkspace）给一个 host：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_REHEARSAL_ESTIMATE, ANNIVERSARY_STAGE_NAMES, CHANGELOG_FILE, changelogLines, DELIVERY_SET_IDS, PRACTICE_SET_IDS } from '@agent-learning/contracts';
+import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_REHEARSAL_ESTIMATE, ANNIVERSARY_STAGE_NAMES, CHANGELOG_FILE, changelogLines, DELIVERY_SET_IDS, NOON_FILES, PRACTICE_SET_IDS } from '@agent-learning/contracts';
 import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, AnniversaryTrial, MemoryBook, ProjectState, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { judgeAnniversaryTrial } from '../../../../../../packages/evaluation/src/anniversary-judge';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
@@ -25,7 +25,7 @@ import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
 import { formatKept, notebookRules } from './records';
 import { practiceProject } from './routes';
-import { ChangelogChanges, ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
+import { ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
 import { createTrialDriver } from './trial-driver';
 import './trial.css';
 
@@ -148,11 +148,12 @@ export function AnniversaryProject({ host, refreshKey }: { host: AnniversaryHost
   const morning = latestPractice(now, setId, 'morning');
   const toolbar = <>{STAGES.map(stage => <button key={stage} type="button" aria-pressed={now.stage?.setId === setId && now.stage.stage === stage} disabled={host.locked || now.busy || (stage !== 'morning-draft' && !morning)}
     onClick={() => host.act(async () => { await board.loadStage(setId, stage); setLoads(n => n + 1); })}>{ANNIVERSARY_STAGE_NAMES[stage]}</button>)}</>;
-  const log = state?.files[CHANGELOG_FILE];
+  // 刘师傅那行中午才加，上午的样子不该算它。刷新以后不知道换成了哪个样子，就看中午换进来的文件在不在。
+  const log = state?.files[CHANGELOG_FILE], afternoon = now.stage ? now.stage.stage === 'afternoon-start' : NOON_FILES.some(path => state?.files[path] === set.noon[path]);
   return <ProjectPanel store={projectStoreFor(services)} workspaceId={practiceProject(workspaceId)} locked={host.locked || now.busy} draft="draft-1" runTests={projectTestsFor(services)}
     refreshKey={`${String(refreshKey)}-${loads}`} onChange={setState}
     stage={{ name: `${set.station} · ${now.stage ? ANNIVERSARY_STAGE_NAMES[now.stage.stage] : ANNIVERSARY_STAGE_NAMES['morning-draft']}`, baseline: board.stageFiles(), toolbar,
-      below: log !== undefined ? <><h4>改动记录（照{set.station}的写法标）</h4><ChangelogMarks text={log} set={set} /></> : null }} />;
+      below: log !== undefined ? <><h4>改动记录（照{set.station}的写法标）</h4><ChangelogMarks text={log} set={set} half={afternoon ? 'afternoon' : 'morning'} /></> : null }} />;
 }
 
 // ---- 接线页：写死检查 ----
@@ -302,6 +303,6 @@ export function AnniversaryCompareExtra({ now, run }: { now: SessionGuideNow; ru
   return <div className="anniversary-compare">
     {checks.length > 0 && <><h4>判定</h4><Checks checks={checks} />{checksGreen(checks) && <p>8 条全绿。</p>}</>}
     <h4>改动记录新加的行（{set.station}）</h4>
-    <ChangelogChanges text={after[CHANGELOG_FILE] ?? ''} set={set} half={half} />
+    <ChangelogMarks added text={after[CHANGELOG_FILE] ?? ''} set={set} half={half} />
   </div>;
 }

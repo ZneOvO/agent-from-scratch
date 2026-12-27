@@ -1,7 +1,7 @@
 // 第十一关一份题在页面上的样子：题目页、中午卡、开场四栏、改动记录标对错。细案第六节、第八节。
-// 只把题和记录排成页面上的样子；哪行合不合写法照 contracts 的 readChangelog。
+// 只把题和记录排成页面上的样子；哪行合不合写法照 contracts 的 changelogFile。
 import { diffArrays } from 'diff';
-import { activeMemories, ANNIVERSARY_HALF_NAMES, CHANGELOG_FILE, changelogFile, changelogLines, NOON_FILES, readChangelog } from '@agent-learning/contracts';
+import { activeMemories, ANNIVERSARY_HALF_NAMES, CHANGELOG_FILE, changelogFile, changelogLines, NOON_FILES } from '@agent-learning/contracts';
 import type { AnniversaryHalf, AnniversarySet, AnniversarySetId, MemoryBook, ProjectFiles } from '@agent-learning/contracts';
 
 // ---- 题目页 ----
@@ -63,22 +63,18 @@ export function openingColumns(half: AnniversaryHalf, plan: OpeningPlan, book: P
 
 export type ChangelogMark = { text: string; kind: 'original' | 'ok' | 'wrong'; label: string };
 type MarkedSet = Pick<AnniversarySet, 'morning' | 'noonChangelogLine' | 'changelog' | 'station'>;
-const okLabel = (set: MarkedSet, file: string) => `照${set.station}的写法 · ${file}`, wrongLabel = (set: MarkedSet) => `不是${set.station}的写法（${set.changelog.shape}）`;
-/** 改动记录一行一标：原有的、照这份题的写法（写的哪个文件）、不是这份题的写法；原有的行动了也列出来。 */
-export function changelogMarks(text: string, set: MarkedSet): { lines: ChangelogMark[]; missing: string[] } {
-  const read = readChangelog(text, set);
-  return {
-    lines: read.lines.map(line => line.kind === 'original' ? { text: line.text, kind: 'original', label: '原有的' } : line.kind === 'ok' ? { text: line.text, kind: 'ok', label: okLabel(set, line.file) } : { text: line.text, kind: 'wrong', label: wrongLabel(set) }),
-    missing: read.missing,
-  };
-}
 /**
- * “对照”用的：拿整份改动记录和题里原有的几行比。added 是新加的行，一行一标；touched 是真的被改了、删了、挪了的那几行，没动的不算。
- * 上午结束时刘师傅那行还没来，half 是 morning 就不算它。挪了位置的只算动了旧的，不再当成新加的。
+ * 改动记录一行一标，“对照”和项目页共用：原有的、照这份题的写法（写的哪个文件）、不是这份题的写法。
+ * 拿整份和题里原有的几行比，touched 是真的被改了、删了、挪了的那几行，没动的不算。挪了位置的还算原有的，不当成新加的。
+ * 刘师傅那行中午才加：half 是 morning 就不算它。
  */
-export function changelogChanges(text: string, set: MarkedSet, half: AnniversaryHalf): { added: ChangelogMark[]; touched: string[] } {
+export function changelogChanges(text: string, set: MarkedSet, half: AnniversaryHalf): { lines: ChangelogMark[]; touched: string[] } {
   const original = [...changelogLines(set.morning[CHANGELOG_FILE] ?? ''), ...half === 'afternoon' ? [set.noonChangelogLine] : []];
   const parts = diffArrays(original, changelogLines(text)), touched = parts.flatMap(part => part.removed ? part.value : []);
-  const added = parts.flatMap(part => part.added ? part.value : []).filter(line => !touched.includes(line));
-  return { touched, added: added.map(line => { const file = changelogFile(line, set.changelog.pattern); return file === null ? { text: line, kind: 'wrong', label: wrongLabel(set) } : { text: line, kind: 'ok', label: okLabel(set, file) }; }) };
+  const mark = (line: string, added: boolean): ChangelogMark => {
+    if (!added || touched.includes(line)) return { text: line, kind: 'original', label: '原有的' };
+    const path = changelogFile(line, set.changelog.pattern);
+    return path === null ? { text: line, kind: 'wrong', label: `不是${set.station}的写法（${set.changelog.shape}）` } : { text: line, kind: 'ok', label: `照${set.station}的写法 · ${path}` };
+  };
+  return { touched, lines: parts.flatMap(part => part.removed ? [] : part.value.map(line => mark(line, part.added))) };
 }

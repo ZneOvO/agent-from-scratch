@@ -14,10 +14,12 @@ import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
 import { CodingCompareExtra } from '../src/levels/session/level-09/CodingLesson';
 import { levelElevenPage } from '../src/levels/session/level-11/page';
-import { AnniversaryHelpers, OpeningView, ReplayView, VerdictView } from '../src/levels/session/level-11/AnniversaryLesson';
+import { AnniversaryHelpers, AnniversaryProject, OpeningView, ReplayView, VerdictView } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost } from '../src/levels/session/page';
 import { groupAllRight, rulesChanged, unattendedGroup, withGroupRight } from '../src/levels/session/level-11/lesson-view';
+import { practiceProject } from '../src/levels/session/level-11/routes';
 import { levelElevenGuide } from '../src/levels/session/level-11/tasks';
+import { ProjectStore } from '../src/workspace/project-store';
 import { permissionPlacement, withAddedPermissionRules, withPermissionSettings } from '../../../packages/levels/src/permission-settings';
 import { rosterPlacement, withRosterSettings } from '../../../packages/levels/src/roster-settings';
 import { ROUND_TEXT } from '../../../packages/evaluation/src';
@@ -209,6 +211,21 @@ describe('第十一关的“对照”', () => {
     const { anniversary: _none, ...plain } = nowOf(2), snapshot = { runId: 'afternoon-run', before: start, after: end() };
     render(<CodingCompareExtra now={{ ...plain, project: { state: {} as never, snapshots: [snapshot as never] } }} run={{ agentSessionId: 'session-1', runId: 'afternoon-run' }} />); expect(document.body.textContent).toContain('src/fees.py 改了');
   });
+});
+
+it.each([true, false])('项目页（演示：%s）：上午的样子不算刘师傅中午那行，一字没动就不标红；旧的行真被动了、下午那行真没了，照旧标红', async demo => {
+  const REF = anniversaryReference('home'), old = HOME.morning[CHANGELOG_FILE]!.split('\n').filter(line => line !== ''), drop = (files: ProjectFiles, line: string): ProjectFiles => ({ ...files, [CHANGELOG_FILE]: files[CHANGELOG_FILE]!.split('\n').filter(item => item !== line).join('\n') });
+  /** 项目是这个样子时，红字里点了哪几行；没有红字是空的。stage 是 null：刚刷新过，不知道换成了哪个样子。 */
+  const red = async (stage: 'morning-draft' | 'morning-done' | 'afternoon-start' | null, files: ProjectFiles) => {
+    const projectStore = new ProjectStore(crypto.randomUUID()); await projectStore.load(practiceProject('w'), files);
+    const host = { demo, workspaceId: 'w', locked: false, services: { projectStore, projectTests: null }, board: { stageFiles: () => files, loadStage: async () => {} }, now: { ...anniversary(), setId: 'home', stage: stage && { setId: 'home', stage } }, act: () => {} } as unknown as AnniversaryHost;
+    render(<AnniversaryProject host={host} />); await waitFor(() => expect(document.querySelectorAll('.changelog-marks li').length).toBeGreaterThan(0));
+    const text = document.querySelector('.trial-warning')?.textContent ?? ''; cleanup(); return [...old, HOME.noonChangelogLine].filter(line => text.includes(`“${line}”`));
+  };
+  for (const stage of ['morning-draft', null] as const) expect(await red(stage, HOME.morning)).toEqual([]);
+  for (const stage of ['morning-done', null] as const) expect(await red(stage, REF.morningDone)).toEqual([]);
+  for (const stage of ['afternoon-start', null] as const) { expect(await red(stage, REF.afternoonStart)).toEqual([]); expect(await red(stage, drop(REF.afternoonStart, HOME.noonChangelogLine))).toEqual([HOME.noonChangelogLine]); }
+  expect(await red('morning-done', drop(REF.morningDone, old[2]!))).toEqual([old[2]]);
 });
 
 describe('“没人在旁边那组”，演示里替他改', () => {
