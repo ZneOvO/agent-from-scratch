@@ -8,6 +8,8 @@
 .employee-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; visibility: hidden; user-select: none; }
 .employee-portrait img[data-current=true] { visibility: visible; }
 .employee-silhouette { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; color: var(--line-strong); }
+.employee-silhouette[data-waiting] { animation: employee-waiting 200ms 250ms backwards; }
+@keyframes employee-waiting { from { opacity: 0; } }
 
 /* 这个状态没有自己的动态帧时，靠整体的小动作区分状态；有了动态帧，动作由图来画，只留轻轻的浮动。 */
 .employee-portrait[data-motion=frames], .employee-portrait[data-motion=drift] { animation: employee-float 3.2s ease-in-out infinite alternate; }
