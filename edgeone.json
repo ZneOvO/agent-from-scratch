@@ -1,6 +1,7 @@
 {
-  "installCommand": "corepack pnpm install --frozen-lockfile",
-  "buildCommand": "VITE_SANDBOX_ORIGIN=https://sandbox.agentstep.cn corepack pnpm build",
+  "nodeVersion": "24.18.0",
+  "installCommand": "sh scripts/edgeone-pnpm.sh install --frozen-lockfile",
+  "buildCommand": "VITE_SANDBOX_ORIGIN=https://sandbox.agentstep.cn sh scripts/edgeone-pnpm.sh build",
   "headers": [
     {
       "source": "/*",
