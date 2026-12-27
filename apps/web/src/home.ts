@@ -52,10 +52,22 @@ async function leave(event: MouseEvent, door: HTMLAnchorElement, root: HTMLEleme
   if (opening.element.isConnected) location.assign(door.href);
 }
 
-/** 课程的脚本和样式只下载进浏览器缓存，不执行。文件名构建时写在模板上（vite.config.ts 的 courseFiles），开发时没有。下载失败不要紧，跳过去还会再要一次。 */
+/**
+ * 课程的脚本和样式只下载进浏览器缓存，不执行、不生效。文件名构建时写在模板上（vite.config.ts 的 courseFiles），开发时没有。
+ * 要和课程自己加载时用一样的 <link>，不能用 fetch：线上的响应头有 Vary: origin，fetch 不带 Origin，缓存对不上，点进去会再下载一遍。
+ * 下载失败不要紧，跳过去还会再要一次。
+ */
 function courseDownload(files = ''): () => Promise<unknown> {
   let started: Promise<unknown> | undefined;
-  return () => started ??= Promise.allSettled(files.split(' ').filter(Boolean).map(async file => (await fetch(file, { priority: 'low' })).blob()));
+  const download = (href: string) => new Promise<void>(done => {
+    const link = document.createElement('link');
+    if (href.endsWith('.css')) { link.rel = 'stylesheet'; link.media = 'not all'; } else link.rel = 'modulepreload';
+    // 不认识 modulepreload 的浏览器不会说“下载完了”，就不等它。
+    if (!link.relList.supports(link.rel)) { done(); return; }
+    link.crossOrigin = ''; link.fetchPriority = 'low'; link.onload = link.onerror = () => done();
+    link.href = href; document.head.append(link);
+  });
+  return () => started ??= Promise.all(files.split(' ').filter(Boolean).map(download));
 }
 
 /** 哪一屏在正中间，圆点、纸飞机和背景的光跟着走；每一屏第一次露面时叫一声。 */
