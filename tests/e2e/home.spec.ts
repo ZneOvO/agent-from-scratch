@@ -3,7 +3,9 @@ import { expect, test } from './support';
 test('首页可以免 Key 体验，也可以直接进入正式闯关', async ({ page, model }) => {
   await page.goto('/');
   // 课程趁空先下载好，点进去不用再等。
-  await page.waitForResponse(response => /\/assets\/main-[^/]+\.js$/.test(response.url()) && response.ok());
+  const early = await page.waitForResponse(response => /\/assets\/main-[^/]+\.js$/.test(response.url()) && response.ok());
+  // 线上的响应头有 Vary: origin：提前下载的请求要和正式加载时一样带 Origin，不然缓存用不上，会再下载一遍。
+  expect((await early.request().allHeaders())['origin']).toBe(new URL(page.url()).origin);
   await expect(page.locator('.station')).toBeVisible();
   await page.locator('#start').getByRole('link', { name: '免 Key 体验', exact: true }).click();
   await expect(page.getByText('这是演示', { exact: true })).toBeVisible();
