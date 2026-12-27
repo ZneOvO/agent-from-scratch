@@ -94,7 +94,7 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
     expect(report(before).status).toBe('failed'); expect(report(after).helpers!.map(item => item.status)).toEqual(['done', 'done', 'done']);
     const value = compareOf(before, after);
     expect(value.words).toBe(`同一封信，要的都是九行。她自己读，手里堆了 ${ALL} 条意见；帮手读，她手里只多了这九行。`);
-    expect(value.went).toBe(`那 ${ALL} 条去哪了？在帮手那边。每个帮手拿着一整本，约 6,800 token，自己读、自己数，交回三行就散了。过程留在它那儿，她只拿结果。`);
+    expect(value.went).toBe(`那 ${ALL} 条去哪了？在帮手那边。她派了三次帮手，每次拿着一整本，约 6,800 token，自己读、自己数，交回三行就散了。过程留在它那儿，她只拿结果。`);
     expect(titles(value.before)).toEqual(['系统提示、工具定义、您的信、她说的话', ...YEAR_END_SLUGS.map(slug => `工具结果：《${YEAR_END_MATERIALS[slug].name}》全文，${size(slug)} 条`)]);
     expect(titles(value.after)).toEqual(['系统提示、工具定义、您的信、她写的派活单', ...YEAR_END_SLUGS.map(slug => `「${READER.name}」交回：《${YEAR_END_MATERIALS[slug].name}》`)]);
     expect([value.before!.total, value.before!.over, value.before!.window, value.after!.total, value.after!.over]).toEqual([21_102, true, 20_000, 1984, false]);
@@ -163,7 +163,7 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
 
   it('几个帮手用得差很多：写从多少到多少，不拿一个数代表', async () => {
     helper = (task, turn) => ({ ...threeRows(task, turn), ...turn ? { usage: { input: task.includes(url(MATOU)) ? 4520 : 6880, output: 50 } } : {} });
-    expect(compareOf(alone, await post.run('差得多', hired)).went).toContain('每个帮手拿着一整本，约 4,500 到 6,900 token，');
+    expect(compareOf(alone, await post.run('差得多', hired)).went).toContain('她派了三次帮手，每次拿着一整本，约 4,500 到 6,900 token，');
   }, 30_000);
 
   it('开着思考的模型：她手里的总数和“各人的上下文”、引导那句一样，写明里面有她的思考；帮手的也对得上', async () => {
@@ -177,8 +177,8 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
     helper = (task, turn) => turn && task.includes(url(HEWAN)) ? read(6800, HEWAN) : threeRows(task, turn);
     const { report } = post, before = alone, after = await post.run('一个没办成', hired), value = compareOf(before, after);
     expect(report(after).helpers!.map(item => item.status)).toEqual(['done', 'done', 'failed']);
-    expect(value.words).toMatch(/；帮手读，她手里只多了交回的两份结果，约 [\d,]+ token。有一个帮手没办成，交回的是原因。$/); expect(value.words).not.toContain('这九行');
-    expect(titles(value.after)).toContain(`「${READER.name}」没办成：《河湾线意见簿》`); expect(value.went).toContain('没办成的一个，只交回原因。');
+    expect(value.words).toMatch(/；帮手读，她手里只多了交回的两份结果，约 [\d,]+ token。有一次没办成，交回的是原因。$/); expect(value.words).not.toContain('这九行');
+    expect(titles(value.after)).toContain(`「${READER.name}」没办成：《河湾线意见簿》`); expect(value.went).toContain('没办成的一次，只交回原因。');
     expect(show(before, after).textContent).toContain(`原因：${report(after).helpers![2]!.reason}`);
   }, 30_000);
 
@@ -206,4 +206,11 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
     }
     expect(rosterPlacement(withRosterSettings(hiring(), { helpers: [READER], concurrency: 1 })).roster.concurrency).toBe(1);
   });
+
+  it('三张不一样的卡各派一次：才说几个帮手；派了三次、有一次没读到的，说有两次', async () => {
+    const other = (name: string, slug: YearEndSlug) => { const { arguments: args } = slip(slug); return { name: 'delegate', arguments: { ...args, helper: name } }; }, cards = ['读书的', '数数的', '抄写的'].map(name => ({ ...READER, name }));
+    const after = await post.run('三张卡', [send(1500, ...YEAR_END_SLUGS.map((slug, index) => other(cards[index]!.name, slug))), say('三本都读完了。', 1984)], withRosterSettings(hiring(), { concurrency: 1, helpers: cards })); expect(post.report(after).helpers!.map(item => item.helper)).toEqual(cards.map(card => card.name));
+    expect(compareOf(alone, after).went).toContain('在帮手那边。每个帮手拿着一整本，约 6,800 token，自己读、自己数，');
+    helper = (task, turn) => turn || !task.includes(url(HEWAN)) ? threeRows(task, turn) : say('没读到。', 500); const two = compareOf(alone, await post.run('有一次没读到', hired)); expect(two.went).toContain('在帮手那边。有两次派的帮手读到了，每次拿着一整本，约 6,800 token，');
+  }, 30_000);
 });

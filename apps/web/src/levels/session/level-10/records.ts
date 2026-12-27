@@ -9,6 +9,7 @@ import { rosterPlacement } from '../../../../../../packages/levels/src/roster-se
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { runCalls } from '../../../../../../packages/levels/src/skills-level';
 import { crossEditsDenied, FEES_FILE, helperCheckup, REPORT_FILE, SUBAGENTS_INPUTS } from '../../../../../../packages/levels/src/subagents-level';
+import { whyNotMerged } from '../../../../../../packages/evaluation/src/unmerged-reason';
 import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from '../../../../../../packages/levels/src/year-end';
 import type { YearEndSlug } from '../../../../../../packages/levels/src/year-end';
 import { usedLetter } from '../guide';
@@ -161,7 +162,7 @@ export function togetherRunSaid(report: RunReport, before: RunReport | null): st
 export function togetherTrouble(archive: SessionArchive, report: RunReport): string | null {
   const helpers = report.helpers ?? [];
   if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派发子代理”的说明看那句“一件派一个帮手，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
-  if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3。';
+  if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3，保存。';
   return null;
 }
 
@@ -249,7 +250,13 @@ export function cardTrouble(solution: SolutionSpec): string | null {
   const wrong = helperCheckup(solution).find(item => item.request.kind === 'edit' && (item.request.path === FEES_FILE || item.request.path === REPORT_FILE) && !item.passed);
   return wrong?.problem ? `${wrong.problem}${/[。]$/.test(wrong.problem) ? '' : '。'}到“帮手”页改好、保存，再新建一个会话跑一次。` : null;
 }
-/** 任务 4 还没完成时的“卡住了”：合并有没有冲突，哪个文件没有合进来的改动，合并以后的测试。 */
+/** 没合进来的那几个文件，是哪个帮手没办成、为什么、怎么办：和评测说的是同一句（packages/evaluation 的 unmerged-reason.ts）。不是没办成的不说。 */
+function whyMissing(archive: SessionArchive, report: RunReport, missing: readonly string[]): string {
+  const used = runConfiguration(archive, report.runId), cards = used ? rosterPlacement(used.solution).roster.helpers : [];
+  const outcomes = (report.helpers ?? []).map(run => ({ helper: run.helper, reason: run.status === 'failed' ? run.reason : null, files: run.copy?.changes.map(change => change.path) ?? [], card: cards.find(card => card.name === run.helper)?.permissions ?? null }));
+  return whyNotMerged(missing, [FEES_FILE, REPORT_FILE], outcomes, { setting: used?.limits.maxModelCalls, used: report.calls.filter(call => call.kind === 'model').length }, '').text;
+}
+/** 任务 4 还没完成时的“卡住了”：合并有没有冲突，哪个文件没有合进来的改动、为什么，合并以后的测试。 */
 export function splitTrouble(archive: SessionArchive, report: RunReport): string {
   const solution = solutionOf(archive, report.runId);
   const helpers = report.helpers ?? [], merged = mergedHelpers(helpers), after = testsAfterMerges(archive, report.runId);
@@ -259,7 +266,7 @@ export function splitTrouble(archive: SessionArchive, report: RunReport): string
   const parts = [
     solution && !crossEditsDenied(solution) ? '那次跑的时候，两张卡还能改对方的文件，所以不算。' : '',
     conflicts.length ? `${conflicts.join('；')}。` : '',
-    missing.length ? `${missing.join('、')} 没有帮手合进来的改动。` : '',
+    missing.length ? `${missing.join('、')} 没有帮手合进来的改动。${whyMissing(archive, report, missing)}` : '',
     after?.tests ? `她在最后一次合并以后跑的测试：${testsLine(after.tests)}。` : last ? `她最后一次跑测试：${testsLine(last)}，可不是在最后一次合并以后跑的。` : '她这次没跑测试。',
     '可以到“项目”恢复底稿三，新建一个会话再来。',
   ];

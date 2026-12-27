@@ -67,6 +67,8 @@ import { ProjectPanel } from './level-09/ProjectPanel';
 import { PermissionsPanel } from './level-09/PermissionsPanel';
 import { PermissionCard } from './level-09/PermissionCard';
 import { HelpersPanel } from './level-10/HelpersPanel';
+import { cardUnsaved, FRESH_DROPPED, helpersUnsaved, NO_EDITS, savedRoster, UNSAVED_HELPERS, withoutCard } from './level-10/helper-edits';
+import type { HelperEdits } from './level-10/helper-edits';
 import { HelperRuns } from './level-10/HelperRuns';
 import { SessionChanges } from './level-09/SessionChanges';
 import { CopiesView } from './level-10/CopiesView';
@@ -281,6 +283,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   };
   /** 画布上刚动的一下，要等停手才存，还没存的先记着这一份。 */
   const owedView = useRef<CanvasEditorState | null>(null);
+  // 第十关：帮手页上改了、还没点“保存”的。放在这里：换一页再回来还在；没保存就不跑、不评测，翻到帮手页说一声；刷新、关页面，浏览器先问一句。
+  const [helperEdits, showHelperEdits] = useState(NO_EDITS), helperEditsRef = useRef(NO_EDITS), setHelperEdits = (next: HelperEdits) => { helperEditsRef.current = next; showHelperEdits(next); };
+  const rosterNow = () => rosterPlacement(exactSolution(draftRef.current)), unsavedHelpers = () => !!page.helpers && helpersUnsaved(rosterNow().roster, helperEditsRef.current);
+  const assertHelpersSaved = () => { if (unsavedHelpers()) { setTab('helpers'); throw new NotReady(UNSAVED_HELPERS); } };
   /** 只存画布的样子：不算改方案，查过的结果、标红的卡都留着。教学窗口开着、已经换到别的关了，也照样存，不然刚挪的卡一刷新就回去了。 */
   const saveView = (view: CanvasEditorState) => {
     if (migrationSaving.current || connectionSaving.current || !controller.getSnapshot().canEdit) return false;
@@ -354,7 +360,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }, [run?.connection.runId, observationRevision]);
   useEffect(() => services.credentials.subscribe(() => credentialVersion(n => n + 1)), [services]);
   useEffect(() => {
-    const before = (event: BeforeUnloadEvent) => { if (controller.getSnapshot().hasUnsavedResults || saving) event.preventDefault(); };
+    const before = (event: BeforeUnloadEvent) => { if (controller.getSnapshot().hasUnsavedResults || saving || unsavedHelpers()) event.preventDefault(); };
     window.addEventListener('beforeunload', before);
     return () => { window.removeEventListener('beforeunload', before); };
   }, [controller, saving]);
@@ -382,6 +388,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     // 要跑的、要查的都是现在的方案：接线页还停在以前那次的，就回到现在的，不然亮灯、标红都看不到。
     setInspected(undefined);
     if (connectionSaving.current) throw new Error('组件配置正在保存，请稍候。');
+    assertHelpersSaved();
     await queue.current;
     assertTutorialReady();
     if (saveFailure.current) throw new Error('方案还没保存，请先点“重试保存”。');
@@ -400,6 +407,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   /** restored：第九关先问过“恢复底稿再跑”了。 */
   async function start(inputId?: string, restored = false) {
     if (tutorialBlockedRef.current || !controller.getSnapshot().canStart || !stage.runs) return;
+    assertHelpersSaved();
     if (!restored && await needsRestore()) { setRestoreAsk({ ...inputId ? { inputId } : {} }); return; }
     const config = await check();
     assertTutorialReady();
@@ -812,6 +820,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   function doHelp(help: SessionHelp) {
     if (tutorialBlockedRef.current) return;
     setInspected(undefined);
+    // 帮手页改了没保存的，先替他存上再动手，和前四关替做时一样：不然跑不起来，写进去的也会互相盖掉。写了一半、存不了的留着。
+    const settled = unsavedHelpers() ? savedRoster(rosterNow().roster, helperEditsRef.current, rosterNow().tools) : null;
+    if (settled?.ok) { setHelperEdits({ at: settled.at }); save(d => { d.solution = withRosterSettings(exactSolution(d), settled.roster); }); }
     switch (help.does) {
       // 和自己改线走同一条路，由画布去做，撤销一次退这一步。
       case 'connect': {
@@ -831,7 +842,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'refuse': answerQuestion('deny'); return;
       case 'allow': answerQuestion('once'); return;
       // 第十关的帮手页和“派发子代理”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
-      case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers'); return;
+      case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers');
+        // 正写到一半的新卡就是这一步要写的：替他写好了，那张就不留，说一声。
+        if (cardUnsaved(rosterNow().roster, helperEditsRef.current, null)) setMessage(FRESH_DROPPED);
+        setHelperEdits(withoutCard(helperEditsRef.current, null)); return;
       case 'delegate': save(d => { d.solution = enableDelegate(exactSolution(d)); }); setTab('kernel'); return;
       case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;
       case 'calls':
@@ -954,7 +968,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   });
   const pageNames = { lesson: '课程', kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: page.pageNames?.delivery ?? '作品与评测', questions: '题目', graduation: '毕业', free: '自由试运行' };
   const tabs: readonly WorkspaceTab[] = [...guided ? [] : ['lesson'] as const, ...lesson ? ['questions'] as const : [], 'kernel', ...page.skills ? ['skills'] as const : [], ...page.memory ? ['memory'] as const : [], ...page.project ? ['project'] as const : [], ...page.project && round >= page.project.permissionsFromRound ? ['permissions'] as const : [], ...page.helpers && round >= page.helpers.fromRound ? ['helpers'] as const : [], 'sessions', 'delivery', ...graduated || tab === 'graduation' ? ['graduation'] as const : [], ...graduated || tab === 'free' ? ['free'] as const : []] as const;
-  const tabButtons = tabs.map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{pageNames[value]}{value === 'kernel' && unseenRun && <i role="img" aria-label="这次运行可以看亮灯" title="这次运行可以看亮灯" />}{value === 'sessions' && question && !(tab === 'sessions' && (!state.activeSession || state.activeSession === selectedId)) && <i role="img" aria-label="她在等您决定" title="她在等您决定" />}</button>);
+  const tabButtons = tabs.map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{pageNames[value]}{value === 'kernel' && unseenRun && <i role="img" aria-label="这次运行可以看亮灯" title="这次运行可以看亮灯" />}{value === 'helpers' && tab !== 'helpers' && unsavedHelpers() && <i role="img" aria-label="改了还没保存" title="改了还没保存" />}{value === 'sessions' && question && !(tab === 'sessions' && (!state.activeSession || state.activeSession === selectedId)) && <i role="img" aria-label="她在等您决定" title="她在等您决定" />}</button>);
   const onCanvas = tab === 'kernel';
   // ---- 模块：画布装好了，把该点的地方圈出来；要它收、进、出的，等这一轮画完再做：画布要当场画出来，画到一半不让插。离开接线页，就算回到了外面。 ----
   const drawing = onCanvas && !inspected;
@@ -1088,7 +1102,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {tab === 'project' && lesson && anniversaryHost && <lesson.Project host={anniversaryHost} refreshKey={`${projectKey}-${reportCount}`} />}
     {tab === 'project' && page.project && !lesson && <ProjectPanel store={projectStoreFor(services)} workspaceId={state.workspaceId} locked={locked} draft={projectDraft} runTests={projectTestsFor(services)} refreshKey={`${projectKey}-${reportCount}`} openChanges={openChanges} {...copies ? { copies } : {}} onView={setProjectView} onChange={project => setProjectNow(previous => ({ state: project, snapshots: previous?.snapshots ?? [] }))} />}
     {tab === 'permissions' && page.project && <PermissionsPanel placement={permissionPlacement(exactSolution(draft))} files={previewable} /* 边打字边存，存的时候不锁：锁一下光标就没了 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} onChange={settings => save(d => { d.solution = withPermissionSettings(exactSolution(d), settings); })} onPreview={(tool, path) => tryOut(previewKey(tool, path))} />}
-    {tab === 'helpers' && page.helpers && (() => { const gate = permissionPlacement(exactSolution(draft)); return <HelpersPanel placement={rosterPlacement(exactSolution(draft))} her={gate.wired && !gate.invalid ? gate.settings : null} files={previewable} examples={page.helpers.examples[(guideProgress?.task ?? 1) - 1] ?? page.helpers.examples.at(-1) ?? []} {...page.helpers.sample ? { sample: page.helpers.sample } : {}} locked={locked} onChange={roster => save(d => { d.solution = withRosterSettings(exactSolution(d), roster); })} onPreview={shown => { tryOut(previewKey(shown.tool, shown.path, { name: shown.card.name, ...shown.unattended ? { unattended: true } : {} })); }} {...lesson ? { unattendedSwitch: true, below: anniversaryHost ? <lesson.Helpers host={anniversaryHost} /> : null } : {}} />; })()}
+    {tab === 'helpers' && page.helpers && (() => { const gate = permissionPlacement(exactSolution(draft)); return <HelpersPanel placement={rosterPlacement(exactSolution(draft))} her={gate.wired && !gate.invalid ? gate.settings : null} files={previewable} examples={page.helpers.examples[(guideProgress?.task ?? 1) - 1] ?? page.helpers.examples.at(-1) ?? []} {...page.helpers.sample ? { sample: page.helpers.sample } : {}} /* 点了保存，存的那一下不锁：锁一下，整页会跳一跳 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} edits={helperEdits} onEdit={setHelperEdits} onChange={roster => save(d => { d.solution = withRosterSettings(exactSolution(d), roster); })} onPreview={shown => { tryOut(previewKey(shown.tool, shown.path, { name: shown.card.name, ...shown.unattended ? { unattended: true } : {} })); }} {...lesson ? { unattendedSwitch: true, below: anniversaryHost ? <lesson.Helpers host={anniversaryHost} /> : null } : {}} />; })()}
     {tab === 'questions' && lesson && anniversaryHost && <lesson.Questions host={anniversaryHost} />}
     {tab === 'sessions' && sessionsPage()}
     {tab === 'delivery' && lesson && anniversaryHost && <lesson.Delivery host={anniversaryHost} />}

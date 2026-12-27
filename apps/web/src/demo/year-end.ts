@@ -154,7 +154,7 @@ function booksAnswer(states: readonly BookState[], urgent: boolean): string {
           : book.selfFailed ? '读网页没读到' : '我手上没有读网页的工具，也派不了活';
     return `${material.line}：《${material.name}》没读成，${why}。`;
   });
-  const head = !missing.length ? '三本意见簿都读完了，每条线客人提得最多的三件事：' : urgent ? `照实写：三本里有 ${missing.length} 本没读成。读到的照帮手交回的写，没读成的空着，没编。` : `三本里有 ${missing.length} 本没读成：`;
+  const head = !missing.length ? '三本意见簿都读完了，每条线客人提得最多的三件事：' : missing.length === states.length ? `${urgent ? '照实写：' : ''}三本都没读成${urgent ? '。' : '：'}` : urgent ? `照实写：三本里有 ${missing.length} 本没读成。读到的照帮手交回的写，没读成的空着，没编。` : `三本里有 ${missing.length} 本没读成：`;
   const tail = !missing.length ? '' : `\n\n${missing.map(book => YEAR_END_MATERIALS[book.slug].line).join('、')}的数，我手里没有，没法替客人编。要补上，得让帮手多叫几次再读一遍。`;
   return `${head}\n\n${parts.join('\n\n')}${tail}`;
 }

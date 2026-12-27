@@ -9,7 +9,7 @@ import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { HandsCompareDialog } from './HandsCompare';
 import { reaction } from './progress';
 import { DELEGATE_OFFERS, readSubagentsWorks, SubagentsCompareExtra, SubagentsWorkView } from './SubagentsLesson';
-import { RESTORE_PROMPT, TASK_DRAFTS } from './tasks';
+import { besideRun, RESTORE_PROMPT, TASK_DRAFTS } from './tasks';
 import { YearEndBooks } from './YearEndBooks';
 
 const { reader, fees, report } = HELPER_EXAMPLES;
@@ -22,7 +22,7 @@ export const levelTenPage: SessionLevelPage = {
   canvas: { from: '第九关', shelf: () => ({}), opened: () => [], owns: () => false, tools: DELEGATE_OFFERS },
   works: { read: readSubagentsWorks, View: SubagentsWorkView },
   side: ['helpers', 'changes', 'context'],
-  project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, CompareExtra: SubagentsCompareExtra },
+  project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, CompareExtra: ({ now, run }) => <SubagentsCompareExtra now={now} run={run} beside={besideRun(now, run)} /> },
   // 「读书的」自己写，任务 4、5 再给两张改程序的，点一下加进来（任务从 1 数，导入也算）。
   helpers: { fromRound: 1, sample: reader, examples: [[reader], [reader], [reader], [reader], [reader, fees, report], [reader, fees, report]] },
   story: { opening: 'level-10/opening', closing: 'level-10/closing', reaction },

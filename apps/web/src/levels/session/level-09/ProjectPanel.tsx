@@ -117,7 +117,7 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
     <p className="project-lead"><strong>{stage ? '这是周年庆要改的程序。' : '这是派件程序。'}这里只能看，不能改；改程序的是员工。</strong></p>
     {locked && <p className="session-readonly">正在运行，程序暂时不能动。</p>}
     <div className="actions project-toolbar">
-      <button type="button" className="primary" disabled={disabled || !runTests} onClick={() => void test()}>{testing ? '正在跑测试…' : '跑测试'}</button>
+      <button type="button" className="primary" data-look-done="tests" disabled={disabled || !runTests} onClick={() => void test()}>{testing ? '正在跑测试…' : '跑测试'}</button>
       {stage ? stage.toolbar : confirming ? <><span className="project-confirm">现在的改动会丢掉。</span><button type="button" className="danger" disabled={disabled} onClick={() => void restore()}>确认恢复</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>不恢复了</button></>
         : <button type="button" disabled={disabled || pristine} onClick={() => setConfirming(true)}>恢复底稿</button>}
       <span className="project-note">{stage ? `改动照这个样子比：${draftName}` : `当前任务的底稿：${draftName}`}</span>
