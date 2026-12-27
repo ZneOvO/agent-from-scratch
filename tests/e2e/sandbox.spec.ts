@@ -26,7 +26,7 @@ test.afterEach(() => {
 /** 在主站页面里放上沙箱，等它回话。之后用 ask 发请求。 */
 async function openSandbox(page: Page, baseURL: string): Promise<string> {
   const origin = sandboxOf(baseURL);
-  await page.goto('/');
+  await page.goto('/?learn');
   await page.evaluate(async ({ origin, channel }) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');

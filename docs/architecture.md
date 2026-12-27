@@ -53,7 +53,7 @@
 
 ## 启动
 
-`apps/web/src/main.tsx` 依次做四件事：
+`apps/web/src/entry.ts` 在根路径展示介绍页。只有地址带 `?demo` 或 `?learn` 时才加载 `apps/web/src/main.tsx`。课程启动分四步。
 
 1. 看地址里有没有 `?demo`，决定进学习页面还是演示。
 2. 限制页面能连哪些地址（`local-backend/endpoint-policy.ts`）。
