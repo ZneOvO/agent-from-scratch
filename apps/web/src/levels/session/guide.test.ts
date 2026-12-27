@@ -8,7 +8,7 @@ import { sessionControlDefinition } from '../../../../../packages/levels/src/ses
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition, SKILLS_INPUTS } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, trialCounts, wiredWell, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, trialCounts, wiredWell, withFilledBox, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { readTrials } from '../guide/trials';
 import { wiredTo } from '../../editor/session-canvas/harness/fixture';
@@ -292,6 +292,19 @@ it('“示例文字”填正做着的这一步认的那封；不用信的几步�
   expect([at('long-term-memory', 4, 'change'), at('long-term-memory', 5, 'run'), at('long-term-memory', 5, 'compare')]).toEqual([MEMORY_INPUTS.change, MEMORY_PROMPT, MEMORY_PROMPT]);
   // 写了认哪封信的步骤，填的都是那一封。
   for (const [guide] of LEVELS) for (const task of guide.tasks) for (const [index, step] of task.steps.entries()) { const known = step.trial?.letter ?? step.letter; if (known) expect(sampleLetter({ steps: task.steps.map(item => ({ step: item, done: false, hint: '', said: null, trouble: null })), at: index }), `${guide.levelId} ${task.title} ${step.id}`).toBe(known); }
+});
+
+it('演示里字已经填在框里：不再叫他点“示例文字”，直接说点哪个按钮；不是这一步的会话、不用信的步骤照旧', () => {
+  const step = (levelId: string, id: string) => LEVELS.find(([guide]) => guide.levelId === levelId)![0].tasks.flatMap(task => task.steps).find(item => item.id === id)!, run = (topic: string) => ({ topic, button: '开始运行' }), ready = '字已经填好了，直接点“开始运行”。';
+  // 每一关叫他用示例文字的步骤，填好以后都不再出现“点‘示例文字’”，都说直接点哪个。
+  for (const [guide] of LEVELS) for (const item of guide.tasks.flatMap(task => task.steps).filter(item => /示例文字/.test(item.text + item.hint) && item.trial?.topic === undefined && item.help?.does !== 'practice' && !(item.help && 'topic' in item.help))) {
+    const shown = withFilledBox(item, item.hint, run('any')); expect(shown.filled, `${guide.levelId} ${item.id}`).toBe(ready); expect(shown.text + shown.hint, `${guide.levelId} ${item.id}`).not.toContain('点“示例文字”');
+  }
+  expect(withFilledBox(step('skills-resources', 'trial'), step('skills-resources', 'trial').hint, run('any'))).toEqual({ text: '用这封信跑一次', hint: '', filled: ready });
+  // 第五关只存不跑的那一步，说的是那个按钮；选中的是别人的会话就不说。
+  const save = step('session-control', 'save-a'); expect(withFilledBox(save, save.hint, { topic: 'mailing', button: '先存着，不运行' })).toEqual({ text: save.text, hint: '', filled: '字已经填好了，直接点“先存着，不运行”。' });
+  expect(withFilledBox(save, save.hint, run('timetable'))).toEqual({ text: save.text, hint: save.hint, filled: null }); expect(withFilledBox(save, save.hint, null).filled).toBeNull();
+  const look = step('context-management', 'look'); expect(withFilledBox(look, look.hint, run('rain-night'))).toEqual({ text: look.text, hint: look.hint, filled: null });
 });
 
 it('要在新会话里跑的那封，跑过的会话里先不填：叫他新建会话的几步，和它前后要接线、要看的几步都是', () => {

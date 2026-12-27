@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import { compactionOptions, compactionOptionsOf, withCompactionOptions } from '../../../packages/authoring/src';
 import { COMPACTION_TRIALS, contextManagementDefinition, contextReference, CONTEXT_MODEL_CALLS, nextRainInput } from '../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../packages/levels/src/rain-night';
@@ -15,6 +15,8 @@ import { ContextPanel, TrialsDialog } from '../src/levels/session/ContextPanel';
 import { sameCompactionOptions, trialColumns, trialKey } from '../src/levels/session/trial-columns';
 import { nextStep, reaction } from '../src/levels/session/level-06/progress';
 import { levelSixPage, readNotices } from '../src/levels/session/level-06/page';
+import { runSentence } from '../src/levels/session/level-06/record';
+import type { RunStep } from '../src/levels/session/run-steps';
 import { levelSixGuide } from '../src/levels/session/level-06/tasks';
 import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
@@ -86,13 +88,15 @@ describe('跟着五个任务走', () => {
     await page.control.undoCompaction(); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options)); expect(reaction(at(3))).toBe('level-06/short-summary'); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[1]!.options)); expect(reaction(at(3))).toBe('level-06/compacted'); expect(nextStep(at(3))).toContain('用这份');
-    const trials = trialsWindow(page); const short = within(screen.getByRole('region', { name: '甲：尽量短' })), steady = within(screen.getByRole('region', { name: '乙：尽量稳' }));
+    const trials = trialsWindow(page); const short = within(screen.getByRole('region', { name: '设置 1：尽量短' })), steady = within(screen.getByRole('region', { name: '设置 2：尽量稳' }));
     expect(short.getByText(/阿桂要匿名/).textContent).toContain('丢了'); expect(steady.getByText(/阿桂要匿名/).textContent).not.toContain('丢了'); expect(steady.getByText(/补偿改成 5 天/).textContent).not.toContain('丢了');
+    // 哪条线最先断，不说答案，也不说“丢了”：这时还没读到线路记录。
+    expect(short.getByText(/最先断的是/).textContent).toBe('✗ 最先断的是哪条线，摘要里没写');
     // 要求清单第 7 条：下一份资料的地址。假线路的网页里没有地址，两份都丢了。
     expect(short.getAllByRole('listitem')).toHaveLength(7); expect(short.getByText(/下一份资料的地址/).textContent).toContain('丢了');
     fireEvent.click(steady.getByRole('button', { name: '用这份' })); expect(trials.onChoose).toHaveBeenCalledWith(expect.objectContaining({ summary: '稳的摘要' }));
     // 改了设置就是另一种，可以再试；原来那份结果不再算它的。
-    fireEvent.click(short.getByRole('checkbox', { name: '甲：尽量短：留下您说过的原话' })); fireEvent.click(short.getByRole('button', { name: '试一次' })); expect(trials.onTry).toHaveBeenCalledWith(0); expect(short.queryByRole('button', { name: '用这份' })).toBeNull(); cleanup();
+    fireEvent.click(short.getByRole('checkbox', { name: '设置 1：尽量短：留下您说过的原话' })); fireEvent.click(short.getByRole('button', { name: '试一次' })); expect(trials.onTry).toHaveBeenCalledWith(0); expect(short.queryByRole('button', { name: '用这份' })).toBeNull(); cleanup();
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[1]!.compactionId);
 
     expect(nextStep(at(4, { wiringDone: false }))).toContain('检查用量'); expect(nextStep(at(4))).toContain('重读一遍');
@@ -100,7 +104,7 @@ describe('跟着五个任务走', () => {
     // 重读：读到第 8 份过了阈值，她自己压缩了一次，接着把十三份读完。
     await run(4); expect(page.run()!.status).toBe('completed'); expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic')).toHaveLength(1); expect(nextStep(at(4))).toContain('十三份都读完了');
     const after = panel(page, 4); expect(stairs().filter(text => text.includes('压缩：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^压缩：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
-    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(levelSixGuide.tasks[3]!.steps.at(-1)!.hintNow!(guideNow(page, 4))).toBe('那次读到第 9 份放不下，停了。这次读到第 8 份快满，她自己压缩了一次，十三份都读完了。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
+    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(after.text()).toContain('用到 9,600 token（窗口的 80%）就先压缩，这条线叫阈值。'); expect(levelSixGuide.tasks[3]!.steps.at(-1)!.hintNow!(guideNow(page, 4))).toBe('那次读到第 9 份放不下，停了。这次读到第 8 份快满，她自己压缩了一次，十三份都读完了。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4), id).toBe(false);
     expect(nextStep(at(5))).toContain('一个字都不改');
     // 评测结果最优先。
@@ -140,11 +144,11 @@ describe('跟着五个任务走', () => {
     // “检查用量”还没接的时候停了：该做的是接线，不叫人去调它的阈值。
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4, 3), id).toBe(false);
   }, 120_000);
-  it('挑了甲：压缩完摘要里没有下一份的地址，接不上，插一步“换一份留得多的设置”；示例文字替她补上地址', async () => {
+  it('挑了设置 1：压缩完摘要里没有下一份的地址，接不上，插一步“换一份留得多的设置”；示例文字替她补上地址', async () => {
     const { page, run, compact } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一句话', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '只有一句的摘要', usage: { input: 11_000 } }, say('不知道下一份在哪，先停下', 900)]);
     await run(1); await run(1); await run(2); await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options));
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[0]!.compactionId);
-    // 甲不留原话：第一份的地址不在上下文里了，信里写着。
+    // 设置 1 不留原话：第一份的地址不在上下文里了，信里写着。
     expect(nextRainInput(4, page.archive())).toContain(`从第一份《${piece(1).title}》 ${piece(1).url} 起`);
     await page.runTask(await page.configure(withCompactionOptions(solution(4), COMPACTION_TRIALS[0]!.options), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('completed');
     expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`从第 9 份《${piece(9).title}》 ${piece(9).url} 接着读`);
@@ -162,6 +166,13 @@ it('运行失败的原因都是中文；模型服务自己的说明照用，不�
   expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')], { toolCalls: 16 }).reason).toBe('这次运行用工具的次数到上限了，每次运行最多 16 次。'); expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')]).reason).toBe('这次运行用工具的次数到上限了。');
   expect(runFailure([item('CREDENTIAL_INVALID', '服务拒绝了密钥，请检查 API key。')]).reason).toBe('服务拒绝了密钥，请检查 API key。');
   for (const value of [runFailure([item('STEP_LIMIT', 'The run exhausted its node activation budget.')]), runFailure([])]) expect(value.reason + value.next).not.toMatch(/[A-Za-z]{3}/);
+});
+it('压缩前的数比窗口还大，那几行底下说清为什么：刚读回来的那一份还没递给她，也算在里面', () => {
+  const call = (number: number, tokens: number, index?: number): RunStep => ({ kind: 'call', callId: `c${number}`, number, tokens, estimated: false, over: false, readUrls: index ? [piece(index).url] : [], parts: {} }), tidy = (before: number, after: number): RunStep => ({ kind: 'compaction', callId: 'k', before, after, readUrls: [] });
+  const said = (...steps: RunStep[]) => runSentence({} as SessionArchive, steps);
+  expect(said(call(1, 9_526, 6), call(2, 10_859, 7), tidy(12_095, 1_930), call(3, 2_034, 8))).toBe('这次读到第 8 份压缩了一次，读完了 3 份。第 2 次过了阈值，所以先压缩。压缩前约 12,095，连刚读回来、还没递给她的那一份也算在里面。');
+  // 不比前一次多，或者一开头就压缩的，没什么要解释。
+  expect(said(call(1, 9_700, 1), tidy(9_600, 1_900), call(2, 2_000))).toBe('这次读到第 1 份压缩了一次，读完了 1 份。'); expect(said(tidy(12_095, 1_930), call(1, 2_034, 8))).toBe('这次读到第 8 份压缩了一次，读完了 1 份。');
 });
 it('公告：格式对就排成公告，不对就说哪里不对；笔记和提纲不算作品', async () => {
   const work = (raw: string) => ({ runId: 'r', raw, role: 'notice', session: { name: '暴雨夜' }, report: { createdAt: '2026-01-01T00:00:00.000Z' } }) as unknown as Parameters<typeof NoticeView>[0]['value'];

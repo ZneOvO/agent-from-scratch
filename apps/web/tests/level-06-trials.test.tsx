@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第六关任务 3“试两种设置”：改过的、试过的关掉窗口都还在；甲改了再试还是甲；撤销了才清。真的页面和后端，假的模型。
+// 第六关任务 3“试两种设置”：改过的、试过的关掉窗口都还在；设置 1 改了再试还是它；撤销了才清。真的页面和后端，假的模型。
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -44,33 +44,39 @@ async function open(summaries: readonly string[], demo = false) {
   return { page, press, dialog, column, tried, steps, side: (name: string) => press(() => screen.getByRole('button', { name })), close: () => fireEvent.click(within(dialog()).getByRole('button', { name: '关闭' })), help: () => press(() => screen.getByRole('button', { name: '帮我做这一步' })), closed: () => expect(screen.queryByRole('dialog', { name: '试两种设置' })).toBeNull() };
 }
 
-it('没撤销就试甲，“撤销”不打勾；撤销以后重新试：改过的甲再试还是甲，关掉窗口再打开，设置和结果都在', async () => {
-  const { side, column, press, tried, steps, close, closed, page } = await open(['压过再压的', '甲第一份', '甲改过的一份', '乙的一份']);
+it('没撤销就试设置 1，“撤销”不打勾；撤销以后重新试：改过的设置 1 再试还是它，关掉窗口再打开，设置和结果都在', async () => {
+  const { side, column, press, tried, steps, close, closed, page } = await open(['压过再压的', '一的第一份', '一改过的一份', '二的一份']);
   await waitFor(() => expect(steps()).toEqual(['now', 'later', 'later', 'later', 'later']));
-  await side('试两种设置'); await press(() => column('甲').getByRole('button', { name: '试一次' })); await tried(1); await waitFor(() => expect(steps()[1]).toBe('done')); expect(steps()[0]).toBe('now'); close();
+  await side('试两种设置'); await press(() => column('设置 1').getByRole('button', { name: '试一次' })); await tried(1); await waitFor(() => expect(steps()[1]).toBe('done')); expect(steps()[0]).toBe('now'); close();
   // 撤销了：刚才那份压的不是同一段，不算了。
   await side('撤销'); await waitFor(() => expect(steps()).toEqual(['done', 'now', 'later', 'later', 'later']));
-  await side('试两种设置'); expect(column('甲').queryByRole('button', { name: '用这份' })).toBeNull(); await press(() => column('甲').getByRole('button', { name: '试一次' })); await tried(2); await waitFor(() => expect(steps().slice(0, 3)).toEqual(['done', 'done', 'now']));
-  // 甲改一改再试：还是甲，“再把乙试一次”不打勾。
-  fireEvent.change(column('甲').getByRole('textbox'), { target: { value: '只留时间和地点。' } }); expect(column('甲').queryByRole('button', { name: '用这份' })).toBeNull();
-  await press(() => column('甲').getByRole('button', { name: '试一次' })); await tried(3); await waitFor(() => expect(column('甲').getByText('甲改过的一份')).toBeTruthy()); expect(steps().slice(0, 3)).toEqual(['done', 'done', 'now']);
-  // 关掉再打开：改过的字、试出来的那份都在；乙改了还没试的也在。
-  fireEvent.click(column('乙').getByRole('checkbox')); close(); await side('试两种设置');
-  expect((column('甲').getByRole('textbox') as HTMLTextAreaElement).value).toBe('只留时间和地点。'); expect(column('甲').getByText('甲改过的一份')).toBeTruthy(); expect((column('乙').getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
-  await press(() => column('乙').getByRole('button', { name: '试一次' })); await tried(4); await waitFor(() => expect(steps().slice(0, 3)).toEqual(['done', 'done', 'done'])); expect(column('乙').getByText('乙的一份')).toBeTruthy();
-  // 选定甲，再撤销：两栏都回到原来写好的，也没有结果。
+  await side('试两种设置'); expect(column('设置 1').queryByRole('button', { name: '用这份' })).toBeNull(); await press(() => column('设置 1').getByRole('button', { name: '试一次' })); await tried(2); await waitFor(() => expect(steps().slice(0, 3)).toEqual(['done', 'done', 'now']));
+  // 设置 1 改一改再试：还是它，“再把设置 2 试一次”不打勾。
+  fireEvent.change(column('设置 1').getByRole('textbox'), { target: { value: '只留时间和地点。' } }); expect(column('设置 1').queryByRole('button', { name: '用这份' })).toBeNull();
+  await press(() => column('设置 1').getByRole('button', { name: '试一次' })); await tried(3); await waitFor(() => expect(column('设置 1').getByText('一改过的一份')).toBeTruthy()); expect(steps().slice(0, 3)).toEqual(['done', 'done', 'now']);
+  // 关掉再打开：改过的字、试出来的那份都在；设置 2 改了还没试的也在。
+  fireEvent.click(column('设置 2').getByRole('checkbox')); close(); await side('试两种设置');
+  expect((column('设置 1').getByRole('textbox') as HTMLTextAreaElement).value).toBe('只留时间和地点。'); expect(column('设置 1').getByText('一改过的一份')).toBeTruthy(); expect((column('设置 2').getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  await press(() => column('设置 2').getByRole('button', { name: '试一次' })); await tried(4); await waitFor(() => expect(steps().slice(0, 3)).toEqual(['done', 'done', 'done'])); expect(column('设置 2').getByText('二的一份')).toBeTruthy();
+  // 选定设置 1，再撤销：两栏都回到原来写好的，也没有结果。
   // 用了一份，窗口自己关；再打开，写着正在用哪份。
-  await press(() => column('甲').getByRole('button', { name: '用这份' })); await waitFor(() => expect(page.archive().context!.applied).toHaveLength(1)); await waitFor(closed); await side('试两种设置'); expect(column('甲').getByRole('button', { name: '正在用这份' })).toBeTruthy(); close(); await side('撤销'); await waitFor(() => expect(page.archive().context!.applied).toHaveLength(0)); await side('试两种设置');
-  expect((column('甲').getByRole('textbox') as HTMLTextAreaElement).value).toBe('用一句话概括上面的对话。'); expect((column('乙').getByRole('checkbox') as HTMLInputElement).checked).toBe(true); expect(screen.queryByRole('button', { name: '用这份' })).toBeNull();
+  await press(() => column('设置 1').getByRole('button', { name: '用这份' })); await waitFor(() => expect(page.archive().context!.applied).toHaveLength(1)); await waitFor(closed); await side('试两种设置'); expect(column('设置 1').getByRole('button', { name: '正在用这份' })).toBeTruthy(); close(); await side('撤销'); await waitFor(() => expect(page.archive().context!.applied).toHaveLength(0)); await side('试两种设置');
+  expect((column('设置 1').getByRole('textbox') as HTMLTextAreaElement).value).toBe('用一句话概括上面的对话。'); expect((column('设置 2').getByRole('checkbox') as HTMLInputElement).checked).toBe(true); expect(screen.queryByRole('button', { name: '用这份' })).toBeNull();
 }, 60_000);
 
-it('演示里一路替做：试甲、试乙、比一比，窗口都开着给他看；用了一份，窗口自己关，完成页接着出来', async () => {
-  const { help, column, tried, steps, close, closed } = await open(['甲的一份', '乙的一份'], true);
+it('“压缩还没接好”那条报错，接好以后自己收掉，不用再点一次压缩', async () => {
+  const { page } = await open([]), without = contextReference(sessionRoundReference(passedLevelFour(), 5), 1); await screen.findByRole('button', { name: '压缩' });
+  await act(async () => { await page.control.compact(await page.configure(without, { maxModelCalls: CONTEXT_MODEL_CALLS.default })).catch(() => undefined); }); await waitFor(() => expect(page.control.getSnapshot().errorFeedback?.code).toBe('SESSION_COMPACTION_UNWIRED'));
+  expect(screen.queryByRole('alert', { name: '会话操作反馈' })).toBeNull(); expect((screen.getByRole('button', { name: '压缩' }) as HTMLButtonElement).disabled).toBe(false);
+}, 60_000);
+
+it('演示里一路替做：两种各试一次、比一比，窗口都开着给他看；用了一份，窗口自己关，完成页接着出来', async () => {
+  const { help, column, tried, steps, close, closed } = await open(['一的一份', '二的一份'], true);
   await waitFor(() => expect(steps()[0]).toBe('now')); await help(); await waitFor(() => expect(steps()[1]).toBe('now')); closed();
-  await help(); await tried(1); await waitFor(() => expect(column('甲').getByText('甲的一份')).toBeTruthy()); await waitFor(() => expect(steps()[2]).toBe('now')); close();
-  await help(); await tried(2); await waitFor(() => expect(column('乙').getByText('乙的一份')).toBeTruthy()); expect(column('甲').getByText('甲的一份')).toBeTruthy(); await waitFor(() => expect(steps()[3]).toBe('now')); close();
+  await help(); await tried(1); await waitFor(() => expect(column('设置 1').getByText('一的一份')).toBeTruthy()); await waitFor(() => expect(steps()[2]).toBe('now')); close();
+  await help(); await tried(2); await waitFor(() => expect(column('设置 2').getByText('二的一份')).toBeTruthy()); expect(column('设置 1').getByText('一的一份')).toBeTruthy(); await waitFor(() => expect(steps()[3]).toBe('now')); close();
   // “比一比”：第一下打开给他看，还不打勾；关上以后，第二下才替他点“看完了”。
-  await help(); expect(column('甲').getAllByRole('listitem').length).toBeGreaterThan(5); expect(steps()[3]).toBe('now'); close(); await help(); closed(); await waitFor(() => expect(steps()[4]).toBe('now'));
+  await help(); expect(column('设置 1').getAllByRole('listitem').length).toBeGreaterThan(5); expect(steps()[3]).toBe('now'); close(); await help(); closed(); await waitFor(() => expect(steps()[4]).toBe('now'));
   await help(); await waitFor(() => expect(steps()).toEqual(['done', 'done', 'done', 'done', 'done'])); await waitFor(() => expect(document.querySelector('.task-done-dialog')).toBeTruthy()); closed();
 }, 60_000);
 

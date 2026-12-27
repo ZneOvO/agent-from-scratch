@@ -7,6 +7,7 @@ import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversar
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { roundPractised } from '../../../../../packages/levels/src/session-level';
+import { practiceTopic } from '../../../../../packages/levels/src/integrated-level';
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
@@ -369,6 +370,18 @@ export function sampleLetter(view: Pick<SessionGuideView, 'steps' | 'at'>): stri
   return view.steps.slice(0, view.at < 0 ? undefined : view.at + 1).map(({ step }) => letterOf(step)).findLast(letter => letter !== undefined) ?? null;
 }
 const letterOf = (step: SessionGuideStep): string | undefined => step.trial?.letter ?? step.letter ?? (step.help?.does === 'run' || step.help?.does === 'stop' ? step.help.letter : undefined);
+/** 演示里，框里已经替他填好了示例文字、还没跑。topic 是选中的那个会话的主题，button 是框底下要点的那个按钮。 */
+export interface FilledBox { readonly topic: string; readonly button: string }
+/**
+ * 字已经在框里了，就不再叫他点“示例文字”（第八轮走查）：把叫他点的那半句去掉，另外说一句直接点哪个按钮。
+ * 只管要用这段字的步骤，而且要在这一步要的那个会话上。别的步骤原样返回，filled 是 null。
+ */
+export function withFilledBox(step: SessionGuideStep, hint: string, box: FilledBox | null | undefined): { readonly text: string; readonly hint: string; readonly filled: string | null } {
+  const help = step.help?.does === 'calls' ? step.help.then : step.help, topic = help?.does === 'practice' ? practiceTopic(help.setId, help.half) : step.trial?.topic ?? (help && 'topic' in help ? help.topic : undefined);
+  const uses = !!step.trial || !!help && ['run', 'save', 'stop', 'practice'].includes(help.does);
+  if (!box || !uses || topic !== undefined && topic !== box.topic) return { text: step.text, hint, filled: null };
+  return { text: step.text.replace('点“示例文字”，', ''), hint: hint.replace(/[^。]*点“示例文字”[^。]*。|可以用示例文字。/g, ''), filled: `字已经填好了，直接点“${box.button}”。` };
+}
 /** 替做要新开一个会话的：步骤上写着“新建一个会话，用示例文字跑一次”。 */
 const opensNew = (help: SessionHelp | undefined): boolean => !!help && ('fresh' in help && !!help.fresh || help.does === 'calls' && opensNew(help.then));
 /** 这时填的示例，是要在新会话里跑的那封：跑过的会话里先不填，等新的建好再填。前面还没说到信的，看后面头一封。 */

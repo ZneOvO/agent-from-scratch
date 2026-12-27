@@ -44,3 +44,13 @@ test('第五关自己动手：“保存会话”拿在了外面，收进去接�
 
   await runA(page); await expect(step(page, '再在 A 上跑一次练习卷')).toHaveAttribute('data-state', 'done', { timeout: 120_000 }); expect(model.requests).toHaveLength(0);
 });
+
+test('新建会话、改名：窗口一打开就能打字，按回车就算“确定”（第八轮走查第 3 条）', async ({ page }) => {
+  await page.goto(`/?demo=${LEVEL}`); await expect(at(page).last()).toContainText('任务 1', { timeout: 60_000 }); const title = page.locator('.session-talk-head h3'), names = page.getByRole('navigation', { name: '会话名单' });
+  await button(page, '新建会话').click(); await expect(page.getByRole('dialog', { name: '新建会话' }).getByLabel('会话名称')).toBeFocused(); await page.keyboard.type('A 周老师'); await page.keyboard.press('Enter');
+  await expect(page.locator('dialog[open]')).toHaveCount(0); await expect(title).toHaveText('A 周老师'); await expect(names.getByRole('button', { name: /^A 周老师/ })).toHaveCount(1);
+  // 字已经在框里了，引导不再叫他点“示例文字”。
+  await expect(hint(page)).toContainText('字已经填好了，直接点“先存着，不运行”。');
+  // 改名接着原来的字往后写。
+  await button(page, '改名').click(); await expect(page.getByRole('dialog', { name: '会话改名' }).getByLabel('会话名称')).toBeFocused(); await page.keyboard.type('的信'); await page.keyboard.press('Enter'); await expect(title).toHaveText('A 周老师的信');
+});

@@ -18,7 +18,7 @@ export function nextStep(progress: SessionProgress): string | null {
   }
   if (round === 3) {
     if (trials(progress) >= 2) return '看看两份各丢了什么，挑一份，点“用这份”。';
-    return applied && applied.trigger !== 'trial' ? '到“会话”，在“上下文”里点“撤销”。' : '在“试两种设置”里，把甲和乙各试一次。';
+    return applied && applied.trigger !== 'trial' ? '到“会话”，在“上下文”里点“撤销”。' : '在“试两种设置”里，两种各试一次。';
   }
   if (round === 4) {
     if (!wiringDone) return '到“接线”，把“检查用量”接在每次叫她之前；超过了先压缩，再接着转。';

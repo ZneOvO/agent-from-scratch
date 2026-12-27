@@ -24,13 +24,15 @@ import type { SessionRoundScope } from './session-level';
 export const TEACHING_WINDOW_TOKENS = 12_000;
 /** 第 3 轮拿来比较的两种设置。学习者可以改了再试。 */
 export const COMPACTION_TRIALS: readonly { readonly title: string; readonly options: CompactionOptions }[] = Object.freeze([
-  { title: '甲：尽量短', options: { instructions: '用一句话概括上面的对话。', keepRecentTokens: 0, keepUserMessages: false } },
-  { title: '乙：尽量稳', options: { instructions: COMPACTION_INSTRUCTIONS, keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: true } },
+  { title: '设置 1：尽量短', options: { instructions: '用一句话概括上面的对话。', keepRecentTokens: 0, keepUserMessages: false } },
+  { title: '设置 2：尽量稳', options: { instructions: COMPACTION_INSTRUCTIONS, keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: true } },
 ]);
 /** 整理以后，站长的要求还在不在。只查关键词，不调用模型；查之前去掉空格。 */
-const CHECKLIST: readonly { readonly label: string; readonly words: RegExp }[] = [
+const CHECKLIST: readonly { readonly label: string; readonly words: RegExp; readonly gone?: string }[] = [
   { label: '写给普通客人看', words: /普通客人/ }, { label: '时间线 6 条', words: /6条|六条/ }, { label: '补偿改成 5 天', words: /5天|五天/ },
-  { label: '阿桂要匿名', words: /阿桂|匿名/ }, { label: '署名写站长', words: /站长/ }, { label: '最先断的是山脚线', words: /山脚线/ },
+  { label: '阿桂要匿名', words: /阿桂|匿名/ }, { label: '署名写站长', words: /站长/ }, 
+  // 只问哪条线，不把答案说出来：任务 3 时他读到的日志还写着码头线。也不说“丢了”：线路记录还没读，本来就没有。
+  { label: '最先断的是哪条线', words: /山脚线/, gone: '，摘要里没写' },
 ];
 /** 要求清单的第 7 条。前 6 条是站长的要求；这一条看她还接不接得上：下一份没读过的资料，地址还在不在。 */
 export const NEXT_PIECE_REQUIREMENT = '下一份资料的地址';
@@ -38,9 +40,9 @@ export const NEXT_PIECE_REQUIREMENT = '下一份资料的地址';
  * next：该读的下一份。给了就多查第 7 条：这些消息里有没有它的地址；十三份都读过了（null）就算在。
  * 不给只查前 6 条：交付时用，第 7 条和交付无关。
  */
-export function keptRequirements(messages: readonly Message[], next?: RainNightPiece | null): { label: string; kept: boolean }[] {
+export function keptRequirements(messages: readonly Message[], next?: RainNightPiece | null): { label: string; kept: boolean; /** 没有的时候后面写什么。不写就是“（丢了）”。 */ gone?: string }[] {
   const text = messages.map(message => message.content ?? '').join('\n').replace(/\s+/g, '');
-  return [...CHECKLIST.map(({ label, words }) => ({ label, kept: words.test(text) })), ...next === undefined ? [] : [{ label: NEXT_PIECE_REQUIREMENT, kept: next === null || text.includes(next.url) }]];
+  return [...CHECKLIST.map(({ label, words, gone }) => ({ label, kept: words.test(text), ...gone ? { gone } : {} })), ...next === undefined ? [] : [{ label: NEXT_PIECE_REQUIREMENT, kept: next === null || text.includes(next.url) }]];
 }
 
 const FIRST_PIECE = RAIN_NIGHT_PIECES[0]!;
