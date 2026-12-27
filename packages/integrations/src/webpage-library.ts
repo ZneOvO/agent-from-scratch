@@ -47,14 +47,46 @@ export function createSnapshotWebpageSource(library: WebpageLibrary): WebpageSou
   };
 }
 
+/** 过这么久还没拿到，就另发一次；一共最多发几次。加起来要在工具的 30 秒以内。 */
+export const LIBRARY_RETRY_MS = 3_000, LIBRARY_TRIES = 7;
+/** 请求没发成功（比如断线）时，隔这么久再发。 */
+const RECONNECT_MS = 1_000;
+/** 不用再试的错，比如服务器明确说没有这个文件。 */
+class Final extends Error {}
+
+/**
+ * 同一个文件，卡住了就再要一次，谁先到用谁。
+ * 从用户的网络到静态网站，连接有时会一动不动，干等到工具超时也不会好，重新要一次多半马上就有。
+ * 原来那次不取消：也许只是慢。文件是静态的，多要几次没有副作用。
+ */
+function hedged<T>(signal: AbortSignal, request: (again: boolean, signal: AbortSignal) => Promise<T>): Promise<T> {
+  const rest = new AbortController(), either = AbortSignal.any([signal, rest.signal]);
+  let timer: ReturnType<typeof setTimeout> | undefined, tries = 0, running = 0;
+  return new Promise<T>((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true, signal: rest.signal });
+    const start = () => {
+      const again = tries++ > 0; running++;
+      if (tries < LIBRARY_TRIES) timer = setTimeout(start, LIBRARY_RETRY_MS);
+      request(again, either).then(resolve, (error: unknown) => {
+        running--;
+        if (either.aborted || error instanceof Final) reject(error);
+        else if (!running && tries >= LIBRARY_TRIES) reject(error);
+        else if (!running) { clearTimeout(timer); timer = setTimeout(start, RECONNECT_MS); }
+      });
+    };
+    start();
+  }).finally(() => { clearTimeout(timer); rest.abort(); });
+}
+
 /** 从一个目录读快照：先读 index.json，再按里面登记的文件名读。目录通常是同站的静态文件。 */
 export function createHttpWebpageLibrary(baseUrl: string, fetchImpl: (input: string, init: RequestInit) => Promise<Response> = (input, init) => fetch(input, init)): WebpageLibrary {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  const load = async (file: string, signal: AbortSignal): Promise<unknown> => {
-    const response = await fetchImpl(`${base}${file}`, { signal, credentials: 'omit' });
-    if (!response.ok) throw new Error('Webpage library file is unavailable.');
+  // 再要的那几次绕开缓存：同一个地址，浏览器会让后一次排在卡住的那次后面。
+  const load = (file: string, signal: AbortSignal): Promise<unknown> => hedged(signal, async (again, either) => {
+    const response = await fetchImpl(`${base}${file}`, { signal: either, credentials: 'omit', ...(again ? { cache: 'no-store' as const } : {}) });
+    if (!response.ok) throw new Final('Webpage library file is unavailable.');
     return response.json();
-  };
+  });
   let index: Promise<Map<string, string>> | undefined;
   return async (url, signal) => {
     // 索引只读一次。读失败不留缓存，下一次调用会重读。

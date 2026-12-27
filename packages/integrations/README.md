@@ -174,6 +174,7 @@
 ### 课程网页库（`src/webpage-library.ts`）
 
 - 快照文件放在 `apps/web/public/webpage-library/`：一个 `index.json` 登记网址和文件名，每个网址一个 JSON 文件。课程用到哪些网址，列在 `packages/levels/src/course-webpages.ts`。
+- 取文件时，3 秒没拿到就另发一次，最多 7 次，谁先到用谁；线断了隔 1 秒再发。连接有时会卡住不动，干等只会等到工具超时（30 秒）。服务器明确说没有这个文件，就不再试。
 - 生成真实网页的快照：`corepack pnpm webpage-library:build`。它联网读取列表里的每个网页，用 jsdom 和 Readability 提取正文（`node/webpage.ts`）。全部成功才写文件。前五关换成驿站主线以后，列表是空的，现在没有真实网页的快照；以后再加真实网页时，要在能访问那些站点的机器上运行。
 - 生成虚构资料的快照：`corepack pnpm exec tsx scripts/build-original-webpages.ts`，不联网。原文在 `packages/levels/materials/`，网址用保留域名 `.example`。现在有第六关的三份和驿站资料柜的五份（第 3–5 关读）。
 - 两个脚本写同一个目录，但各管各的：只删改自己那一类快照，另一类一个字节都不动，索引合在一起。目录里有认不出的快照，或者两类重名，就什么都不写。
