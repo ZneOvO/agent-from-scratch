@@ -2,7 +2,7 @@
 // 演示里“帮我做这一步”真的做给他看，不光打勾（第九轮走查第五节）：第九、十关的“预演”一件一件替他选上，第十一关替他点开一份记录。
 // 页面用真的本地后端和真的存储，不调用模型；第十一关的评测记录是摆好的一块板。第十一关的“预演”见 level-11-walk-9.test.tsx。
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELIVERY_SET_IDS, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
 import type { AnniversaryRound, JsonObject, SolutionSpec } from '@agent-learning/contracts';
