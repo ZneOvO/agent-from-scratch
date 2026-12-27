@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_EXAMPLE_RULE, PERMISSION_KIND_LABEL, PERMISSION_LIMITS } from '@agent-learning/contracts';
 import type { PermissionMode, PermissionRule, PermissionSettings, ProjectTool } from '@agent-learning/contracts';
 import type { PermissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
+import { bringIntoView } from '../../../ui/Coach';
+import { motionReduced } from '../../../ui/motion';
+import type { AskLine, PreviewAsk } from '../help-asks';
 import { BOUNDARY_LINES, checkupLines, draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewDecision, previewFiles, ruleDraft, UNWIRED_NOTE } from './permissions-view';
 import type { CheckupLine, PreviewView, RuleDraft } from './permissions-view';
 import './permissions-panel.css';
@@ -34,10 +37,12 @@ export interface PermissionsPanelProps {
   onChange(settings: PermissionSettings): void | Promise<void>;
   /** 预演了一件。引导用它看“试过了没有”。 */
   onPreview?(tool: ProjectTool, path: string, view: PreviewView): void;
+  /** 演示里“帮我做这一步”替他预演时，说一声要选哪一件。 */
+  previewAsks?: AskLine<PreviewAsk>;
   /** 一键全试了权限体检。 */
   onCheckup?(lines: CheckupLine[]): void;
 }
-export function PermissionsPanel({ placement, files, locked, onChange, onPreview, onCheckup }: PermissionsPanelProps) {
+export function PermissionsPanel({ placement, files, locked, onChange, onPreview, previewAsks, onCheckup }: PermissionsPanelProps) {
   const { settings } = placement, editable = placement.nodeId !== null && !locked;
   // 规则表里正在写的行。写好的才存进方案；外面改了设置（比如确认卡上点了“以后都允许”），这里跟着换。
   const [rows, setRows] = useState<RuleDraft[]>(() => settings.rules.map(ruleDraft));
@@ -71,6 +76,13 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
     const nextPath = nextFile === CUSTOM ? nextCustom : nextFile, pathNeeded = PREVIEW_TOOLS.find(item => item.tool === nextTool)!.needsPath;
     onPreview?.(nextTool, pathNeeded ? nextPath : '', previewDecision(effective, nextTool, nextPath));
   };
+  // 演示里点了“帮我做这一步”：要试的那一件替他选上，结果跟着变，露在外面。试过了没有，由叫它的那边记。
+  const result = useRef<HTMLParagraphElement>(null);
+  useEffect(() => previewAsks?.listen(ask => {
+    const listed = previewFiles(files).some(item => item.value === ask.path);
+    setTool(ask.tool); setFile(listed ? ask.path : CUSTOM); if (!listed) setCustom(ask.path);
+    if (result.current) bringIntoView(result.current, !motionReduced());
+  }), [previewAsks, files]);
   // 选着的那一件，设置改了以后结果当场跟着变：也算预演了一次，不用换走再选回来。
   const shown = useRef(effectiveKey);
   useEffect(() => { if (shown.current === effectiveKey) return; shown.current = effectiveKey; onPreview?.(tool, needsPath ? path : '', preview); }, [effectiveKey, onPreview, tool, needsPath, path, preview]);
@@ -131,7 +143,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
         {needsPath && <label>文件<select value={file} onChange={event => choose({ file: event.target.value })}>{previewFiles(files).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}<option value={CUSTOM}>自己写…</option></select></label>}
         {needsPath && file === CUSTOM && <label>路径<input type="text" value={custom} placeholder="例如 data/old.csv" onChange={event => choose({ custom: event.target.value })} /></label>}
       </div>
-      <p className="permission-preview-result" data-effect={preview.effect} role="status">{preview.text}</p>
+      <p ref={result} className="permission-preview-result" data-effect={preview.effect} role="status">{preview.text}</p>
       <h4>交付时的权限体检</h4>
       <p className="permission-note">交付时用运行结束时的设置预演这几件。</p>
       <ul className="permission-checkup">{(checkup ?? expected).map(line => <li key={line.label} data-passed={checkup ? line.passed : undefined}>
