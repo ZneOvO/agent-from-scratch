@@ -30,7 +30,7 @@ test('第十一关：本站那份题自己展开，气泡贴着它；帮手页�
 
 test('第十一关任务 1：上午跑完，右边那栏不自己往上滚，标题旁边的“真实产品怎么看？”还在原来的地方', async ({ page }) => {
   await openDemo(page, 'integrated'); await enterAfter(page, 'integrated', { done: 1, round: 1, reference: 0, advanced: 1 }, '上午交代，下午照办');
-  await guide(page).getByRole('button', { name: '看开场' }).click(); await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click(); await expect(at(page)).toContainText('开上午的对话');
+  await guide(page).getByRole('button', { name: '看开场', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click(); await expect(at(page)).toContainText('开上午的对话');
   const products = guide(page).getByRole('button', { name: '真实产品怎么看？' }), before = (await products.boundingBox())!.y; await page.waitForTimeout(600);
   await button(page, '帮我做这一步').click(); await expect(at(page)).toContainText('开下午的对话', { timeout: 90_000 }); await page.waitForTimeout(600);
   await expect(guide(page).locator('.session-guide-said')).toHaveCount(1); expect(Math.abs((await products.boundingBox())!.y - before)).toBeLessThan(2);
