@@ -4,7 +4,7 @@
 
 **天天在用 Agent 产品，却说不清它怎么运作？亲手搭一个就明白了。**
 
-### [▶ 免 Key 体验](https://agentstep.cn/?demo) · [正式闯关 →](https://agentstep.cn/?learn)
+### [打开 agentstep.cn →](https://agentstep.cn/)
 
 打开网页就能开始，建议用电脑浏览器。
 
@@ -26,7 +26,7 @@
 
 ## 适合谁
 
-- 天天在用 ChatGPT、Claude Code 这类产品，想弄懂它们怎么运作的人。
+- 天天在用 Codex、Claude Code 这类产品，想弄懂它们怎么运作的人。
 - 写程序，准备自己开发 Agent 的人。
 
 不用写代码，懂一点编程会更顺。
@@ -49,8 +49,8 @@
 
 ## 怎么开始
 
-1. **先体验。** 点[免 Key 体验](https://agentstep.cn/?demo)，十一关都能走。不想动手的步骤，可以点“帮我做这一步”。
-2. **再闯关。** 点[正式闯关](https://agentstep.cn/?learn)，填上自己的 API Key，换成真的模型。前几关体验时搭好的，可以带过来接着用。
+1. **先体验。** 打开[首页](https://agentstep.cn/)，点“免 Key 体验”，十一关都能走。不想动手的步骤，可以点“帮我做这一步”。
+2. **再闯关。** 回到首页点“正式闯关”，填上自己的 API Key，换成真的模型。前几关体验时搭好的，可以带过来接着用。
 
 正式闯关要用支持工具调用的模型。DeepSeek 和 Command Code 用真实的 Key 试过；Kimi、阿里云百炼、OpenAI 等也能选，但还没有用真实的 Key 试过。
 
@@ -80,10 +80,9 @@ corepack pnpm dev
 
 然后打开 `http://127.0.0.1:5173`。
 
-## 反馈和参与
+## 反馈
 
-- 遇到问题或者有想法，到 [Issues](https://github.com/ZneOvO/agent-from-scratch/issues) 里说。
-- 想改代码，从[开发说明](docs/development.md)读起。
+这是一个个人项目。遇到问题或者有想法，到 [Issues](https://github.com/ZneOvO/agent-from-scratch/issues) 里说。
 
 ## 许可
 
