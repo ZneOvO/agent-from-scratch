@@ -7,6 +7,7 @@ import type { StaffId } from '../src/story/employees';
 import { cleanName, createStaffStore } from '../src/story/staff';
 import { REACTION_KEYS, SCENE_KEYS, chatFor, reactionFor, sceneFor } from '../src/story/lines';
 import type { ReactionKey } from '../src/story/lines';
+import { preloadStaff } from '../src/story/preload';
 
 const named = (id: StaffId, name = '') => employeeFor({ id, name });
 
@@ -84,4 +85,14 @@ it('四位员工各有 8 句闲聊，没有一句相同；不连着说同一句'
 it('不认识的键不会被当成台词念出来', () => {
   expect(reactionFor('模型说：我是真的回复' as ReactionKey, named('dragon'))).toBeNull();
   expect(reactionFor('toString' as ReactionKey, named('dragon'))).toBeNull();
+});
+
+it('提前下载选人窗口的图：先要每人的第 1 帧，到了再要其余的；默认那位在说话', async () => {
+  const asked: { src: string; onload(): void }[] = [], names = () => asked.map(image => image.src.split('/').at(-1)!.replace('.webp', ''));
+  vi.stubGlobal('Image', class { src = ''; onload = () => {}; constructor() { asked.push(this); } });
+  preloadStaff(false); expect(names()).toEqual(['whale-talk-1', 'dragon-idle-1', 'cat-idle-1', 'reader-idle-1']);
+  asked.forEach(image => image.onload()); await vi.waitFor(() => expect(asked).toHaveLength(16)); expect(new Set(names()).size).toBe(16);
+  // 选好人了就停下；减少动态效果时只用得到第 1 帧。
+  for (const start of [() => preloadStaff(false)(), () => { preloadStaff(true); }]) { asked.length = 0; start(); asked.forEach(image => image.onload()); await new Promise(done => setTimeout(done, 5)); expect(asked).toHaveLength(4); }
+  vi.unstubAllGlobals();
 });

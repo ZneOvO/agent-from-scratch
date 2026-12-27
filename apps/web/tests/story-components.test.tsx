@@ -103,11 +103,23 @@ it('有动态帧就循环播放；减少动态效果时只加载并显示第 1 �
   const employee = { ...employeeFor({ id: 'whale', name: '' }), frames: { idle: 1, work: 3 } };
   const ui = render(<EmployeePortrait employee={employee} state="work" still={false} />);
   const current = () => ui.container.querySelector('img[data-current=true]')?.getAttribute('src')?.match(/work-\d/)?.[0];
+  for (const number of [1, 2, 3]) fireEvent.load(ui.container.querySelector(`img[src$="work-${number}.webp"]`)!);
   const played = Array.from({ length: 4 }, () => { const now = current(); act(() => { vi.advanceTimersByTime(260); }); return now; });
   expect(played).toEqual(['work-1', 'work-2', 'work-3', 'work-1']);
   ui.rerender(<EmployeePortrait employee={employee} state="work" still />);
   expect(ui.container.querySelectorAll('img')).toHaveLength(1);
   act(() => { vi.advanceTimersByTime(1000); }); expect(current()).toBe('work-1');
+});
+it('头一次出现、网又慢：先放剪影，再放到了的那一张，到齐了才动，中间不会空着', () => {
+  vi.useFakeTimers();
+  const ui = render(<EmployeePortrait employee={employeeFor({ id: 'cat', name: '' })} state="idle" still={false} />), box = ui.container;
+  const shown = () => box.querySelector('.employee-silhouette') ? '剪影' : box.querySelector('img[data-current=true]')?.getAttribute('src')?.match(/idle-\d/)?.[0], load = (number: number) => fireEvent.load(box.querySelector(`img[src$="idle-${number}.webp"]`)!);
+  const later = () => Array.from({ length: 5 }, () => { act(() => { vi.advanceTimersByTime(260); }); return shown(); });
+  // 先只要第 1 帧。
+  expect(box.querySelectorAll('img')).toHaveLength(1); expect(new Set(later())).toEqual(new Set(['剪影']));
+  load(1); expect(box.querySelectorAll('img')).toHaveLength(4); expect(new Set(later())).toEqual(new Set(['idle-1']));
+  load(3); load(2); expect(new Set(later())).toEqual(new Set(['idle-1']));
+  load(4); expect(new Set(later())).toEqual(new Set(['idle-1', 'idle-2', 'idle-3', 'idle-4']));
 });
 it('换动作时，新图到齐以前先放着原来的，不会空着', () => {
   const employee = { ...employeeFor({ id: 'whale', name: '' }), frames: { idle: 1, work: 2 } }, at = (state: EmployeeState) => <EmployeePortrait employee={employee} state={state} still={false} />;

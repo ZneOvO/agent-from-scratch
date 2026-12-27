@@ -4,6 +4,7 @@ import { playExit } from '../ui/motion';
 import { EmployeePortrait, useStill } from './EmployeePortrait';
 import { StoryDialog } from './StoryDialog';
 import { DEFAULT_STAFF, allEmployees, employeeFor } from './employees';
+import { preloadStaff } from './preload';
 import { NAME_LIMIT, cleanName, useStaff, useStaffStore } from './staff';
 
 interface Props {
@@ -55,6 +56,8 @@ const RING_MS = 800;
 /** 第一关用：第一次接通模型，就有人打来应聘。先不选也行，`ring` 随时再接。`hire` 给演示的“帮我做这一步”用：直接选第一位，用默认名字，自我介绍照常放。 */
 export function useArrival({ model, ready }: { model: string | null; ready: boolean }): { open: boolean; ring(): void; hire(): void; dialog: ReactNode } {
   const store = useStaffStore(), staff = useStaff(), [shown, setShown] = useState<'picker' | 'intro' | null>(null), [rung, setRung] = useState(false), open = shown !== null;
+  const vacant = !staff, still = useStill();
+  useEffect(() => vacant ? preloadStaff(still) : undefined, [vacant, still]);
   const due = !staff && !rung && !open && ready && model !== null;
   useEffect(() => {
     if (!due) return;
