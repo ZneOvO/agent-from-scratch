@@ -98,7 +98,7 @@ test('两个标签页：一个在运行时另一个只能等，运行的那个�
   await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 寄信', 'mailing'); await useExample(page, '当前任务');
   model.hold(); const count = model.requests.length;
   await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBe(count + 1);
-  const other = await context.newPage(); await other.goto('/');
+  const other = await context.newPage(); await other.goto('/?learn');
   await expect(other.getByText('另一个标签页正在运行第五关的任务')).toBeVisible();
   await tab(other, '会话'); await expect(button(other, '新建会话')).toBeDisabled(); await expect(running(other)).toBeDisabled(); await expect(button(other, '开始运行')).toHaveCount(0);
   // 还在跑，不说“这次没跑完”。
