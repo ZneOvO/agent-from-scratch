@@ -5,7 +5,7 @@ import { createFetchTransport } from '../src/fetch-transport';
 import { wireFetch } from '../testing';
 import { buildWebpageLibrary, snapshotFileName } from '../node/library-build';
 import { createHost } from '../src/host';
-import { createHttpWebpageLibrary, createSnapshotWebpageSource, snapshotKey, WebpageSnapshotSchema, type WebpageLibrary, type WebpageSnapshot } from '../src/webpage-library';
+import { LIBRARY_RETRY_MS, LIBRARY_TRIES, createHttpWebpageLibrary, createSnapshotWebpageSource, snapshotKey, WebpageSnapshotSchema, type WebpageLibrary, type WebpageSnapshot } from '../src/webpage-library';
 import { ARTICLE_HTML, harness, toolBinding, toolInvocation, wire } from './fixtures';
 
 const PAGE = 'https://docs.example.org/3/tutorial/introduction.html';
@@ -87,6 +87,39 @@ describe('course webpage library', () => {
     await library(snapshotKey(PAGE), signal);
     expect(fetchImpl.mock.calls.map(call => call[0])).toEqual(['/library/index.json', '/library/tutorial-introduction.json', '/library/tutorial-introduction.json']);
     expect(fetchImpl.mock.calls.every(call => call[1].credentials === 'omit')).toBe(true);
+  });
+  it('asks again when a file stalls, uses whichever answer comes first and drops the rest', async () => {
+    vi.useFakeTimers();
+    try {
+      const { index, files } = await builtLibrary(), calls: { url: string; cache: RequestCache | undefined; signal: AbortSignal }[] = [];
+      const library = createHttpWebpageLibrary('/library/', async (url, init) => {
+        calls.push({ url, cache: init.cache, signal: init.signal! });
+        // 目录的头两次一动不动。
+        if (url.endsWith('index.json')) return calls.length <= 2 ? new Promise<Response>(() => {}) : Response.json(index);
+        return Response.json(files.get('tutorial-introduction.json'));
+      });
+      const page = library(PAGE, new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(LIBRARY_RETRY_MS - 1); expect(calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1); expect(calls).toHaveLength(2); expect(calls[0]!.signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(LIBRARY_RETRY_MS); expect(await page).toMatchObject({ url: PAGE });
+      expect(calls.map(call => call.cache)).toEqual([undefined, 'no-store', 'no-store', undefined]); expect(calls[0]!.signal.aborted).toBe(true);
+      // 拿到以后不再发。
+      await vi.advanceTimersByTimeAsync(60_000); expect(calls).toHaveLength(4);
+    } finally { vi.useRealTimers(); }
+  });
+  it('gives up after the last try, at once on a missing file, and stops when the call is cancelled', async () => {
+    vi.useFakeTimers();
+    try {
+      const open = (answer: () => Promise<Response>) => { const fetchImpl = vi.fn(answer), controller = new AbortController(), result = createHttpWebpageLibrary('/library/', fetchImpl)(PAGE, controller.signal).then(() => '拿到了', (error: unknown) => (error as Error).message); return { fetchImpl, controller, result }; };
+      const offline = open(async () => { throw new TypeError('Failed to fetch'); }); await vi.advanceTimersByTimeAsync(10_000);
+      expect(await offline.result).toBe('Failed to fetch'); expect(offline.fetchImpl).toHaveBeenCalledTimes(LIBRARY_TRIES);
+      const missing = open(async () => new Response('missing', { status: 404 }));
+      expect(await missing.result).toBe('Webpage library file is unavailable.'); expect(missing.fetchImpl).toHaveBeenCalledTimes(1);
+      const stopped = open(() => new Promise<Response>(() => {})); await vi.advanceTimersByTimeAsync(LIBRARY_RETRY_MS); stopped.controller.abort(new Error('停止'));
+      expect(await stopped.result).toBe('停止'); await vi.advanceTimersByTimeAsync(60_000); expect(stopped.fetchImpl).toHaveBeenCalledTimes(2);
+      // 最后一次也要留出时间，工具最多等 30 秒。
+      expect(LIBRARY_RETRY_MS * (LIBRARY_TRIES - 1)).toBeLessThan(INITIAL_LEVEL_LIMITS['call-tools'].toolTimeoutMs - 5_000);
+    } finally { vi.useRealTimers(); }
   });
   it('retries the index after a failed read instead of remembering the failure', async () => {
     const { index, files } = await builtLibrary(), signal = new AbortController().signal; let attempts = 0;
