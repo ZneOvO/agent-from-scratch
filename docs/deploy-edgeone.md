@@ -6,7 +6,7 @@
 
 ### 1. 准备 GitHub
 
-确认要发布的改动已经合入 [ZneOvO/agent-from-scratch 的 main](https://github.com/ZneOvO/agent-from-scratch/tree/main)，尤其是根目录的 [`.nvmrc`](../.nvmrc)、[`edgeone.json`](../edgeone.json) 和首页。Makers 只能读取 GitHub 上的提交。本地的 `dist/`、`.env` 和测试记录无需上传。
+确认要发布的改动已经合入 [ZneOvO/agent-from-scratch 的 main](https://github.com/ZneOvO/agent-from-scratch/tree/main)，尤其是 [`edgeone.json`](../edgeone.json)、[构建脚本](../scripts/edgeone-pnpm.sh) 和首页。Makers 只能读取 GitHub 上的提交。本地的 `dist/`、`.env` 和测试记录无需上传。
 
 ### 2. 从同一个仓库导入两个项目
 
@@ -24,7 +24,7 @@
 
 两个项目都选「全球可用区（不含中国大陆）」。按[腾讯云的加速区域规则](https://cloud.tencent.com/document/product/1552/127403)，这个区域绑定自定义域名时不要求 ICP 备案。中国大陆访客使用自定义域名，平台默认的预览链接有时效。
 
-- [构建环境](https://cloud.tencent.com/document/product/1552/127392)读取 `.nvmrc` 选择 Node 24.19.0。通过 Corepack 使用 `package.json` 锁定的 pnpm 11.19.0。
+- [构建环境](https://cloud.tencent.com/document/product/1552/127392)先用平台预装的 Node 24.18.0 启动 npm，再由构建脚本按 `package.json` 指定的 Node 24.19.0 和 pnpm 11.19.0 安装依赖、执行构建。保留本地的 `.node-version`。不要再给 Makers 添加指定 24.19.0 的 `.nvmrc`，否则平台会在执行安装命令前报版本切换失败。
 - 两个项目共用 [edgeone.json 的安装、构建命令和响应头](https://cloud.tencent.com/document/product/1552/127389)。一次构建生成两个目录，各项目只发布表中对应的一个。不要把整个 `dist`、仓库根目录或旧预览包当作输出目录。
 - 构建命令已设置 `VITE_SANDBOX_ORIGIN=https://sandbox.agentstep.cn`。不需要在项目里填写模型 Key、GitHub 令牌或腾讯云密钥。
 - 核对生产分支及输出目录再点击「开始部署」。两个项目均开启生产环境自动部署。开发分支是否自动预览可单独设置。
