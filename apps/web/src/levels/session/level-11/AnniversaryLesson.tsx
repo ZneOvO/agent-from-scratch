@@ -232,7 +232,7 @@ export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
   const blocked = now.rehearsing ? '正在彩排，彩排完再开始。' : host.running ? '正在跑一次练习，跑完再开始。' : host.locked && !now.busy ? '方案正在保存，或者教学窗口开着，等一下再开始。' : null;
   return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked} unrecorded={unrecordedCalls(now.round, host.archives, live)}
     {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩不记，也不算毕业。' } : {}}
-    onRead={() => host.look('history')}
+    onRead={() => host.look('history')} recordAsks={host.recordAsks}
     onStart={() => host.act(() => startEvaluation(host))}
     onStop={() => board.stopEvaluation()} />;
 }

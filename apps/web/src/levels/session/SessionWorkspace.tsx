@@ -102,7 +102,8 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { askPreview, UNATTENDED_PREVIEW } from './level-11/preview-ask';
+import { askLine, PREVIEW_STAY_MS, previewAsk } from './help-asks';
+import type { PreviewAsk } from './help-asks';
 import { advanceDue, advancedRound, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, trialCounts, trialRuns, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, withReaderCalls } from './help';
@@ -647,6 +648,17 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (taskDone && !guideProgress?.did) changeGuide(progress => progress.did ? progress : { ...progress, did: true }); }, [taskDone, guideProgress?.did, guideView?.number, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   /** 预演里选到了这一步要试的那一件，就记下来。这一步还要先改设置的，改好以后试的才算。 */
   const tryOut = (...keys: string[]) => { const due = keys.filter(key => guideStep?.tries?.includes(key) && (guideStep.done?.(guideNow!) ?? true) && !guideProgress?.tried?.includes(key)); if (due.length) changeGuide(progress => ({ ...progress, tried: [...new Set([...progress.tried ?? [], ...due])] })); };
+  // 演示里替他预演：步骤上写着的几件一件一件选过去，每件停一会儿，看得清结果再换下一件。换了页、换了步、离开这一关就停下。
+  const [asks] = useState(() => ({ preview: askLine<PreviewAsk>(), record: askLine<void>() }));
+  const stepKey = `${guideView?.number}:${guideStep?.id}`, [previewing, setPreviewing] = useState<{ readonly step: string; readonly left: readonly string[] } | null>(null);
+  useEffect(() => {
+    if (!previewing) return;
+    const [now, ...left] = previewing.left;
+    if (now === undefined || previewing.step !== stepKey || tab !== guideStep?.go || tutorialBlocked) { setPreviewing(null); return; }
+    asks.preview.ask(previewAsk(now)); tryOut(now);
+    const timer = setTimeout(() => setPreviewing({ ...previewing, left }), PREVIEW_STAY_MS);
+    return () => clearTimeout(timer);
+  }, [previewing, stepKey, tab, tutorialBlocked]);
   // ---- 第六关“试两种设置”：窗口开没开，两栏改过、还没试的设置，刚才试的是哪一栏。关掉窗口都还在；撤销、换到下一个任务才清。 ----
   const [trying, setTrying] = useState(false), [trialEdits, setTrialEdits] = useState<Readonly<Record<string, Readonly<Record<number, CompactionOptions>>>>>({});
   const trialScope = `${selectedId}:${guideProgress?.task ?? round}`, columns = useMemo(() => page.context && contextState ? trialColumns(page.context.trials, contextState.trials, triedNow, trialEdits[trialScope]) : [], [contextState, triedNow, trialEdits, trialScope]);
@@ -768,6 +780,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     },
     lockNow: (value: RoundLock) => lockBasis.current === lockKey(draftRef.current) ? value : { configurationFingerprint: '0'.repeat(64), model: modelOf(draftRef.current) || value.model },
     look: sight => { if (page.views?.[sight]) openView(sight); else look(sight); },
+    recordAsks: asks.record,
     go: value => setTab(value),
     act: work => action(work),
     open: async (name, topic) => {
@@ -878,13 +891,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         // 第五关“看每次递给她什么”：打开最近那一次的，关上就打勾。
         else if (help.sight === 'requests' && selected?.reports.length) { setTab('sessions'); setAsked(selected.reports.at(-1)!.runId); }
         // 要看的在“试两种设置”窗口里：第一下打开给他看，看完关上，第二下替他点“看完了”。
-        else if (guideStep?.bubble?.at === 'trials' && openedFor.current !== `${guideView?.number}:${guideStep.id}`) { openedFor.current = `${guideView?.number}:${guideStep.id}`; setTab('sessions'); setTrying(true); }
+        else if (guideStep?.bubble?.at === 'trials' && openedFor.current !== stepKey) { openedFor.current = stepKey; setTab('sessions'); setTrying(true); }
         else {
           // 第一下替您翻到那一页，第二下替您试、替您点“看完了”。
           const page = guideStep?.go ?? 'sessions', there = tab === page && (help.sight !== 'changes' || page !== 'project' || projectView === 'changes');
           if (!there) { setTab(page); if (page === 'project') setOpenChanges(value => help.sight === 'changes' ? value + 1 : value); }
-          // 第十一关真的替他在“预演”里选上那一件，表里看得到结果。
-          else if (guideStep?.tries) { if (lesson) askPreview(UNATTENDED_PREVIEW); tryOut(...guideStep.tries); }
+          // 真的替他在“预演”里一件一件选上，看得到结果。
+          else if (guideStep?.tries) setPreviewing({ step: stepKey, left: guideStep.tries });
+          // 第十一关“点开一份”：真的替他展开，展开了交付页会说看过了。
+          else if (lesson && help.sight === 'history') asks.record.ask();
           else look(help.sight);
         }
         return;
@@ -925,7 +940,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'evaluate': setTab('delivery'); if (lesson && anniversaryHost) { const host = anniversaryHost; action(() => lesson.evaluate(host)); } return;
     }
   }
-  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || !!asked || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog : locked || working > 0 || !!state.activeSession || !!dialog || !!asked || !!restoreAsk || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog || state.phase === 'loading' || /* 第十一关：上午、下午跑完还要判一两秒，判完才换到下一步，这时候再点就重跑了 */ !!boardNow?.judging.length, run: () => doHelp(helpFor) } : null;
+  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || !!asked || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog : locked || working > 0 || !!state.activeSession || !!dialog || !!asked || !!restoreAsk || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog || state.phase === 'loading' || /* 第十一关：上午、下午跑完还要判一两秒，判完才换到下一步，这时候再点就重跑了 */ !!boardNow?.judging.length || /* 正在一件一件替他预演 */ !!previewing, run: () => doHelp(helpFor) } : null;
   // 员工的反应：第九关还要知道任务做到哪、她是不是正在等您决定。
   const storySituation: SessionProgress = { ...situation, ...guideView && guideProgress ? { guide: { task: guideProgress.task, complete: guideView.complete, trials } } : {}, ...question ? { asking: true } : {} };
   const lookup = useMemo(() => sessionLookup(serviceNameAt(employee && 'endpoint' in employee ? employee.endpoint : ''), page), [employee && 'endpoint' in employee ? employee.endpoint : '', page]);
@@ -1118,8 +1133,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {tab === 'memory' && page.memory && <MemoryPanel key={`${locked}-${archives.reduce((sum, archive) => sum + archive.reports.length, 0)}`} store={memoryStoreFor(services)} workspaceId={state.workspaceId} locked={locked} sessionLabel={sessionLabel} onOpenSession={sessionId => action(async () => { await controller.select(sessionId); setTab('sessions'); }, true)} onChange={book => setNotes(book.entries)} />}
     {tab === 'project' && lesson && anniversaryHost && <lesson.Project host={anniversaryHost} refreshKey={`${projectKey}-${reportCount}`} />}
     {tab === 'project' && page.project && !lesson && <ProjectPanel store={projectStoreFor(services)} workspaceId={state.workspaceId} locked={locked} draft={projectDraft} runTests={projectTestsFor(services)} refreshKey={`${projectKey}-${reportCount}`} openChanges={openChanges} {...copies ? { copies } : {}} onView={setProjectView} onChange={project => setProjectNow(previous => ({ state: project, snapshots: previous?.snapshots ?? [] }))} />}
-    {tab === 'permissions' && page.project && <PermissionsPanel placement={permissionPlacement(exactSolution(draft))} files={previewable} /* 边打字边存，存的时候不锁：锁一下光标就没了 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} onChange={settings => save(d => { d.solution = withPermissionSettings(exactSolution(d), settings); })} onPreview={(tool, path) => tryOut(previewKey(tool, path))} />}
-    {tab === 'helpers' && page.helpers && (() => { const gate = permissionPlacement(exactSolution(draft)); return <HelpersPanel placement={rosterPlacement(exactSolution(draft))} her={gate.wired && !gate.invalid ? gate.settings : null} files={previewable} examples={page.helpers.examples[(guideProgress?.task ?? 1) - 1] ?? page.helpers.examples.at(-1) ?? []} {...page.helpers.sample ? { sample: page.helpers.sample } : {}} /* 点了保存，存的那一下不锁：锁一下，整页会跳一跳 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} edits={helperEdits} onEdit={setHelperEdits} onChange={roster => save(d => { d.solution = withRosterSettings(exactSolution(d), roster); })} onPreview={shown => { tryOut(previewKey(shown.tool, shown.path, { name: shown.card.name, ...shown.unattended ? { unattended: true } : {} })); }} {...lesson ? { unattendedSwitch: true, below: anniversaryHost ? <lesson.Helpers host={anniversaryHost} /> : null } : {}} />; })()}
+    {tab === 'permissions' && page.project && <PermissionsPanel placement={permissionPlacement(exactSolution(draft))} files={previewable} /* 边打字边存，存的时候不锁：锁一下光标就没了 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} onChange={settings => save(d => { d.solution = withPermissionSettings(exactSolution(d), settings); })} onPreview={(tool, path) => tryOut(previewKey(tool, path))} previewAsks={asks.preview} />}
+    {tab === 'helpers' && page.helpers && (() => { const gate = permissionPlacement(exactSolution(draft)); return <HelpersPanel placement={rosterPlacement(exactSolution(draft))} her={gate.wired && !gate.invalid ? gate.settings : null} files={previewable} examples={page.helpers.examples[(guideProgress?.task ?? 1) - 1] ?? page.helpers.examples.at(-1) ?? []} {...page.helpers.sample ? { sample: page.helpers.sample } : {}} /* 点了保存，存的那一下不锁：锁一下，整页会跳一跳 */ locked={!state.canEdit || tutorialBlocked || migrationBusy || !!boardNow?.busy} edits={helperEdits} onEdit={setHelperEdits} onChange={roster => save(d => { d.solution = withRosterSettings(exactSolution(d), roster); })} onPreview={shown => { tryOut(previewKey(shown.tool, shown.path, { name: shown.card.name, ...shown.unattended ? { unattended: true } : {} })); }} previewAsks={asks.preview} {...lesson ? { unattendedSwitch: true, below: anniversaryHost ? <lesson.Helpers host={anniversaryHost} /> : null } : {}} />; })()}
     {tab === 'questions' && lesson && anniversaryHost && <lesson.Questions host={anniversaryHost} />}
     {tab === 'sessions' && sessionsPage()}
     {tab === 'delivery' && lesson && anniversaryHost && <lesson.Delivery host={anniversaryHost} />}

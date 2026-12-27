@@ -15,7 +15,6 @@ import { delegateDeclaration } from '../level-10/SubagentsLesson';
 import { checksGreen, greenRehearsal, latestPractice, latestRehearsal } from './board';
 import { LEVEL_ELEVEN_QUESTIONS, LEVEL_ELEVEN_STAMPS, ROUND_COPY } from './copy';
 import { groupAllRight, runRef } from './lesson-view';
-import { UNATTENDED_PREVIEW } from './preview-ask';
 import { afternoonSaid, checksTrouble, morningSaid, rehearsalSaid } from './records';
 
 const HOME = ANNIVERSARY_SETS.home;
@@ -116,7 +115,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       learned: '没人在旁边，询问就是拒绝。要的事先允许，不该碰的先拒绝。',
       complete: now => now.round > 2 || (groupAllRight(now.solution ?? { agents: [] }) && !!greenRehearsal({ rehearsals: rehearsals(now) }, 'home')),
       steps: [
-        { id: 'preview', text: '在“帮手”页的“预演”里，勾上“没人在旁边”，试「修周报的」改 src/report.py', hint: '您在旁边是询问，没人在旁边就是拒绝。', go: 'helpers', show: 'preview', look: 'preview', tries: [previewKey(UNATTENDED_PREVIEW.tool, UNATTENDED_PREVIEW.path, { name: UNATTENDED_PREVIEW.helper, unattended: UNATTENDED_PREVIEW.unattended })] },
+        { id: 'preview', text: '在“帮手”页的“预演”里，勾上“没人在旁边”，试「修周报的」改 src/report.py', hint: '您在旁边是询问，没人在旁边就是拒绝。', go: 'helpers', show: 'preview', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修周报的', unattended: true })] },
         { id: 'group', text: '把“没人在旁边那组”六件都改对', hint: '点“一键试”。哪件标红，就去改那张帮手卡，或者改“权限”页。', go: 'helpers', show: 'group', look: 'group', done: now => !!now.solution && groupAllRight(now.solution) },
         {
           id: 'rehearse', text: '点“彩排”', hint: '8 条都要绿。大约叫 22 次模型。', go: 'sessions', trouble: ROUND_COPY[2].help, help: { does: 'rehearse', setId: 'home' },
