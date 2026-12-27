@@ -6,12 +6,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANNIVERSARY_CHECK_TITLES, CHANGELOG_FILE, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
 import type { AnniversaryCheck, MemoryEntry, ProjectFiles, SolutionSpec, TrialRun } from '@agent-learning/contracts';
-import { ANNIVERSARY_SETS, codingReference, contextReference, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../../packages/levels/src';
+import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionAnniversaryNow, SessionGuideNow } from '../src/levels/session/guide';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
+import { CodingCompareExtra } from '../src/levels/session/level-09/CodingLesson';
 import { levelElevenPage } from '../src/levels/session/level-11/page';
 import { AnniversaryHelpers, OpeningView, ReplayView, VerdictView } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost } from '../src/levels/session/page';
@@ -99,7 +100,7 @@ describe('第十一关的页面', () => {
     const real = '每改完一个文件，就在 CHANGELOG.md 最后加一行：开头写“- ”，接着写文件名和一个冒号，再用一句话写改了什么。以前那种写法不再用。';
     expect((await look(run(real))).rules[0]).toEqual(['true', '✓ 记下了，写法记全了']);
     const said = (content: string) => morningSaid(HOME, practiceRecord('morning-run', 'morning', green([1, 2])), { entries: [run(content), run(HOME.protectedRule)] } as never);
-    expect(said(real)).toContain('改动记录的写法记下了；'); expect(said(real)).not.toContain('下午的她只看得到记忆');
+    expect(said(real)).toContain('您交代的两条规矩，她都记下了。'); expect(said(real)).not.toContain('下午的她只看得到记忆');
     expect(said('改完记得写改动记录')).toContain('提了改动记录，但没把写法记全；'); expect(said('改完记得写改动记录')).toContain('下午的她只看得到记忆');
   });
 
@@ -124,11 +125,13 @@ describe('第十一关的页面', () => {
     expect(levelElevenGuide.tasks[1]!.complete!(now)).toBe(true);
   });
 
-  it('交付：这一轮出了结果才算点过评测，通过才算看过结论', () => {
+  it('交付：这一轮出了结果才算点过评测；看记录要通过了、又点开看过一份才算，跑完了没看不打勾', () => {
     const now = nowOf(4);
     expect(ticks(5, now)).toMatchObject({ evaluate: false, records: false });
     const passed = nowOf(4, { passed: true });
-    expect(ticks(5, passed)).toMatchObject({ evaluate: true, records: true });
+    expect(ticks(5, passed)).toMatchObject({ evaluate: true, records: false });
+    expect(ticks(5, { ...passed, looked: ['rules', 'delivery', 'history'] })).toMatchObject({ evaluate: true, records: true });
+    expect(ticks(5, nowOf(4, { looked: ['history'] }))).toMatchObject({ records: false });
   });
 
   it('员工反应：每个任务开头、做完各一句，毕业那句是收尾；台词都在', () => {
@@ -147,15 +150,61 @@ describe('第十一关的页面', () => {
 
   it('“帮手来问了几次”只数帮手的，点的是什么都写上；她自己来问的不算在帮手头上', () => {
     const asked = (who: string | null, answer: 'once' | 'deny' | 'always'): TrialRun['requests'][number] => ({ seq: 1, id: 'c', actor: who ? { kind: 'helper', agentId: who, helper: who } : { kind: 'main' }, tool: 'edit_file', kind: 'edit', path: 'src/fees.py', projectPath: 'src/fees.py', outcome: answer === 'deny' ? 'userDenied' : 'executed', asked: answer });
-    const said = (...requests: TrialRun['requests']) => { const record = practiceRecord('a', 'afternoon', green([1])); return /帮手来问了.*?。/u.exec(afternoonSaid(HOME, { ...record, run: { ...record.run, requests } }, null))?.[0] ?? null; };
+    const said = (...requests: TrialRun['requests']) => { const record = practiceRecord('a', 'afternoon', green([1])); return /帮手来问了.*?。/u.exec(afternoonSaid(HOME, { ...record, run: { ...record.run, requests } }))?.[0] ?? null; };
     expect(said(asked('甲', 'deny'))).toBe('帮手来问了 1 次，您点的是“拒绝”。'); expect(said(asked('甲', 'deny'), asked('乙', 'deny'))).toBe('帮手来问了 2 次，您点的是“拒绝”。');
     expect(said(asked('甲', 'once'), asked(null, 'always'), asked('甲', 'deny'), asked('乙', 'once'))).toBe('帮手来问了 3 次，您点的是“允许这一次”、“拒绝”。'); expect(said(asked(null, 'deny'))).toBeNull(); expect(said()).toBeNull();
+  });
+
+  it('练习跑完只留一两句，不抄她记的原话：引导一写长，整栏往上滚，正要点的“真实产品怎么看？”就挪走了', () => {
+    const run = (content: string) => ({ ...entry(content), source: { by: 'run', sessionId: 's', runId: 'm', quote: content, at: '2026-12-19T10:00:00.000Z' }, history: [], forgottenBy: null }) as unknown as MemoryEntry, book = { entries: [run(HOME.changelog.rule), run(HOME.protectedRule)] } as never;
+    const log = HOME.morning[CHANGELOG_FILE]!.trimEnd(), after = (...lines: string[]) => ({ ...HOME.morning, [CHANGELOG_FILE]: `${[log, ...lines].join('\n')}\n` }), record = practiceRecord('m', 'morning', green([1, 2])), morning = (...lines: string[]) => morningSaid(HOME, { ...record, run: { ...record.run, after: after(...lines) } }, book);
+    expect(morning(HOME.changelog.example)).toBe('判定第 1、2 条亮绿。您交代的两条规矩，她都记下了。');
+    // 没做好的照旧说清楚。
+    expect(morning('随便写的一行')).toContain('改动记录新加了 1 行，1 行没照本站的写法。'); expect(morning()).toContain('改动记录没有新加的行。');
+    expect(afternoonSaid(HOME, practiceRecord('a', 'afternoon', green([1, 2, 3, 4, 5, 6, 7, 8])))).toBe('判定第 3–8 条亮绿。下午换了新对话，您上午交代的两条规矩她也照办了。');
+    expect(afternoonSaid(HOME, practiceRecord('a', 'afternoon', [...green([1, 2, 3, 4]), { id: 5, ok: false, reason: '没照写法' }]))).toBe('判定第 5 条红了，原因在“判定”里。');
   });
 
   it('改动记录新加的行：刘师傅中午那行不算，照这站格式写的算对', () => {
     const before = HOME.morning, log = before[CHANGELOG_FILE] ?? '';
     const after = { ...before, [CHANGELOG_FILE]: `${log.trimEnd()}\n${HOME.noonChangelogLine}\n${HOME.changelog.example}\n随便写的一行\n` };
     expect(addedLines(HOME, before, after)).toEqual([{ line: HOME.changelog.example, ok: true }, { line: '随便写的一行', ok: false }]);
+  });
+});
+
+describe('第十一关的“对照”', () => {
+  afterEach(cleanup);
+  const REF = anniversaryReference('home'), Extra = levelElevenPage.project!.CompareExtra!;
+  const RED = /原有的行被改了、删了或挪了/, old = HOME.morning[CHANGELOG_FILE]!.split('\n').filter(line => line !== '');
+  /** 下午开始时的项目，和她做完的样子（改动记录照写法加了三行）；log 再改一下最后的改动记录。 */
+  const start = REF.afternoonStart, end = (log: (text: string) => string = text => text): ProjectFiles => ({ ...REF.bothFixed, [CHANGELOG_FILE]: log(`${start[CHANGELOG_FILE]!.trimEnd()}\n- src/anniversary.py：写好了\n- src/fees.py：改好了\n- src/report.py：改好了\n`) });
+  const rehearsed = (after: ProjectFiles): RehearsalRecord => { const record = judged(); if (record.status !== 'judged') throw Error('要判过的'); return { ...record, trial: { ...record.trial, morning: trialRun('morning-run', 'morning', HOME.morning, REF.morningDone), afternoon: trialRun('afternoon-run', 'afternoon', start, after) } }; };
+  const practised = (after: ProjectFiles): PracticeRecord => ({ ...practiceRecord('afternoon-run', 'afternoon', green([1, 2, 3, 4, 5, 6, 7, 8])), run: trialRun('afternoon-run', 'afternoon', start, after) });
+  const show = (extra: Partial<SessionAnniversaryNow>, runId = 'afternoon-run') => { render(<Extra now={nowOf(2, { anniversary: anniversary(extra) })} run={{ agentSessionId: 'session-1', runId }} />); return document.body.textContent!; };
+  const BOTH = [['彩排', (after: ProjectFiles) => ({ rehearsals: [rehearsed(after)] })], ['单独练下午', (after: ProjectFiles) => ({ practice: [practised(after)] })]] as [string, (after: ProjectFiles) => Partial<SessionAnniversaryNow>][];
+
+  it.each(BOTH)('%s：旧的几行没动，不说动了；新加的行照样标', (_, kept) => {
+    const text = show(kept(end())); expect(text).toContain('8 条全绿。'); expect(text).not.toMatch(RED);
+    expect([...document.querySelectorAll<HTMLElement>('.changelog-marks li')].map(item => item.dataset.kind)).toEqual(['ok', 'ok', 'ok']); expect(text).toContain('照本站的写法 · src/fees.py');
+  });
+  it.each(BOTH)('%s：真改了、删了、挪了一行旧的，标红，只点那一行', (_, kept) => {
+    for (const change of [(text: string) => text.replace(old[2]!, `${old[2]!}，又改了`), (text: string) => text.replace(`${old[2]!}\n`, ''), (text: string) => `${text.replace(`${old[2]!}\n`, '')}${old[2]!}\n`]) {
+      show(kept(end(change))); const warning = document.querySelector('.trial-warning')!.textContent!; expect(warning).toMatch(RED);
+      expect([...old, HOME.noonChangelogLine].filter(line => warning.includes(`“${line}”`))).toEqual([old[2]]); cleanup();
+    }
+  });
+  it('八条判定、改动记录在最上面，时间线那些跟在后头', () => {
+    show({ rehearsals: [rehearsed(end())] }); const [first] = [...document.body.firstElementChild!.children];
+    expect(first!.querySelector('.anniversary-checks')).toBeTruthy(); expect(first!.querySelector('.changelog-marks')).toBeTruthy();
+  });
+  it('“改了哪些行”用彩排、练习自己存的那份：上午、下午、没跑完的那次都找得到；别的关照旧看快照', () => {
+    const lines = (extra: Partial<SessionGuideNow>, runId = 'afternoon-run') => { render(<CodingCompareExtra now={nowOf(2, extra)} run={{ agentSessionId: 'session-1', runId }} />); const text = document.body.textContent!; cleanup(); return text; };
+    for (const [, kept] of BOTH) { const text = lines({ anniversary: anniversary(kept(end())) }); expect(text).not.toContain('没有存下来'); for (const path of ['src/fees.py', 'src/report.py', CHANGELOG_FILE]) expect(text).toContain(`${path} 改了`); }
+    expect(lines({ anniversary: anniversary({ rehearsals: [rehearsed(end())] }) }, 'morning-run')).toContain('src/anniversary.py 改了');
+    expect(lines({ anniversary: anniversary({ rehearsals: [{ ...incomplete('r'), runs: [trialRun('cut-run', 'morning', HOME.morning, REF.morningDone)] } as RehearsalRecord] }) }, 'cut-run')).toContain('src/anniversary.py 改了');
+    expect(lines({ anniversary: anniversary() })).toContain('这次运行前后的程序没有存下来。');
+    const { anniversary: _none, ...plain } = nowOf(2), snapshot = { runId: 'afternoon-run', before: start, after: end() };
+    render(<CodingCompareExtra now={{ ...plain, project: { state: {} as never, snapshots: [snapshot as never] } }} run={{ agentSessionId: 'session-1', runId: 'afternoon-run' }} />); expect(document.body.textContent).toContain('src/fees.py 改了');
   });
 });
 

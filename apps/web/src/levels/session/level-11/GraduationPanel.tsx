@@ -78,8 +78,8 @@ export function AnniversaryGraduation({ host, levelId, course, connection, onFre
   const facts = useMemo(() => workCardFacts({ solution: graduationSolution(round, host.archives, host.solution), levels, delivery: graduationDelivery(round), connection }), [round, host.archives, host.solution, levels, connection]);
   if (view === 'card') return <WorkCard facts={facts} onBack={() => setView('page')} />;
   return <>
-    <GraduationPage stamps={levelStamps(levels)} onCard={() => setView('card')} onFreeRun={onFreeRun} onLevels={onLevels} />
-    {host.demo && <p className="trial-note graduation-demo">这是演示：成绩记为 test，不算毕业。作品卡照演示的方案画，能存成图片。</p>}
+    <GraduationPage stamps={levelStamps(levels)} demo={host.demo} onCard={() => setView('card')} onFreeRun={onFreeRun} onLevels={onLevels} />
+    {host.demo && <p className="trial-note graduation-demo">作品卡照演示的方案画，能存成图片。</p>}
   </>;
 }
 

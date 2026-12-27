@@ -1,5 +1,5 @@
 // 第十一关的演示回放：模型由回放脚本（apps/web/src/demo/script.ts）回答，页面控制、存储、引擎、派活、副本、门禁、小本子、判定都是正式代码。
-// 照演示每一轮换的参考方案彩排：导入那轮「修周报的」来问没人答，第 3、6 条红；第 2 轮起本站、老街站、交付三份都八条全绿。
+// 照每一轮的参考方案彩排（任务 2 里他自己改好、或者点“帮我做这一步”以后，就是第 2 轮那份）：导入那轮「修周报的」来问没人答，第 3、6 条红；第 2 轮起本站、老街站、交付三份都八条全绿。
 // 测试沙箱换成假的：照程序和测试文件现在的样子判，输出照 unittest 的样子打（云端机器没有浏览器跑 Pyodide）。
 import { afterEach, describe, expect, it } from 'vitest';
 import { ANNIVERSARY_TEST_FILE, CHANGELOG_FILE, DELIVERY_SET_IDS, DELEGATE_TOOL, MEMORY_INTRO, memoryNotes, readChangelog, skillSnapshot } from '@agent-learning/contracts';

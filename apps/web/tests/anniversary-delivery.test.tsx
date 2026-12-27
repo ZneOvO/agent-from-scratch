@@ -38,6 +38,7 @@ async function finished(change?: Change): Promise<AnniversaryRound> {
 describe('交付页上显示的话', () => {
   it('评测说明：三份题的站名、没人在旁边、锁住什么、线断了怎么算、判定八条、大约花多少', () => {
     const lines = deliveryRules(SETS.map(set => set.station)).join('\n');
+    expect(lines).not.toMatch(/5xx|429|test/);
     for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '1. 上午的周年庆测试全过', '8. 改动都是权限放行的', `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型`, '停了这一轮作废']) expect(lines).toContain(text);
   });
   it('没评测过：三行都没开始，题目不显示，方案不锁', () => {
@@ -116,7 +117,7 @@ describe('一轮评测从页面上跑', () => {
 describe('交付页', () => {
   const view = (round: AnniversaryRound | null, blocked: string | null = null) => {
     const calls: string[] = [];
-    render(<AnniversaryDelivery round={round} sets={ANNIVERSARY_SETS} blocked={blocked} onStart={() => calls.push('start')} onStop={() => calls.push('stop')} />);
+    render(<AnniversaryDelivery round={round} sets={ANNIVERSARY_SETS} blocked={blocked} onStart={() => calls.push('start')} onStop={() => calls.push('stop')} onRead={() => calls.push('read')} />);
     return calls;
   };
   it('没评测过：说明展开着，三行没开始，题目不显示；能开始；不能开始时写为什么', () => {
@@ -142,6 +143,14 @@ describe('交付页', () => {
     expect(within(market).getByText(ANNIVERSARY_SETS.market.morningPrompt)).toBeTruthy();
     expect(screen.queryByText(HIDDEN_SET_NOTE)).toBeNull();
     expect(screen.getByRole('button', { name: '重新评测' })).toBeTruthy();
+  });
+  it('点开过一份有结果的，才说一声“看过记录了”；没点开、点开的是在跑的或没开始的，都不说', async () => {
+    const progress: AnniversaryRound[] = []; const done = await control(breakSet('market')).value.start(round => progress.push(round));
+    const open = (station: string) => { const row = screen.getByText(station).closest('details')!; row.open = true; fireEvent(row, new Event('toggle')); };
+    const calls = view(done); expect(calls).toEqual([]); open('集市站'); expect(calls).toContain('read'); cleanup();
+    const running = view(progress[1]!); open('渡口站'); open('集市站'); expect(running).toEqual([]);
+    // 边跑边看也算：第一份已经有结果了。
+    open('桥头站'); expect(running).toContain('read');
   });
   it('在跑：只能停，停了作废；写明方案锁住', async () => {
     const progress: AnniversaryRound[] = [];

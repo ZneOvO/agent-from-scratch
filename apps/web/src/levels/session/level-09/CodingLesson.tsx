@@ -17,10 +17,16 @@ import { checkupLine, checkupTrouble, deliveryGap, requestOutcomeText, requestsO
 
 /** 一条请求一行：“改 tests/test_station.py：被权限拒绝，命中规则……”。 */
 const requestLine = (request: ProjectRequest) => `${permissionRequestText(request)}：${requestOutcomeText(request)}`;
-/** “对照”里每边多的三块：她发出的请求和结果、最后一次测试、这次运行改了哪些行。数据来自运行记录和这次运行前后的项目快照（细案第八节“对照”）。 */
+/** 这次运行前后的程序。第十一关的彩排用的是另开的一份项目，快照里没有，在它自己存的记录里；练习也存了一份，太早的练习快照清掉了还找得到。 */
+const filesOf = (now: SessionGuideNow, runId: string) => {
+  const { practice = [], rehearsals = [] } = now.anniversary ?? {};
+  const kept = [...practice.map(item => item.run), ...rehearsals.flatMap(item => item.status === 'judged' ? [item.trial.morning, item.trial.afternoon] : item.runs)];
+  return kept.find(item => item.runId === runId) ?? snapshotOf(now, runId);
+};
+/** “对照”里每边多的三块：她发出的请求和结果、最后一次测试、这次运行改了哪些行。数据来自运行记录和这次运行前后的程序（细案第八节“对照”）。 */
 export function CodingCompareExtra({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {
-  const requests = requestsOf(now.archives, run), tests = lastTests(requests), snapshot = snapshotOf(now, run.runId);
-  const changes = snapshot?.after ? projectChanges(snapshot.before, snapshot.after) : null;
+  const requests = requestsOf(now.archives, run), tests = lastTests(requests), files = filesOf(now, run.runId);
+  const changes = files?.after ? projectChanges(files.before, files.after) : null;
   return <div className="coding-compare">
     <h5>她发出的请求</h5>
     {requests.length ? <ul>{requests.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没碰程序。</p>}

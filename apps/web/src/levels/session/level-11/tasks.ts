@@ -102,7 +102,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
         {
           id: 'afternoon', text: '点“开下午的对话”，用示例文字跑一次', hint: '中午刘师傅先换进三个文件。帮手来问，您来定。', go: 'sessions', trouble: ROUND_COPY[1].help, help: { does: 'practice', setId: 'home', half: 'afternoon' },
           troubleNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'afternoon'); const text = last ? checksTrouble(last.checks, HOME, 3) : null; return text ? `${text}\n只想重跑下午，到项目页恢复成“下午开始”就行。` : null; },
-          saidNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'afternoon'); return last ? afternoonSaid(HOME, last, practiceBook(now, 'home')) : null; },
+          saidNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'afternoon'); return last ? afternoonSaid(HOME, last) : null; },
           done: now => practisedGreen(now, 'home', 'afternoon'),
         },
         { id: 'compare', text: '和彩排那次比一比', hint: '', go: 'sessions', look: 'compare' },
@@ -154,7 +154,8 @@ export const levelElevenGuide: SessionGuidedLevel = {
         { id: 'rules', text: '到“交付”页读评测说明', hint: '怎么判，大约花多少。', go: 'delivery', look: 'rules', bubble: { at: 'rules', title: '按什么判、花多少，都写在这里', lines: ['看完再点“开始评测”。'] } },
         { id: 'evaluate', text: '点“开始评测”', hint: '大约叫 66 次模型。中途可以停，停了这一轮不算。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'evaluate' }, done: roundDone },
         {
-          id: 'records', text: '看每一份的记录', hint: '哪条红了，为什么。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'look', sight: 'delivery' },
+          // 点开过一份有结果的才算看过（交付页说一声），光站在交付页上不算。
+          id: 'records', text: '点开一份，看看它的记录', hint: '哪条红了，为什么。三份里看过一份就行。', go: 'delivery', look: 'history', trouble: ROUND_COPY[4].help,
           troubleNow: now => {
             const round = now.anniversary?.round;
             if (!round || round.status !== 'completed' || round.conclusion === 'passed') return null;

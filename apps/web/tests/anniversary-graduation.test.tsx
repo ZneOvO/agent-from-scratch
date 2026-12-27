@@ -111,6 +111,13 @@ describe('毕业页', () => {
     for (const name of ['看毕业作品卡', '去自由试运行', '回关卡列表']) fireEvent.click(screen.getByRole('button', { name }));
     expect(clicks).toEqual(['card', 'free', 'levels']);
   });
+  it('演示走到这儿：写“演示走完了”，不说毕业、不盖章、不列通关章；自由试运行用不了，先写在按钮旁边', () => {
+    const stamps = Array.from({ length: 11 }, (_, index) => ({ level: index + 1, title: `关 ${index + 1}`, stamp: '通关', passed: false })), page = (demo: boolean) => render(<GraduationPage stamps={stamps} demo={demo} onCard={() => undefined} onFreeRun={() => undefined} onLevels={() => undefined} />);
+    page(true); expect(screen.getByRole('heading').textContent).toBe('演示走完了'); expect(screen.getByText('接上自己的 key 再走，才记成绩。')).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull(); expect(document.body.textContent).not.toMatch(/毕业了|没通关/); expect(document.querySelector('.graduation-stamp')).toBeNull();
+    expect(screen.getByRole('button', { name: '去自由试运行' }).parentElement!.textContent).toBe('去自由试运行要接上自己的 key，演示里用不了'); cleanup();
+    page(false); expect(screen.getByRole('heading').textContent).toBe('毕业了'); expect(document.querySelector('.graduation-stamp')).toBeTruthy(); expect(document.body.textContent).not.toMatch(/演示|key/);
+  });
   it('存成图片画的和页面上看的是同一张：用 data: 地址，页面的安全策略不许图片用 blob:', async () => {
     const facts = workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }), drawn: string[] = [];
     render(<WorkCard facts={facts} onBack={() => undefined} />);

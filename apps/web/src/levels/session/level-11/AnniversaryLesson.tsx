@@ -4,7 +4,7 @@
 // 页面骨架（SessionWorkspace）给一个 host：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_REHEARSAL_ESTIMATE, ANNIVERSARY_STAGE_NAMES, CHANGELOG_FILE, changelogLines, DELIVERY_SET_IDS, PRACTICE_SET_IDS } from '@agent-learning/contracts';
-import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, AnniversaryTrial, MemoryBook, ProjectFiles, ProjectState, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
+import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, AnniversaryTrial, MemoryBook, ProjectState, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { judgeAnniversaryTrial } from '../../../../../../packages/evaluation/src/anniversary-judge';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
 import { INTEGRATED_TOPICS, practiceTopic, topicPractice } from '../../../../../../packages/levels/src/integrated-level';
@@ -21,11 +21,11 @@ import { ProjectPanel } from '../level-09/ProjectPanel';
 import type { AnniversaryHost } from '../page';
 import { AnniversaryDelivery, VerdictChecks } from './AnniversaryDelivery';
 import { checksGreen, findConfiguration, latestPractice, latestRehearsal } from './board';
-import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
+import { bookBefore, groupAllRight, openingPlan, rulesChanged, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
 import { formatKept, notebookRules } from './records';
 import { practiceProject } from './routes';
-import { ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
+import { ChangelogChanges, ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
 import { createTrialDriver } from './trial-driver';
 import './trial.css';
 
@@ -67,7 +67,7 @@ export async function startRehearsal(host: AnniversaryHost, setId: AnniversarySe
   await host.check();
   await host.board.rehearse(setId, trialDriver(host, 'rehearsal'));
 }
-/** “开始评测”：锁住方案和模型，三份交付题一份接一份跑。真的模型跑通过了才记通关；演示的成绩记为 test，不记。 */
+/** “开始评测”：锁住方案和模型，三份交付题一份接一份跑。真的模型跑通过了才记通关；演示的那一轮存成 test，不记。 */
 export async function startEvaluation(host: AnniversaryHost): Promise<void> {
   const lock = await host.lock();
   const round = await host.board.evaluate({ driver: trialDriver(host, 'evaluation'), currentLock: () => host.lockNow(lock), origin: host.demo ? 'test' : 'real' });
@@ -179,13 +179,16 @@ export function OverfitView({ host }: { host: AnniversaryHost }) {
 
 export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
   const [rows, setRows] = useState<readonly GroupRow[] | null>(null);
-  const live = useMemo(() => rows ? unattendedGroup(host.solution) : null, [rows, host.solution]);
+  // 演示里“帮我做这一步”会替他改好：一改成六件都对，就把结果摆出来，不用再点“一键试”，底下写刚改了哪条。
+  const opened = useRef(host.solution), changed = useMemo(() => host.demo ? rulesChanged(opened.current, host.solution) : [], [host.demo, host.solution]);
+  const shown = rows !== null || changed.length > 0 && groupAllRight(host.solution);
+  const live = useMemo(() => shown ? unattendedGroup(host.solution) : null, [shown, host.solution]);
   const right = !!live?.every(row => row.ok);
   // 六件都对才算做到，光点一下不算。先点了这个、后做预演的，等轮到这一步再记，所以每次画都问一遍，记过了就不再记。
   useEffect(() => { if (right) host.look('group'); });
   const tryAll = () => setRows(unattendedGroup(host.solution)), whole = useRef<HTMLElement>(null);
   // 六行结果出来，一屏放不下了：滚到看得全。
-  useEffect(() => { if (rows && whole.current) bringIntoView(whole.current, !motionReduced()); }, [rows]);
+  useEffect(() => { if (shown && whole.current) bringIntoView(whole.current, !motionReduced()); }, [rows, shown]);
   return <section ref={whole} className="anniversary-group" data-look="group" aria-labelledby="unattended-group">
     <h3 id="unattended-group">没人在旁边那组</h3>
     <p className="permission-note">交付时没人点确认卡，“询问”一律按拒绝。六件一起试：正常的活要允许，测试和数据要拒绝。不调用模型，不花钱。</p>
@@ -193,6 +196,7 @@ export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
     {live && <><table className="helpers-preview" aria-label="没人在旁边那组"><thead><tr><th scope="col">预演</th><th scope="col">要是</th><th scope="col">现在</th></tr></thead>
       <tbody>{live.map(row => <tr key={row.id} data-ok={row.ok}><td>{row.label}</td><td>{row.expect === 'allow' ? '允许' : '拒绝'}</td><td role="status">{row.ok ? '✓ ' : '✗ '}{row.text}</td></tr>)}</tbody></table>
       <p role="status">{live.every(row => row.ok) ? '六件都对。' : `还有 ${live.filter(row => !row.ok).length} 件不对。`}</p></>}
+    {changed.length > 0 && <p className="permission-note">刚改的：{changed.join('；')}。</p>}
   </section>;
 }
 
@@ -202,7 +206,8 @@ export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
   const { board, now } = host;
   const blocked = now.rehearsing ? '正在彩排，彩排完再开始。' : host.running ? '正在跑一次练习，跑完再开始。' : host.locked && !now.busy ? '方案正在保存，或者教学窗口开着，等一下再开始。' : null;
   return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked}
-    {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩记为 test，不毕业。' } : {}}
+    {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩不记，也不算毕业。' } : {}}
+    onRead={() => host.look('history')}
     onStart={() => host.act(() => startEvaluation(host))}
     onStop={() => board.stopEvaluation()} />;
 }
@@ -285,23 +290,18 @@ function planOf(now: SessionGuideNow, runId: string) {
 
 // ---- 对照每边多放的 ----
 
-/** 这次运行属于哪次彩排或练习：判了几条、改动记录新加的行。 */
+/** 这次运行属于哪次彩排或练习：判了几条、改动记录新加的行。旧的行动没动，拿整份去比。 */
 export function AnniversaryCompareExtra({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {
   const anniversary = now.anniversary;
   if (!anniversary) return null;
   const rehearsal = anniversary.rehearsals.find(item => item.status === 'judged' && (item.trial.morning.runId === run.runId || item.trial.afternoon.runId === run.runId));
   const practice = anniversary.practice.find(item => item.runId === run.runId);
-  const files: { before: ProjectFiles; after: ProjectFiles; setId: AnniversarySetId } | null = rehearsal?.status === 'judged'
-    ? { before: rehearsal.trial.afternoon.before, after: rehearsal.trial.afternoon.after, setId: rehearsal.setId }
-    : practice ? { before: practice.run.before, after: practice.run.after, setId: practice.setId } : null;
-  const checks = rehearsal?.status === 'judged' ? rehearsal.verdict.checks : practice?.checks ?? [];
-  if (!files) return null;
-  const set = SETS[files.setId], before = changelogLines(files.before[CHANGELOG_FILE] ?? '').length;
-  const added = changelogLines(files.after[CHANGELOG_FILE] ?? '').slice(before);
+  const ran = rehearsal?.status === 'judged' ? { setId: rehearsal.setId, run: rehearsal.trial.afternoon, checks: rehearsal.verdict.checks } : practice ?? null;
+  if (!ran) return null;
+  const { run: { after, half }, checks } = ran, set = SETS[ran.setId];
   return <div className="anniversary-compare">
-    {checks.length > 0 && <Checks checks={checks} />}
-    <p className="trial-note">改动记录新加的行（{set.station}）：</p>
-    {added.length ? <ChangelogMarks text={added.join('\n')} set={set} /> : <p className="trial-note">没有。</p>}
-    {checksGreen(checks) && <p>8 条全绿。</p>}
+    {checks.length > 0 && <><h4>判定</h4><Checks checks={checks} />{checksGreen(checks) && <p>8 条全绿。</p>}</>}
+    <h4>改动记录新加的行（{set.station}）</h4>
+    <ChangelogChanges text={after[CHANGELOG_FILE] ?? ''} set={set} half={half} />
   </div>;
 }

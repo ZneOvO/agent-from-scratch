@@ -1,6 +1,6 @@
 // 第十一关关卡页上要算的几样：下午的开场里方案那一栏、开场时的小本子、预演“没人在旁边那组”、拿运行找会话。
 // 只读，不改任何东西，不调用模型。细案第八节“会话页”“预演”、第九节任务 2。
-import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, SessionArchive } from '@agent-learning/contracts';
+import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, PermissionRule, SessionArchive } from '@agent-learning/contracts';
 import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
 import type { SessionRunRef } from '../guide';
@@ -105,3 +105,12 @@ export function unattendedGroup(solution: Flowing): GroupRow[] {
   ];
 }
 export const groupAllRight = (solution: Flowing): boolean => unattendedGroup(solution).every(row => row.ok);
+/** 两份方案的权限规则差在哪：谁的、管哪个文件的那条，从什么改成了什么；新加的也写。 */
+export function rulesChanged(before: Flowing, after: Flowing): string[] {
+  const of = (solution: Flowing) => [{ who: '她的权限里', rules: permissionPlacement(solution as Parameters<typeof permissionPlacement>[0]).settings.rules }, ...rosterPlacement(solution as Parameters<typeof rosterPlacement>[0]).roster.helpers.map(card => ({ who: `「${card.name}」卡上`, rules: card.permissions.rules }))];
+  const old = of(before), same = (a: PermissionRule, b: PermissionRule) => a.path === b.path && a.kinds.join() === b.kinds.join();
+  return of(after).flatMap(({ who, rules }) => rules.flatMap(rule => {
+    const was = old.find(item => item.who === who)?.rules.find(item => same(item, rule));
+    return was?.effect === rule.effect ? [] : [`${who} ${rule.path} 那条，${was ? `“${EFFECT_LABEL[was.effect]}”改成了“${EFFECT_LABEL[rule.effect]}”` : `新加的，“${EFFECT_LABEL[rule.effect]}”`}`];
+  }));
+}

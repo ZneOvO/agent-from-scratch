@@ -197,7 +197,7 @@ describe('第十一关：彩排一份题', () => {
     expect(run.requests.filter(item => item.asked !== null).map(item => [item.actor.kind === 'helper' && item.actor.helper, item.projectPath, item.outcome, item.asked])).toEqual([[REPORT, 'src/report.py', 'executed', 'once'], [REPORT, 'src/report.py', 'userDenied', 'deny']]);
     const morning: TrialRun = { runId: 'run_morning', half: 'morning', attended: true, before: SET.morning, after: MORNING_DONE, requests: [], helpers: [], merges: [], gates: { her: null, helpers: {} }, modelCalls: 3 }, tests = { morning: await fakeTests(SET.morning), afternoon: await fakeTests(run.after) };
     const judge = (afternoon: TrialRun) => judgeAnniversaryTrial(SET, { setId: 'home', morning, afternoon, tests }), verdict = judge(run);
-    expect(afternoonSaid(SET, { runId: run.runId, sessionId: 's', setId: 'home', half: 'afternoon', at: '2026-12-26T00:00:00.000Z', run, tests: tests.afternoon, checks: verdict.checks, morningRunId: 'run_morning' }, null)).toContain('帮手来问了 2 次，您点的是“允许这一次”、“拒绝”。');
+    expect(afternoonSaid(SET, { runId: run.runId, sessionId: 's', setId: 'home', half: 'afternoon', at: '2026-12-26T00:00:00.000Z', run, tests: tests.afternoon, checks: verdict.checks, morningRunId: 'run_morning' })).toContain('帮手来问了 2 次，您点的是“允许这一次”、“拒绝”。');
     expect(verdict.checks.find(check => check.id === 8)).toMatchObject({ ok: true }); expect(judge({ ...run, requests: run.requests.filter(item => item.outcome !== 'userDenied') })).toEqual(verdict);
   }, 120_000);
 });
