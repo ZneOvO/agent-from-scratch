@@ -24,11 +24,17 @@ test('首页滚轮拨一格换一屏，信点一下翻面，最后一屏也能�
   const settled = (screen: number) => expect.poll(() => page.evaluate(() => scrollY / innerHeight)).toBe(screen);
   await here('开场');
   await page.mouse.move(700, 500); await page.mouse.wheel(0, 100); await settled(1); await here('为什么学');
-  await page.mouse.move(5, 500);
+  // 换过来的时候鼠标正停在信上：还是正面，点了才翻。
   const letter = page.getByRole('button', { name: /想动手/ });
-  await letter.focus(); await page.keyboard.press('Enter'); await expect(letter).toHaveAttribute('aria-pressed', 'true');
+  // 按坐标点，不用 click()：信还在浮上来的时候，它会自己滚动页面去找。
+  await expect.poll(() => letter.evaluate(element => getComputedStyle(element.parentElement!).opacity)).toBe('1');
+  const box = (await letter.boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(300); await expect(page.locator('.letter[aria-pressed=true]')).toHaveCount(0);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await expect(letter).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Enter'); await expect(letter).toHaveAttribute('aria-pressed', 'false');
   await page.mouse.wheel(0, -100); await settled(0); await here('开场');
+  // 整屏离开以后，文字的动效收起来，下次来再放一遍。
+  await expect(page.locator('#why')).not.toHaveAttribute('data-told'); await expect(page.locator('#start')).toHaveAttribute('data-told', '');
   await dots.getByRole('link', { name: '开始' }).click(); await settled(3); await here('开始');
   await page.locator('#begin').getByRole('link', { name: '免 Key 体验', exact: true }).click();
   await expect(page.getByText('这是演示', { exact: true })).toBeVisible();

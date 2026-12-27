@@ -3,7 +3,7 @@ import { motionReduced, watchReduceMotion } from './ui/reduce-motion';
 
 /**
  * 首页。文字和图都在 index.html 的 <template id="home">，样子在 styles/home.css。
- * 这里只管动起来：进场、换屏、翻信、小图演一下、员工换动作，还有点进课程的过场。
+ * 这里只管动起来：进场、换屏、每屏文字的先后、翻信、小图演一下、员工换动作，还有点进课程的过场。
  * 不用动画库，不碰学习者的存档。
  */
 export function showHome(root: HTMLElement): void {
@@ -68,10 +68,16 @@ function screens(station: HTMLElement, arrive: (id: string) => void) {
     station.dataset.at = String(index);
     dots.forEach((dot, at) => { if (at === index) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current'); });
   }, { rootMargin: '-50% 0px' });
-  const first = new IntersectionObserver(entries => {
-    for (const { isIntersecting, target } of entries) if (isIntersecting) { first.unobserve(target); target.toggleAttribute('data-seen', true); arrive(target.id); }
-  }, { rootMargin: '0px 0px -30%' });
-  for (const screen of all) { middle.observe(screen); first.observe(screen); }
+  // data-seen：来过了，卡片只浮上来一次。data-told：这次来的文字已经在放，整屏离开以后拿掉，下次来再放。
+  const near = new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) {
+      target.toggleAttribute('data-told', true);
+      if (!target.hasAttribute('data-seen')) { target.toggleAttribute('data-seen', true); arrive(target.id); }
+    }
+  }, { rootMargin: '-30% 0px' });
+  // 收 1 像素：上下两屏边挨着边也算“碰到”，不收就一直不算离开。
+  const gone = new IntersectionObserver(entries => { for (const { isIntersecting, target } of entries) if (!isIntersecting) target.removeAttribute('data-told'); }, { rootMargin: '-1px 0px' });
+  for (const screen of all) for (const observer of [middle, near, gone]) observer.observe(screen);
 }
 
 /**
@@ -82,30 +88,27 @@ function screens(station: HTMLElement, arrive: (id: string) => void) {
 function settleOnScreen(all: readonly Element[], still: () => boolean) {
   if (!('onscrollend' in window)) return;
   const roomy = matchMedia('(min-width: 1000px) and (min-height: 700px)');
-  let from = Math.round(scrollY / innerHeight);
-  addEventListener('scrollend', () => {
+  let from = Math.round(scrollY / innerHeight), last = scrollY, down = true, wheel = { down: true, at: -Infinity };
+  addEventListener('scroll', () => { if (scrollY !== last) { down = scrollY > last; last = scrollY; } }, { passive: true });
+  // 送到半路又往回拨，浏览器会把这一格并进正在放的滚动里，单看位置还是在往前。所以刚拨过滚轮就听滚轮的。
+  addEventListener('wheel', event => { if (event.deltaY) wheel = { down: event.deltaY > 0, at: event.timeStamp }; }, { passive: true });
+  addEventListener('scrollend', event => {
     if (!roomy.matches) return;
+    if (event.timeStamp - wheel.at < 900) down = wheel.down;
     const place = scrollY / innerHeight, near = Math.round(place);
     if (Math.abs(place - near) * innerHeight < 2) { from = near; return; }
     if (still()) return;
-    const down = place > from, behind = down ? Math.floor(place) : Math.ceil(place), beyond = Math.abs(place - behind);
-    // 从停稳的那一屏出发，动一点就算要翻；已经翻过一屏的，多出来一点不算要再翻。
-    const target = beyond > (behind === from ? .04 : .35) ? behind + (down ? 1 : -1) : behind;
+    const passed = down ? Math.floor(place) : Math.ceil(place), beyond = Math.abs(place - passed);
+    // 从停稳的那一屏出发，动一点就算要翻；一口气已经翻过一屏的，多出来一点不算要再翻。
+    const target = beyond > (Math.abs(place - from) > 1 ? .35 : .04) ? passed + (down ? 1 : -1) : passed;
     scrollTo({ top: Math.min(Math.max(target, 0), all.length - 1) * innerHeight, behavior: 'smooth' });
   });
   addEventListener('resize', () => { if (roomy.matches && !still()) scrollTo({ top: from * innerHeight, behavior: 'instant' }); });
 }
 
-/** 鼠标移上去翻到回信，停在回信那面；点一下再翻回来。手机和键盘只用点。 */
+/** 点一下翻到回信，再点一下翻回来。移上去不翻：换屏的时候鼠标常常正停在信上，会先看到背面。 */
 function turnable(letter: HTMLButtonElement) {
-  let hovered = 0;
-  const turn = (over: boolean) => letter.setAttribute('aria-pressed', String(over));
-  letter.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse' || letter.getAttribute('aria-pressed') === 'true') return;
-    hovered = event.timeStamp; turn(true);
-  });
-  // 刚移上去就点的人是想看回信，别又给翻回去。
-  letter.addEventListener('click', event => { if (!hovered || event.timeStamp - hovered > 700) turn(letter.getAttribute('aria-pressed') !== 'true'); });
+  letter.addEventListener('click', () => letter.setAttribute('aria-pressed', String(letter.getAttribute('aria-pressed') !== 'true')));
 }
 
 /** 小图从头演一遍。演完停在画好的样子，正在演就不打断。 */

@@ -81,6 +81,29 @@ body { margin: 0; }
 .features > :nth-child(5) { --turn: 5; }
 .station-next.rise { --turn: 9; }
 
+/*
+ * 每次换到一屏，文字带着目光走：标题从左到右扫出来，要紧的几个字底下划一道，再轮到该看的地方。
+ * 该看的地方：第二屏是两封信和“翻过来”的箭头，第三屏是五个小标题挨个亮一下，第四屏是两个对勾画出来。
+ * 整屏离开以后 home.ts 会拿掉 data-told，下次来再放一遍。
+ */
+.station h2 em { font-style: normal; background: linear-gradient(#c9d7ff, #c9d7ff) no-repeat 0 92% / 100% .3em; }
+.station:not([data-still]) .station-screen:not([data-told]) .tell { opacity: 0; }
+.station:not([data-still]) [data-told] .tell { animation: tell-sweep 820ms cubic-bezier(.4, .1, .3, 1) calc(160ms + var(--tell, 0) * 300ms) backwards; mask: linear-gradient(100deg, #000 40%, transparent 60%) 0 0 / 250% 100% no-repeat; }
+.station:not([data-still]) [data-told] h2 em { animation: tell-line 520ms var(--ease) 820ms backwards; }
+.station-hero em.tell { --tell: 1; }
+.letters > :nth-child(1) .tell { --tell: 2; }
+.letters > :nth-child(2) .tell { --tell: 3.4; }
+.station:not([data-still]) [data-told] .letter-cue svg { animation: tell-turn 900ms var(--ease) 2s backwards; }
+.station:not([data-still]) [data-told] .letters > :nth-child(2) .letter-cue svg { animation-delay: 2.35s; }
+.station:not([data-still]) [data-told] .feature h3 { animation: tell-light 760ms ease-in-out calc(700ms + var(--turn) * 170ms); }
+.station-fit path { stroke-dasharray: 1; }
+.station:not([data-still]) [data-told] .station-fit path { animation: tell-tick 420ms var(--ease) calc(600ms + var(--turn) * 260ms) backwards; }
+@keyframes tell-sweep { from { mask-position: 100% 0; } }
+@keyframes tell-line { from { background-size: 0 .3em; } }
+@keyframes tell-turn { from { rotate: -360deg; } }
+@keyframes tell-light { 45% { color: var(--accent); translate: 5px 0; } }
+@keyframes tell-tick { from { stroke-dashoffset: 1; } }
+
 /* 离开的那一屏往后退着淡出，下一屏接上来 */
 @supports (animation-timeline: view()) {
   @media (min-width: 1000px) and (min-height: 700px) {
