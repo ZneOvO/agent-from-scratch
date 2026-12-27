@@ -22,10 +22,10 @@
 
 ## 现状
 
-- **代码是 0.11.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–11 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示）。第十一关交付评测通过就毕业：毕业页、能存成图片的毕业作品卡，毕业以后能自由试运行。第九到十一关的测试在浏览器里的 Pyodide 沙箱里真跑。第十关的帮手在同一次运行里排队或同时干，改程序的帮手在工作副本里改，交回时逐段三方合并（`node-diff3`），两边改到同一处、改得不一样才算冲突。另有不需要 API key 的演示（地址后面加 `?demo`）。
-- **验证到什么程度**：第 1–6 关和演示都有端到端测试，第七、八关只有单元和集成测试，在真实的 Edge 里通过，模型回复是假的。第九、十关的端到端测试写好了，还没在真浏览器里跑过；第十一关还没有端到端测试；单元和集成测试里，测试沙箱换成了假的。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
-- **接下来**：第一关已经换成新形式（剧情、教学、任务合成一条线，[细案](docs/plans/browser-only/level-01-redesign-spec.md)），项目负责人看过以后，后面的关一关一关照着改。第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页；第九关照[细案](docs/plans/browser-only/level-09-spec.md)做好了关卡本身和演示回放；第十关照[细案](docs/plans/browser-only/level-10-spec.md)做好了关卡本身和演示回放；第十一关照[细案](docs/plans/browser-only/level-11-spec.md)做好了关卡本身、毕业页、自由试运行和演示回放。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
-- 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
+- **代码是 0.11.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–11 关可以学完。第十一关交付评测通过就毕业：毕业页、能存成图片的毕业作品卡，毕业以后能自由试运行。第九到十一关的测试在浏览器里的 Pyodide 沙箱里真跑。第十关的帮手在同一次运行里排队或同时干，改程序的帮手在工作副本里改，交回时逐段三方合并（`node-diff3`），两边改到同一处、改得不一样才算冲突。首页可以选择免 Key 体验（`?demo`）或正式闯关（`?learn`）。
+- **验证到什么程度**：在本机 Edge 中验证了第 1–10 关的演示流程、第十一关的引导与预演，以及 Python 沙箱。演示使用预设回复。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
+- **接下来**：第一关已经换成新形式（剧情、教学、任务合成一条线，[细案](docs/plans/browser-only/level-01-redesign-spec.md)），项目负责人看过以后，后面的关一关一关照着改。第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身和演示回放，还差入场教学页；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页；第九关照[细案](docs/plans/browser-only/level-09-spec.md)做好了关卡本身和演示回放；第十关照[细案](docs/plans/browser-only/level-10-spec.md)做好了关卡本身和演示回放；第十一关照[细案](docs/plans/browser-only/level-11-spec.md)做好了关卡本身、毕业页、自由试运行和演示回放。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- 公网发布见 [通过 GitHub 部署到 EdgeOne](docs/deploy-edgeone.md)，分别发布主站和 Python 沙箱。旧的桌面版（0.4.0）在 git 历史里。
 
 ## 接手开发，从这里开始
 
@@ -60,7 +60,7 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-打开 `http://127.0.0.1:5173`，按 Ctrl+C 停止。在页面上填自己的 API key，或者点“没有 API key？先看演示”。
+打开 `http://127.0.0.1:5173`，按 Ctrl+C 停止。从首页点“免 Key 体验”就能用预设回复动手做。点“正式闯关”后，用自己的 API Key 连接模型。
 
 第九关跑测试用的沙箱会同时开在下一个端口 `http://127.0.0.1:5174`，不用单独启动。开发时可以打开 `http://127.0.0.1:5173/sandbox-check.html` 看沙箱的自检。
 

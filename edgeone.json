@@ -1,0 +1,22 @@
+{
+  "installCommand": "corepack pnpm install --frozen-lockfile",
+  "buildCommand": "VITE_SANDBOX_ORIGIN=https://sandbox.agentstep.cn corepack pnpm build",
+  "headers": [
+    {
+      "source": "/*",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors https://agentstep.cn https://www.agentstep.cn" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
+    {
+      "source": "/pyodide/*.wasm",
+      "headers": [{ "key": "Content-Type", "value": "application/wasm" }]
+    },
+    {
+      "source": "/pyodide/*.mjs",
+      "headers": [{ "key": "Content-Type", "value": "text/javascript" }]
+    }
+  ]
+}

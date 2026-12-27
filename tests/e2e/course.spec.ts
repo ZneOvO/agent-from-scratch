@@ -33,7 +33,7 @@ const shot = (page: Page, name: string) => process.env.E2E_SHOTS ? page.waitForT
 test('第一关从头到尾：开场、选员工、401 再改对、两封信、收尾；第二关解锁；刷新后进度还在，没有记住的 key 不在', async ({ page, model }) => {
   // 这个用例要看剧情和选人，先把准备好的记录清掉。
   await page.addInitScript(() => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); localStorage.clear(); } });
-  await page.goto('/');
+  await page.goto('/?learn');
   const dialog = page.locator('dialog[open]'), rail = guide(page), strip = page.locator('.guide-strip'), unfold = page.locator('.guide-strip-toggle'), says = page.locator('.guide-rail .employee-bubble');
   await expect(dialog).toContainText('就会有人打来应聘'); await shot(page, '01-opening'); await button(page, '去接线').click();
   await expect(dialog).toContainText('Agent 是能把一件事办完的 AI'); await expect(dialog).toContainText('1 / 2'); await shot(page, '01-agent'); await button(page, '下一个').click();
