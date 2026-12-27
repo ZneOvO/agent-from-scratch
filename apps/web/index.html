@@ -3,61 +3,253 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="在 AI 驿站，用 11 关亲手搭出一个 Agent。免登录体验，或用自己的 API Key 正式闯关。" />
+    <meta name="description" content="天天在用 Agent 产品，却说不清它怎么运作？打开网页，在画布上亲手搭一个。不写代码，没有 API Key 也能先体验。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AgentStep" />
+    <meta property="og:title" content="动手搭出你的第一个 Agent" />
+    <meta property="og:description" content="天天在用 Agent 产品，却说不清它怎么运作？打开网页，亲手搭一个就明白了。" />
+    <meta property="og:url" content="https://agentstep.cn/" />
+    <meta property="og:image" content="https://agentstep.cn/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>AgentStep · 从零开始的 Agent 学习</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- 纸飞机：首页和“正在打开课程”共用。中心在原点。 -->
+    <svg display="none" aria-hidden="true">
+      <symbol id="paper-plane" viewBox="-40 -40 80 80" overflow="visible">
+        <path d="m-32-6 64-29-17 61-16-22Z" fill="#5374dc"/>
+        <path d="m-1 4 33-39-40 35-5 27Z" fill="#a3baff"/>
+        <path d="m-13 27 12-23 7 10Z" fill="#2a499c"/>
+      </symbol>
+    </svg>
+    <!-- 点进课程以后、课程脚本到齐以前看到的一屏（src/opening.ts） -->
+    <template id="opening">
+      <div class="opening">
+        <div class="opening-sky" aria-hidden="true">
+          <svg class="opening-trail" viewBox="0 0 220 60" fill="none"><path d="M6 46c40 14 66-34 108-30 34 3 46 20 92 10"/></svg>
+          <svg class="opening-plane" viewBox="-40 -40 80 80"><use href="#paper-plane" x="-40" y="-40" width="80" height="80"/></svg>
+        </div>
+        <p role="status">正在打开课程</p>
+        <small hidden>第一次打开要下载课程，会多等一会儿</small>
+        <button type="button" hidden>再试一次</button>
+      </div>
+    </template>
     <template id="home">
-      <div class="station">
-        <header class="station-brand">
-          <svg aria-hidden="true" viewBox="0 0 40 40" fill="none">
-            <rect width="40" height="40" rx="12" fill="currentColor"/>
-            <path d="m8 19 23-10-8 23-4-10-11-3Z" fill="#fff"/>
-            <path d="m18 22 13-13-10.6 16.4-4.1 3.9Z" fill="#acc3ff"/>
-          </svg>
-          AgentStep <span>AI 驿站</span>
-        </header>
-        <main class="station-main">
-          <div class="station-copy">
-            <h1>动手搭出你的<br><em>第一个 Agent</em></h1>
-            <p>在画布上连接组件，带着 Agent 闯过 11 关。从回复第一封信开始，教它调用工具、记住信息、编写代码。</p>
-            <nav aria-label="选择学习模式">
-              <div>
-                <a class="station-try" href="?demo" aria-describedby="demo-hint">
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5Z" fill="currentColor"/></svg>
-                  免 Key 体验
-                </a>
-                <small id="demo-hint">免登录，使用预设回复</small>
-              </div>
-              <div>
-                <a href="?learn" aria-describedby="learn-hint">
-                  正式闯关
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-                </a>
-                <small id="learn-hint">使用自己的 API Key</small>
-              </div>
-            </nav>
-          </div>
-          <div class="station-art" aria-hidden="true">
-            <svg viewBox="0 0 500 460" fill="none">
-              <circle cx="250" cy="231" r="188" fill="#e6eeff"/>
-              <circle cx="250" cy="231" r="202" stroke="#c3d3fb" stroke-dasharray="2 9" stroke-width="2" stroke-linecap="round"/>
-              <path d="M14 300c-28-94 148-197 317-171 105 16 97 91 57 77-34-13-4-87 61-121" stroke="#829fe8" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round"/>
-              <path d="m415 76 64-29-17 61-16-22Z" fill="#5374dc"/>
-              <path d="m446 86 33-39-40 35-5 27Z" fill="#a3baff"/>
-              <path d="m434 109 12-23 7 10Z" fill="#2a499c"/>
-              <path d="M87 57q2 18 17 20-15 2-17 20-2-18-17-20 15-2 17-20M440 297q3 24 22 26-19 2-22 26-3-24-22-26 19-2 22-26" fill="#f7ae39"/>
-              <path d="M55 351q1 12 12 14-11 2-12 14-1-12-12-14 11-2 12-14M376 39q1 10 10 12-9 2-10 12-1-10-10-12 9-2 10-12" fill="#7393e9"/>
-              <ellipse cx="246" cy="428" rx="126" ry="12" fill="#dce4fa"/>
+      <div class="station" data-at="0">
+        <div class="station-glow" aria-hidden="true"></div>
+        <header class="station-top">
+          <a class="station-brand" href="#start" aria-label="AgentStep，回到开头">
+            <svg aria-hidden="true" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="12" fill="currentColor"/>
+              <path d="m8 19 23-10-8 23-4-10-11-3Z" fill="#fff"/>
+              <path d="m18 22 13-13-10.6 16.4-4.1 3.9Z" fill="#acc3ff"/>
             </svg>
-            <img src="/characters/whale/whale-work-1.webp" width="560" height="560" alt="">
-          </div>
+            AgentStep <span>AI 驿站</span>
+          </a>
+          <a class="station-github" href="https://github.com/ZneOvO/agent-from-scratch">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.23 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.88.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+            GitHub
+          </a>
+        </header>
+        <nav class="station-dots" aria-label="页面位置">
+          <a href="#start"><span>开场</span></a>
+          <a href="#why"><span>为什么学</span></a>
+          <a href="#how"><span>怎么学</span></a>
+          <a href="#begin"><span>开始</span></a>
+          <svg aria-hidden="true" viewBox="-40 -40 80 80"><use href="#paper-plane" x="-40" y="-40" width="80" height="80"/></svg>
+        </nav>
+        <main>
+          <section class="station-screen" id="start" aria-labelledby="start-title">
+            <div class="station-inner station-hero">
+              <div class="station-copy">
+                <h1 id="start-title"><span class="rise tell">动手搭出你的</span><br><em class="rise tell">第一个 Agent</em></h1>
+                <p class="rise">天天在用 Agent 产品，却说不清它怎么运作？<br>亲手搭一个就明白了。</p>
+                <div class="station-doors rise">
+                  <div>
+                    <a class="station-door station-try" href="?demo" aria-describedby="demo-hint">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5Z" fill="currentColor"/></svg>
+                      免 Key 体验
+                    </a>
+                    <small id="demo-hint">免登录，使用预设回复</small>
+                  </div>
+                  <div>
+                    <a class="station-door station-learn" href="?learn" aria-describedby="learn-hint">
+                      正式闯关
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                    </a>
+                    <small id="learn-hint">使用自己的 API Key</small>
+                  </div>
+                </div>
+                <p class="station-desk">建议用电脑打开</p>
+              </div>
+              <div class="station-art" aria-hidden="true">
+                <svg viewBox="0 0 500 460" fill="none">
+                  <circle class="art-disc" cx="250" cy="231" r="188" fill="#e6eeff"/>
+                  <circle class="art-ring" cx="250" cy="231" r="202" stroke="#c3d3fb" stroke-dasharray="2 9" stroke-width="2" stroke-linecap="round"/>
+                  <mask id="trail-mask" maskUnits="userSpaceOnUse" x="-10" y="60" width="500" height="270"><path class="art-reveal" pathLength="1" d="M14 300c-28-94 148-197 317-171 105 16 97 91 57 77-34-13-4-87 61-121" stroke="#fff" stroke-width="8"/></mask>
+                  <path class="art-trail" mask="url(#trail-mask)" d="M14 300c-28-94 148-197 317-171 105 16 97 91 57 77-34-13-4-87 61-121" stroke="#829fe8" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round"/>
+                  <g class="art-plane" transform="translate(449 85) rotate(19)"><use href="#paper-plane" x="-40" y="-40" width="80" height="80"/></g>
+                  <path class="art-star" d="M87 57q2 18 17 20-15 2-17 20-2-18-17-20 15-2 17-20" fill="#f7ae39"/>
+                  <path class="art-star" d="M440 297q3 24 22 26-19 2-22 26-3-24-22-26 19-2 22-26" fill="#f7ae39"/>
+                  <path class="art-star" d="M55 351q1 12 12 14-11 2-12 14-1-12-12-14 11-2 12-14" fill="#7393e9"/>
+                  <path class="art-star" d="M376 39q1 10 10 12-9 2-10 12-1-10-10-12 9-2 10-12" fill="#7393e9"/>
+                  <ellipse class="art-shade" cx="246" cy="428" rx="126" ry="12" fill="#dce4fa"/>
+                </svg>
+                <span class="station-whale" data-rest="work"><img src="/characters/whale/whale-work-1.webp" width="560" height="560" alt=""></span>
+              </div>
+            </div>
+            <a class="station-next rise" href="#why">
+              往下看
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+            </a>
+          </section>
+
+          <section class="station-screen" id="why" aria-labelledby="why-title">
+            <div class="station-inner">
+              <h2 class="tell" id="why-title">这两件事，你<em>遇到过吗</em>？</h2>
+              <div class="letters">
+                <div class="rise">
+                  <button class="letter" type="button" aria-pressed="false">
+                    <span class="letter-side letter-front">
+                      <svg class="letter-stamp" aria-hidden="true" viewBox="0 0 120 84" fill="none">
+                        <rect x="56" y="6" width="58" height="70" fill="#e6eeff"/>
+                        <rect class="letter-teeth" x="56" y="6" width="58" height="70"/>
+                        <rect x="63" y="13" width="44" height="56" fill="#fff"/>
+                        <use href="#paper-plane" x="65" y="21" width="40" height="40"/>
+                        <g class="letter-postmark"><circle cx="42" cy="42" r="26"/><circle cx="42" cy="42" r="18"/><path d="M62 30q8-5 16 0t16 0M66 42q8-5 16 0t16 0M62 54q8-5 16 0t16 0"/></g>
+                      </svg>
+                      <strong class="tell">用了很久，<br>还是不知道它怎么运作</strong>
+                      <span class="letter-cue">翻过来看回信 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></span>
+                    </span>
+                    <span class="letter-side letter-back">
+                      <strong>自己搭一遍，就知道了</strong>
+                      <span>它怎么收消息、怎么用工具、什么时候停，都是你亲手接起来的。</span>
+                      <svg class="letter-seal" aria-hidden="true" viewBox="0 0 60 60"><path d="M30 3c6 0 8 4 13 6s9 3 11 8 0 8 1 13-1 9-5 13-7 9-13 11-9 2-14 1-10-3-14-8S3 37 4 31s1-10 4-15 8-6 12-9 5-4 10-4Z"/><circle cx="30" cy="30" r="17"/><path d="m20 29 20-9-7 20-3.5-8.5Z"/></svg>
+                    </span>
+                  </button>
+                </div>
+                <div class="rise">
+                  <button class="letter" type="button" aria-pressed="false">
+                    <span class="letter-side letter-front">
+                      <svg class="letter-stamp" aria-hidden="true" viewBox="0 0 120 84" fill="none">
+                        <rect x="56" y="6" width="58" height="70" fill="#fdecc8"/>
+                        <rect class="letter-teeth" x="56" y="6" width="58" height="70"/>
+                        <rect x="63" y="13" width="44" height="56" fill="#fff"/>
+                        <path d="M85 23q3 17 18 19-15 2-18 19-3-17-18-19 15-2 18-19" fill="#f7ae39"/>
+                        <g class="letter-postmark"><circle cx="42" cy="42" r="26"/><circle cx="42" cy="42" r="18"/><path d="M62 30q8-5 16 0t16 0M66 42q8-5 16 0t16 0M62 54q8-5 16 0t16 0"/></g>
+                      </svg>
+                      <strong class="tell">想动手，<br>又怕麻烦</strong>
+                      <span class="letter-cue">翻过来看回信 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></span>
+                    </span>
+                    <span class="letter-side letter-back">
+                      <strong>打开网页就能开始</strong>
+                      <span>不装环境，不写代码。没有 API Key，也能先体验。</span>
+                      <svg class="letter-seal" aria-hidden="true" viewBox="0 0 60 60"><path d="M30 3c6 0 8 4 13 6s9 3 11 8 0 8 1 13-1 9-5 13-7 9-13 11-9 2-14 1-10-3-14-8S3 37 4 31s1-10 4-15 8-6 12-9 5-4 10-4Z"/><circle cx="30" cy="30" r="17"/><path d="m20 29 20-9-7 20-3.5-8.5Z"/></svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="station-screen" id="how" aria-labelledby="how-title">
+            <div class="station-inner">
+              <h2 class="tell" id="how-title">在这里，你<em>这样学</em></h2>
+              <ul class="features">
+                <li class="rise"><div class="feature">
+                  <svg class="feature-art art-wire" aria-hidden="true" viewBox="0 0 200 120" fill="none">
+                    <g class="card"><rect x="10" y="18" width="70" height="46" rx="8"/><rect class="tone-a" x="19" y="27" width="14" height="14" rx="4"/><path d="M40 34h28M19 52h34"/></g>
+                    <g class="card"><rect x="122" y="54" width="70" height="46" rx="8"/><rect class="tone-b" x="131" y="63" width="14" height="14" rx="4"/><path d="M152 70h28M131 88h34"/></g>
+                    <path class="wire" pathLength="1" d="M80 41c30 0 14 36 42 36"/>
+                    <circle class="ripple" cx="80" cy="41" r="5"/><circle class="ripple" cx="122" cy="77" r="5"/>
+                    <circle class="port" cx="80" cy="41" r="4.5"/><circle class="port" cx="122" cy="77" r="4.5"/>
+                    <path class="hand" d="m122 77 4 17 4-6 7-1Z"/>
+                  </svg>
+                  <div><h3>亲手搭</h3><p>拖组件、连线、点运行，不写代码。</p></div>
+                </div></li>
+                <li class="rise"><div class="feature">
+                  <svg class="feature-art art-log" aria-hidden="true" viewBox="0 0 200 120" fill="none">
+                    <g class="row row-3"><rect x="34" y="80" width="132" height="28" rx="7"/><circle class="tone-d" cx="49" cy="94" r="5"/><text x="62" y="98.5">拿到结果</text></g>
+                    <g class="row row-2"><rect x="34" y="46" width="132" height="28" rx="7"/><circle class="tone-c" cx="49" cy="60" r="5"/><text x="62" y="64.5">调用工具</text></g>
+                    <g class="row row-1"><rect x="34" y="12" width="132" height="28" rx="7"/><circle class="tone-b" cx="49" cy="26" r="5"/><text x="62" y="30.5">发给模型的消息</text></g>
+                  </svg>
+                  <div><h3>看得见</h3><p>每一步发了什么、拿回什么，随时能翻看。</p></div>
+                </div></li>
+                <li class="rise"><div class="feature">
+                  <svg class="feature-art art-steps" aria-hidden="true" viewBox="0 0 200 120" fill="none">
+                    <path class="step" d="M22 92h36v16H22Z"/><path class="step" d="M62 74h36v34H62Z"/><path class="step" d="M102 56h36v52h-36Z"/><path class="step" d="M142 38h36v70h-36Z"/>
+                    <g class="climber"><use href="#paper-plane" x="142" y="-3" width="36" height="36"/></g>
+                  </svg>
+                  <div><h3>由浅入深</h3><p>11 关，从第一次调用模型，到多个 Agent 分头干活。</p></div>
+                </div></li>
+                <li class="rise"><div class="feature">
+                  <svg class="feature-art art-real" aria-hidden="true" viewBox="0 0 200 120" fill="none">
+                    <g class="terminal"><rect x="12" y="24" width="82" height="72" rx="9"/><path class="prompt" d="m23 44 6 5-6 5"/><path d="M36 54h38M23 68h54M23 81h32"/></g>
+                    <g class="canvas"><rect x="106" y="24" width="82" height="72" rx="9"/><rect class="tone-a" x="117" y="37" width="20" height="14" rx="4"/><rect class="tone-b" x="157" y="67" width="20" height="14" rx="4"/><path d="M137 44c18 0 2 30 20 30"/></g>
+                    <g class="same"><circle cx="100" cy="60" r="14"/><path d="M94 57h12M94 63h12"/></g>
+                  </svg>
+                  <div><h3>对照真实产品</h3><p>每关都讲 Claude Code、Codex 是怎么做的。</p></div>
+                </div></li>
+                <li class="rise"><div class="feature">
+                  <svg class="feature-art art-letter" aria-hidden="true" viewBox="0 0 200 120" fill="none">
+                    <path class="flap" d="M54 56 100 22l46 34Z"/>
+                    <path class="inside" d="M54 56h92v52H54Z"/>
+                    <clipPath id="note-clip"><rect x="54" y="0" width="92" height="104"/></clipPath>
+                    <g clip-path="url(#note-clip)"><g class="note"><rect x="64" y="14" width="72" height="70" rx="4"/><path d="M75 28h50M75 39h50M75 50h30"/></g></g>
+                    <path class="pocket" d="m54 56 46 32 46-32v46a6 6 0 0 1-6 6H60a6 6 0 0 1-6-6Z"/>
+                    <circle class="seal" cx="100" cy="89" r="8"/>
+                  </svg>
+                  <div><h3>有剧情</h3><p>你是 AI 驿站的站长，带着 AI 员工处理来信。</p></div>
+                </div></li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="station-screen" id="begin" aria-labelledby="begin-title">
+            <div class="station-inner station-end">
+              <div class="station-art rise" aria-hidden="true">
+                <svg viewBox="0 0 500 460" fill="none">
+                  <circle cx="250" cy="231" r="188" fill="#e6eeff"/>
+                  <circle class="art-ring" cx="250" cy="231" r="202" stroke="#c3d3fb" stroke-dasharray="2 9" stroke-width="2" stroke-linecap="round"/>
+                  <path class="art-star" d="M440 97q3 24 22 26-19 2-22 26-3-24-22-26 19-2 22-26" fill="#f7ae39"/>
+                  <path class="art-star" d="M57 131q2 18 17 20-15 2-17 20-2-18-17-20 15-2 17-20" fill="#7393e9"/>
+                  <ellipse class="art-shade" cx="246" cy="428" rx="126" ry="12" fill="#dce4fa"/>
+                </svg>
+                <span class="station-whale" data-rest="idle"><img src="/characters/whale/whale-idle-1.webp" width="560" height="560" alt="" loading="lazy"></span>
+              </div>
+              <div class="station-copy">
+                <h2 class="tell" id="begin-title">适合<em>这样的你</em></h2>
+                <ul class="station-fit">
+                  <li class="rise"><svg aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7"/></svg>天天在用 Agent 产品，想弄懂它怎么运作</li>
+                  <li class="rise"><svg aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7"/></svg>写程序，准备自己开发 Agent</li>
+                </ul>
+                <div class="station-doors rise">
+                  <div>
+                    <a class="station-door station-try" href="?demo" aria-describedby="demo-hint">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5Z" fill="currentColor"/></svg>
+                      免 Key 体验
+                    </a>
+                  </div>
+                  <div>
+                    <a class="station-door station-learn" href="?learn" aria-describedby="learn-hint">
+                      正式闯关
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                    </a>
+                  </div>
+                </div>
+                <p class="station-note rise">懂一点编程会更顺。作品在平台里使用，不能导出成独立项目。</p>
+              </div>
+            </div>
+            <footer class="station-foot">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+              <span>建议使用电脑浏览器</span><span>免登录，免安装</span><span>学习进度保存在当前浏览器中</span>
+            </footer>
+          </section>
         </main>
-        <footer>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
-          建议使用电脑浏览器<span>学习进度保存在当前浏览器中</span>
-        </footer>
       </div>
     </template>
     <script type="module" src="/src/entry.ts"></script>

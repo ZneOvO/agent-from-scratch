@@ -7,6 +7,7 @@
 | `check-links.ts` | `pnpm check:links` | 手动跑，要联网：挨个打开“真实产品怎么看？”里的原文链接（`apps/web/src/levels/guide/real-products.ts`），看打不打得开、依据的那一节和摘的那句原话还在不在。什么时候跑见 [tests/README.md](../tests/README.md) |
 | `build-webpage-library.ts` | `pnpm webpage-library:build` | 生成课程网页库：联网读取 `packages/levels/src/course-webpages.ts` 列出的网页，写到 `apps/web/public/webpage-library/`。全部成功才写文件。前五关换成驿站主线以后，这个列表是空的，现在没有真实网页的快照；以后再加真实网页时才用得上。虚构资料不归它管，原样保留 |
 | `build-original-webpages.ts` | `corepack pnpm exec tsx scripts/build-original-webpages.ts` | 把 `packages/levels/materials/` 里的虚构资料生成快照，放进同一个目录。不联网，抓来的网页快照原样保留 |
+| `build-share-image.ts` | `corepack pnpm exec tsx scripts/build-share-image.ts` | 生成分享链接时用的预览图 `apps/web/public/share.jpg`。标题或者人物换了才要重做。不联网 |
 | `level04-context-sizing.ts` | `packages/integrations/tests/context-sizing.test.ts` | 按网页内容测算第四关的上下文容量。纯计算，不联网 |
 | `tutorials/` | 手动运行 | 教学页的内容源文件，以及图解、录像、素材清单的生成和核对工具。见 [tutorials/README.md](tutorials/README.md) |
 

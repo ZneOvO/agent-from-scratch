@@ -17,6 +17,7 @@
 | 位置 | 内容 |
 | --- | --- |
 | `entry.ts` | 根路径展示首页。带 `?demo` 或 `?learn` 时加载课程 |
+| `home.ts`、`opening.ts` | 首页的动效和交互；“正在打开课程”那一屏。文字和图在 `index.html` 的两个 `<template>`，样式在 `styles/home.css`。不用 React |
 | `main.tsx` | 课程入口，限制能连的地址，装上本地后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` 或演示 |
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
@@ -35,7 +36,7 @@
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
 | `components/` | 连接面板 `CanvasCredentialPanel`、模型回复与内容阅读（`ModelReply`、`ReadContent`）、顶栏 `WorkspaceLayout`、`CompletionReward` |
 | `api/` | `client.ts`、`session-feedback.ts`（会话关卡操作没做成的提示）、`run-failure.ts`（一次运行为什么停下） |
-| `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关）、`motion.ts`（“减少动态效果”和退场动画）、`Done`（保存成功的对勾）、`Coach`（贴着某一栏的气泡和逐栏介绍；摆在哪算在 `coach-place.ts`，看过没有记在 `coach-tour.ts`） |
+| `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关）、`reduce-motion.ts`（“减少动态效果”的开关，首页也用）、`motion.ts`（同一个开关给 React 用的写法，和退场动画）、`Done`（保存成功的对勾）、`Coach`（贴着某一栏的气泡和逐栏介绍；摆在哪算在 `coach-place.ts`，看过没有记在 `coach-tour.ts`） |
 | `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
 
 ## 用量和上下文页
