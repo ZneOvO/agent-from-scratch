@@ -1,26 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
+import { motionReduced, reduceMotionChoice, watchReduceMotion } from './reduce-motion';
 
-/** “减少动态效果”有两个来源：系统设置，和页面里的勾选。任一个打开，动效就全部停掉。
- * 页面的勾选只在这个标签页里有效，刷新还在；写在 <html> 上，样式直接读它。 */
-const key = 'agent-learning.reduce-motion';
-const listeners = new Set<() => void>();
-const system = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-function stored(): boolean | null {
-  try { const value = globalThis.sessionStorage?.getItem(key); return value === '1' ? true : value === '0' ? false : null; } catch { return null; }
-}
-let choice = stored();
-const apply = () => globalThis.document?.documentElement.toggleAttribute('data-reduce-motion', choice === true);
-apply();
-
-/** 页面里的勾选。null 是没动过，跟着系统设置。 */
-export function setReduceMotion(value: boolean | null): void {
-  choice = value;
-  try { if (value === null) globalThis.sessionStorage?.removeItem(key); else globalThis.sessionStorage?.setItem(key, value ? '1' : '0'); } catch { /* 存不了就只在这次打开期间有效 */ }
-  apply();
-  for (const listener of listeners) listener();
-}
-export const motionReduced = (): boolean => choice === true || (system()?.matches ?? false);
+export { motionReduced, setReduceMotion } from './reduce-motion';
 
 /** 脚本里的动画也用令牌的时长。减少动态效果时令牌是 0，自然就不动了。读不到（测试里没有样式）也当 0。 */
 export function tokenMs(name: '--dur-fast' | '--dur' | '--dur-confirm'): number {
@@ -28,13 +10,8 @@ export function tokenMs(name: '--dur-fast' | '--dur' | '--dur-confirm'): number 
   return Number.isFinite(amount) ? value.endsWith('ms') ? amount : amount * 1000 : 0;
 }
 
-function subscribe(listener: () => void) {
-  const media = system();
-  listeners.add(listener); media?.addEventListener('change', listener);
-  return () => { listeners.delete(listener); media?.removeEventListener('change', listener); };
-}
-export const useReduceMotionChoice = (): boolean | null => useSyncExternalStore(subscribe, () => choice, () => null);
-export const useMotionReduced = (): boolean => useSyncExternalStore(subscribe, motionReduced, () => false);
+export const useReduceMotionChoice = (): boolean | null => useSyncExternalStore(watchReduceMotion, reduceMotionChoice, () => null);
+export const useMotionReduced = (): boolean => useSyncExternalStore(watchReduceMotion, motionReduced, () => false);
 
 /**
  * 退场动画。React 一卸下弹窗或面板，它就没了，来不及淡出。所以在它离开的那一刻留一个副本，

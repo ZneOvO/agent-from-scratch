@@ -8,6 +8,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [开发说明](development.md) | 要改代码的人从这里开始：读哪几份、有哪些约定、怎么运行和检查、目录 |
 | [GitHub 自动部署到 EdgeOne](deploy-edgeone.md) | 主站、Python 沙箱、域名与证书、上线检查和更新 |
 | [纯网页版实施计划](plans/browser-only/implementation-plan.md) | 现行计划：目标、现状调研、目标架构、14 个阶段、已确认的决定、**进度记录** |
 | [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。现在没有 |

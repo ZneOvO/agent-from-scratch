@@ -25,6 +25,30 @@ const contentSecurityPolicyTag = (frameSources: string): Plugin => ({
   transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy(frameSources) }, injectTo: 'head-prepend' }],
 });
 
+/**
+ * 首页趁空先把课程的脚本和样式下载好（apps/web/src/home.ts 的 courseDownload）。文件名带哈希，构建完才知道，写在首页模板的 data-course-files 上。
+ * 开发时没有这一项，首页就不提前下载。
+ */
+const courseFiles = (): Plugin => ({
+  name: 'course-files', apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      const files = new Set<string>(), home = '<template id="home">';
+      const add = (name: string) => {
+        const chunk = bundle?.[name];
+        if (files.has(name) || chunk?.type !== 'chunk' || chunk.isEntry) return;
+        files.add(name);
+        for (const style of chunk.viteMetadata?.importedCss ?? []) files.add(style);
+        chunk.imports.forEach(add);
+      };
+      for (const chunk of Object.values(bundle ?? {})) if (chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith('/src/main.tsx')) add(chunk.fileName);
+      if (!files.size || !html.includes(home)) throw new Error('没找到课程的入口或者首页模板，首页没法提前下载课程。');
+      return html.replace(home, `<template id="home" data-course-files="${[...files].map(file => `/${file}`).join(' ')}">`);
+    },
+  },
+});
+
 const sandboxConfigFile = fileURLToPath(new URL('./apps/sandbox/vite.config.ts', import.meta.url));
 /**
  * 第九关的测试沙箱（apps/sandbox）跟着主站走，不用另开命令：
@@ -64,7 +88,7 @@ export default defineConfig(({ mode }) => {
   const sandboxOrigin = loadEnv(mode, fileURLToPath(new URL('./apps/web', import.meta.url)), 'VITE_')['VITE_SANDBOX_ORIGIN']?.trim();
   return {
     root: 'apps/web',
-    plugins: [react(), contentSecurityPolicyTag(sandboxOrigin || LOCAL_SANDBOX_FRAMES), sandboxCompanion()],
+    plugins: [react(), contentSecurityPolicyTag(sandboxOrigin || LOCAL_SANDBOX_FRAMES), courseFiles(), sandboxCompanion()],
     resolve: { alias: { '@agent-learning/contracts': fileURLToPath(new URL('./packages/contracts/src/index.ts', import.meta.url)) } },
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true },
