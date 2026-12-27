@@ -1,8 +1,9 @@
 // 第十一关交付页要显示的话：评测说明、三份题一份一行、每份点开的两次运行和判定八条、一轮的结论。细案第八节“交付页”、第十节。
 // 一轮怎么跑在 packages/evaluation/src/anniversary-round.ts；这里只把一轮的记录排成页面上的样子，不改记录。
 import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_HALF_NAMES, ANNIVERSARY_LIMITS, ANNIVERSARY_ROUND_ESTIMATE, ANNIVERSARY_RULE, DELIVERY_SET_IDS, attemptModelCalls } from '@agent-learning/contracts';
-import type { AnniversaryCheckId, AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryVerdict, RoundAttempt, RoundSet, TrialRun } from '@agent-learning/contracts';
+import type { AnniversaryCheckId, AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryVerdict, RoundAttempt, RoundSet, RunReport, SessionArchive, TrialRun } from '@agent-learning/contracts';
 import { roundConclusionText } from '../../../../../../packages/evaluation/src/anniversary-round';
+import { INTEGRATED_TOPICS } from '../../../../../../packages/levels/src/integrated-level';
 
 /** 评测说明，开始前看。一行一件事。 */
 export function deliveryRules(stations: readonly string[]): string[] {
@@ -61,12 +62,28 @@ export function setRows(round: AnniversaryRound | null, sets: Readonly<Record<An
 /** 一轮在跑时，接线页、帮手页、权限页只能看不能改。 */
 export const editingLocked = (round: AnniversaryRound | null): boolean => round?.status === 'running';
 
-/** 这一轮的结论：在跑时说跑到哪了，跑完说结论，停下、作废说原因。 */
-export function roundSummary(round: AnniversaryRound | null, sets: Readonly<Record<AnniversarySetId, Pick<AnniversarySet, 'station'>>>): string {
+/** 正在跑的那次，已经叫了几次模型。 */
+export interface LiveRun { readonly runId: string; readonly calls: number }
+/** 一次运行叫了几次模型：她和帮手的都算。和跑完以后记进评测的那个数（anniversary-run.ts）数法一样。 */
+export const reportModelCalls = (report: Pick<RunReport, 'calls'>): number => report.calls.filter(call => call.kind === 'model').length;
+/**
+ * 跑着的那份叫了几次模型：评测记录要跑完一整份才加，这里先把它跑完的上午、正在跑的那次数出来。
+ * 只给页面上那个数用，不写进记录，也不拿去算上限。已经记进这一轮的、别的轮的都不数，不会数两遍。
+ */
+export function unrecordedCalls(round: AnniversaryRound | null, archives: readonly SessionArchive[], live: LiveRun | null): number {
+  if (round?.status !== 'running') return 0;
+  const recorded = new Set(round.sets.flatMap(set => set.attempts).flatMap(attemptRuns).map(run => run.runId));
+  const ended = archives.filter(archive => archive.session.topic === INTEGRATED_TOPICS.evaluation).flatMap(archive => archive.reports).filter(report => report.createdAt >= round.startedAt && !recorded.has(report.runId));
+  const running = live && !recorded.has(live.runId) && !ended.some(report => report.runId === live.runId) ? live.calls : 0;
+  return ended.reduce((sum, report) => sum + reportModelCalls(report), running);
+}
+
+/** 这一轮的结论：在跑时说跑到哪了，跑完说结论，停下、作废说原因。unrecorded 是跑着的那份叫了几次，见 unrecordedCalls。 */
+export function roundSummary(round: AnniversaryRound | null, sets: Readonly<Record<AnniversarySetId, Pick<AnniversarySet, 'station'>>>, unrecorded = 0): string {
   if (!round) return '还没评测过。';
   if (round.status === 'running') {
     const current = currentSet(round), done = round.sets.filter(set => set.result !== null).length;
-    return current ? `正在跑第 ${done + 1} 份（${sets[current].station}），已经叫了 ${round.modelCalls} 次模型。` : '正在收尾。';
+    return current ? `正在跑第 ${done + 1} 份（${sets[current].station}），已经叫了 ${round.modelCalls + unrecorded} 次模型。` : '正在收尾。';
   }
   return roundConclusionText(round)!;
 }

@@ -12,6 +12,7 @@ import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_
 import type { RuleDraft } from '../level-09/permissions-view';
 import { cardUnsaved, helpersUnsaved, NO_EDITS, savedRoster, shownCard, shownConcurrency, shownDraft, withCardEdit, withConcurrencyEdit, withoutCard } from './helper-edits';
 import type { HelperEdits } from './helper-edits';
+import { onPreviewAsk } from '../level-11/preview-ask';
 import { callsText, HELPER_LOOP, keyOptions, LOOSER_NOTE, STACK_NOTE, stackedPreview, UNPLACED_NOTE, UNSAVED_NOTE, withExamples } from './helpers-view';
 import type { HelperDraft } from './helpers-view';
 import '../level-09/permissions-panel.css';
@@ -162,6 +163,8 @@ function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { ro
   const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
   const preview = useMemo(() => card ? stackedPreview(her, card, tool, path, unattended) : null, [her, card, tool, path, unattended]);
+  // 演示里点了“帮我做这一步”：要试的那一件替他选上、勾上，下面的表跟着变。只有第十一关这样，别的关的预演不听。
+  useEffect(() => unattendedSwitch ? onPreviewAsk(ask => { setName(ask.helper); setTool(ask.tool); setFile(files.includes(ask.path) ? ask.path : CUSTOM); setCustom(ask.path); setUnattended(ask.unattended); }) : undefined, [unattendedSwitch, files]);
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
   return <section data-look="preview" aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>

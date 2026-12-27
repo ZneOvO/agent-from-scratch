@@ -1,5 +1,5 @@
 // 第十一关的引导，在真的浏览器里量（1920×1080）：题目页本站那份自己展开；任务 2 要用的两块在帮手页底下，轮到哪步就滚到哪；四处的字不顶着左边。
-// 演示进任务 2 还是“询问”，自己改得对；上午跑完，右边那栏不自己往上滚。
+// 交付页三份题前面有小三角；演示进任务 2 还是“询问”，自己改得对；上午跑完，右边那栏不自己往上滚。
 import type { Page } from '@playwright/test';
 import { at, enterAfter, guide, openDemo } from './by-hand';
 import { button, expect, test } from './support';
@@ -16,6 +16,9 @@ test('第十一关：本站那份题自己展开，气泡贴着它；帮手页�
   const cards = page.locator('.question-card'), bubble = page.locator('.coach-bubble'); await expect(cards.first()).toContainText('上午您要说的话'); expect(await cards.evaluateAll(items => items.map(item => (item as HTMLDetailsElement).open))).toEqual([true, false, false, false, false]);
   await expect(bubble).toContainText('本站这份题'); const home = (await cards.first().boundingBox())!; await expect.poll(async () => Math.abs((await bubble.boundingBox())!.y - home.y - home.height)).toBeLessThan(30);
   expect(await gap(page)).toBeGreaterThan(16); await page.getByRole('tab', { name: '交付' }).click(); await expect(page.locator('.delivery-rules')).toBeVisible(); expect(await gap(page)).toBeGreaterThan(16);
+  // 三份题那几行前面有小三角，和“评测说明”一样，看得出能点开；展开了朝下。
+  const marks = () => page.locator('.anniversary-delivery details > summary').evaluateAll(items => items.map(item => { const { display, listStyleType } = getComputedStyle(item); return `${display} ${listStyleType}`; }));
+  expect(await marks()).toEqual(['list-item disclosure-open', ...Array<string>(3).fill('list-item disclosure-closed')]); await page.locator('.delivery-row summary').first().click(); expect((await marks())[1]).toBe('list-item disclosure-open');
 
   await enterAfter(page, 'integrated', { done: 2, round: 1, reference: 1, advanced: 1 }, '没人在旁边');
   await expect(at(page)).toContainText('在“帮手”页的“预演”里'); await expect(page.locator('.helpers-panel')).toBeVisible(); await expect.poll(() => whole(page, 'preview')).toBe(true);
