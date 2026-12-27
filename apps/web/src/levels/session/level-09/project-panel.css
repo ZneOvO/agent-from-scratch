@@ -23,8 +23,8 @@
 .project-file-list button[aria-pressed="true"] { background:var(--bg-inset); font-weight:600; }
 .project-code,.project-diff { margin:0; padding:8px 0; overflow-x:auto; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); font-family:var(--font-mono); font-size:12px; line-height:1.6; }
 .project-code-line,.project-diff-line { display:block; padding:0 10px 0 0; white-space:pre; }
-/* 说明文字（.md）换行：换下去的那行对着上一行的字，不压到行号底下。行号那一格宽 3em，加上左右一共 16px。 */
-.project-code[data-prose] .project-code-line { padding-left:calc(3em + 16px); text-indent:calc(-3em - 16px); white-space:pre-wrap; overflow-wrap:anywhere; }
+/* 说明文字（.md）换行：换下去的那行对着上一行的字，不压到行号底下。行号那一格连右边的空一共宽 3em，外面再隔 10px。 */
+.project-code[data-prose] .project-code-line { padding-left:calc(3em + 10px); text-indent:calc(-3em - 10px); white-space:pre-wrap; overflow-wrap:anywhere; }
 .project-code[data-prose] .project-number { text-indent:0; }
 .project-number { display:inline-block; min-width:3em; margin-right:10px; padding-right:6px; color:var(--ink-muted); text-align:right; user-select:none; }
 .project-sign { display:inline-block; width:1.2em; }
