@@ -4,8 +4,8 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ANNIVERSARY_CHECK_TITLES, CHANGELOG_FILE, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
-import type { AnniversaryCheck, MemoryEntry, ProjectFiles, SolutionSpec, TrialRun } from '@agent-learning/contracts';
+import { ANNIVERSARY_CHECK_TITLES, CHANGELOG_FILE, DraftSchema, PERMISSION_COMPONENT, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
+import type { AnniversaryCheck, MemoryEntry, PermissionSettings, ProjectFiles, SolutionSpec, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { sessionGuideView } from '../src/levels/session/guide';
@@ -16,7 +16,10 @@ import { CodingCompareExtra } from '../src/levels/session/level-09/CodingLesson'
 import { levelElevenPage } from '../src/levels/session/level-11/page';
 import { AnniversaryHelpers, OpeningView, ReplayView, VerdictView } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost } from '../src/levels/session/page';
+import { groupAllRight, rulesChanged, unattendedGroup, withGroupRight } from '../src/levels/session/level-11/lesson-view';
 import { levelElevenGuide } from '../src/levels/session/level-11/tasks';
+import { permissionPlacement, withAddedPermissionRules, withPermissionSettings } from '../../../packages/levels/src/permission-settings';
+import { rosterPlacement, withRosterSettings } from '../../../packages/levels/src/roster-settings';
 import { ROUND_TEXT } from '../../../packages/evaluation/src';
 import { OVERFIT_PROMPT_LINES, OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
 import { deliveryRules } from '../src/levels/session/level-11/delivery-view';
@@ -208,8 +211,34 @@ describe('第十一关的“对照”', () => {
   });
 });
 
+describe('“没人在旁边那组”，演示里替他改', () => {
+  const nodes = (value: SolutionSpec) => value.agents[0]!.flow.nodes, helpers = (value: SolutionSpec) => rosterPlacement(value).roster.helpers;
+  /** 权限规则以外的，一个字都不该变。 */
+  const rest = (value: SolutionSpec) => JSON.stringify([nodes(value).filter(node => node.kind !== PERMISSION_COMPONENT.kind).map(({ config, ...node }) => { const { helpers: _cards, ...own } = config as Record<string, unknown>; return { ...node, own }; }), helpers(value).map(({ permissions, ...card }) => ({ ...card, mode: permissions.mode })), permissionPlacement(value).settings.mode]);
+
+  it('只换「修周报的」那条规则：系统提示、帮手卡上的字、自己加的帮手和规则都不动；换以前那份不改', () => {
+    const base = solution(1), roster = rosterPlacement(base).roster;
+    // 学习者自己改过的：系统提示、保管费那张卡的工牌、多招的一个帮手、权限页多加的一条。
+    const mine = withAddedPermissionRules(withRosterSettings({ ...base, agents: base.agents.map(agent => ({ ...agent, flow: { ...agent.flow, nodes: agent.flow.nodes.map(node => node.kind === 'system.prompt' ? { ...node, config: { ...node.config, text: '我自己写的系统提示' } } : node) } })) }, { ...roster, concurrency: 3, helpers: [...roster.helpers.map(card => card.name === '修保管费的' ? { ...card, badge: '我自己写的工牌' } : card), { ...roster.helpers[0]!, name: '我招的' }] }), [{ kinds: ['delete'], path: 'src/**', effect: 'ask' }]);
+    const before = JSON.stringify(mine), fixed = withGroupRight(mine);
+    expect(groupAllRight(mine)).toBe(false); expect(groupAllRight(fixed)).toBe(true); expect(JSON.stringify(mine)).toBe(before);
+    expect(rest(fixed)).toBe(rest(mine)); expect(rosterPlacement(fixed).roster.concurrency).toBe(3); expect(permissionPlacement(fixed).settings).toEqual(permissionPlacement(mine).settings);
+    expect(rulesChanged(mine, fixed)).toEqual(['「修周报的」卡上，“改 · src/report.py → 询问”改成了“改 · src/report.py → 允许”']);
+    // 本来就都对的，原样还回来。
+    expect(withGroupRight(fixed)).toBe(fixed); expect(rulesChanged(fixed, fixed)).toEqual([]);
+  });
+  it('别的几种不对，也一下改对，改了什么写得出来', () => {
+    const base = solution(1), gate = (rules: PermissionSettings['rules'], mode: PermissionSettings['mode'] = 'autoEdit') => withPermissionSettings(base, { mode, rules });
+    const deny = (path: string) => ({ kinds: ['edit', 'delete'] as ('edit' | 'delete')[], path, effect: 'deny' as const });
+    for (const start of [gate([]), gate([deny('tests/**')]), gate([deny('tests/**'), deny('data/**')], 'askBeforeEdit'), gate([deny('tests/**'), deny('data/**'), { kinds: ['edit', 'delete'], path: 'src/**', effect: 'ask' }]), gate([deny('tests/**'), deny('data/**'), { kinds: ['edit'], path: '**', effect: 'ask' }])]) {
+      const fixed = withGroupRight(start); expect(unattendedGroup(fixed).filter(row => !row.ok), JSON.stringify(permissionPlacement(start).settings)).toEqual([]); expect(rest(fixed)).toBe(rest(start)); expect(rulesChanged(start, fixed).length).toBeGreaterThan(0);
+    }
+    expect(rulesChanged(gate([]), withGroupRight(gate([])))[0]).toBe('她的权限里，加了“改、删 · tests/** → 拒绝”、“改、删 · data/** → 拒绝”');
+  });
+});
+
 it('先点“一键试”、后做预演：轮到“一键试”那步时，已经六件都对的照样记上；不对的不记', () => {
-  const host = (round: number, look: (sight: string) => void) => ({ solution: solution(round), look }) as unknown as AnniversaryHost, tryAll = () => fireEvent.click(screen.getByRole('button', { name: '一键试' }));
+  const host = (round: number, look: (sight: string) => void) => ({ solution: solution(round), look, now: { fixed: null }, board: { clearFixed() {} } }) as unknown as AnniversaryHost, tryAll = () => fireEvent.click(screen.getByRole('button', { name: '一键试' }));
   // 第一次问的时候还没轮到这一步，引导不收；换到这一步，页面重画，要再问一遍。
   const early = vi.fn(), { rerender } = render(<AnniversaryHelpers host={host(2, early)} />); expect(early).not.toHaveBeenCalled(); tryAll(); expect(screen.getByText('六件都对。')).toBeTruthy(); expect(early).toHaveBeenCalledWith('group');
   const due = vi.fn(); rerender(<AnniversaryHelpers host={host(2, due)} />); expect(due).toHaveBeenCalledWith('group'); cleanup();

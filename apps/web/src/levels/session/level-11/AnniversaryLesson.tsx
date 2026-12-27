@@ -21,7 +21,7 @@ import { ProjectPanel } from '../level-09/ProjectPanel';
 import type { AnniversaryHost } from '../page';
 import { AnniversaryDelivery, VerdictChecks } from './AnniversaryDelivery';
 import { checksGreen, findConfiguration, latestPractice, latestRehearsal } from './board';
-import { bookBefore, groupAllRight, openingPlan, rulesChanged, unattendedGroup } from './lesson-view';
+import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
 import { formatKept, notebookRules } from './records';
 import { practiceProject } from './routes';
@@ -179,9 +179,9 @@ export function OverfitView({ host }: { host: AnniversaryHost }) {
 
 export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
   const [rows, setRows] = useState<readonly GroupRow[] | null>(null);
-  // 演示里“帮我做这一步”会替他改好：一改成六件都对，就把结果摆出来，不用再点“一键试”，底下写刚改了哪条。
-  const opened = useRef(host.solution), changed = useMemo(() => host.demo ? rulesChanged(opened.current, host.solution) : [], [host.demo, host.solution]);
-  const shown = rows !== null || changed.length > 0 && groupAllRight(host.solution);
+  // 演示里“帮我做这一步”刚替他改好的：不用再点“一键试”，结果直接摆开，底下写改了哪条。离开这一页就收起来。
+  const { fixed } = host.now, shown = rows !== null || fixed !== null;
+  useEffect(() => () => host.board.clearFixed(), []);
   const live = useMemo(() => shown ? unattendedGroup(host.solution) : null, [shown, host.solution]);
   const right = !!live?.every(row => row.ok);
   // 六件都对才算做到，光点一下不算。先点了这个、后做预演的，等轮到这一步再记，所以每次画都问一遍，记过了就不再记。
@@ -196,7 +196,7 @@ export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
     {live && <><table className="helpers-preview" aria-label="没人在旁边那组"><thead><tr><th scope="col">预演</th><th scope="col">要是</th><th scope="col">现在</th></tr></thead>
       <tbody>{live.map(row => <tr key={row.id} data-ok={row.ok}><td>{row.label}</td><td>{row.expect === 'allow' ? '允许' : '拒绝'}</td><td role="status">{row.ok ? '✓ ' : '✗ '}{row.text}</td></tr>)}</tbody></table>
       <p role="status">{live.every(row => row.ok) ? '六件都对。' : `还有 ${live.filter(row => !row.ok).length} 件不对。`}</p></>}
-    {changed.length > 0 && <p className="permission-note">刚改的：{changed.join('；')}。</p>}
+    {!!fixed?.length && <p className="permission-note">刚替您改的：{fixed.join('；')}。</p>}
   </section>;
 }
 

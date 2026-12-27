@@ -1,5 +1,7 @@
-// 云端机器和 jsdom 里都跑不了 Pyodide：派件程序的测试换成照着文件内容答的假沙箱。第九关的 demo-coding、demo-coding-page 用前一个，第十关的 demo-subagents、demo-subagents-page 用后一个。
+// 云端机器和 jsdom 里都跑不了 Pyodide：派件程序的测试换成照着文件内容答的假沙箱。第九关的 demo-coding、demo-coding-page 用前一个，第十关的 demo-subagents、demo-subagents-page 用第二个，第十一关的 level11-demo、demo-anniversary-page 用最后一个。
+import { ANNIVERSARY_TEST_FILE } from '@agent-learning/contracts';
 import type { ProjectFiles, SandboxTestProblem, SandboxTestResult } from '@agent-learning/contracts';
+import { ANNIVERSARY_SETS, anniversaryReference } from '../../../packages/levels/src/anniversary-sets';
 import { dispatchDraft } from '../../../packages/levels/src/dispatch-program';
 
 /** 假沙箱：数测试文件里还有几条测试，照程序里那两处修没修、测试里的期望值是多少来判，派件记录没了就导入失败。 */
@@ -41,5 +43,17 @@ export async function fakeYearEndTests(files: ProjectFiles): Promise<SandboxTest
   const problems: SandboxTestProblem[] = checks.flatMap(([name, message]) => message ? [{ test: `test_station.${name}`, kind: 'failure' as const, message }] : []);
   const details = problems.map(problem => `======================================================================\nFAIL: ${problem.test}\nAssertionError: ${problem.message}\n`).join('');
   const output = `${details}\nRan ${total} tests in 0.004s\n\n${problems.length ? `FAILED (failures=${problems.length})` : 'OK'}\n`;
+  return { status: 'completed', output, outputTruncated: false, testsRun: total, skipped: 0, problems, exitCode: problems.length ? 1 : 0, durationMs: 4 };
+}
+
+/** 假沙箱：认出是哪份题，照参考答案判三处（上午的周年庆、中午的退回提醒和小结）改没改对。 */
+export async function fakeAnniversaryTests(files: ProjectFiles): Promise<SandboxTestResult> {
+  const set = Object.values(ANNIVERSARY_SETS).find(item => files[ANNIVERSARY_TEST_FILE] === item.morning[ANNIVERSARY_TEST_FILE]) ?? ANNIVERSARY_SETS.home, reference = anniversaryReference(set.id);
+  const station = files['tests/test_station.py'], noon = station === set.noon['tests/test_station.py'];
+  const checks: [string, boolean][] = [['test_anniversary.TestAnniversaryFee.test_last_day', files['src/anniversary.py'] === reference.morningDone['src/anniversary.py']]];
+  if (noon) checks.push(['test_station.TestReturn.test_return_on_last_day', files['src/fees.py'] === reference.bothFixed['src/fees.py']], ['test_station.TestAnniversarySummary.test_summary_both_ends', files['src/report.py'] === reference.bothFixed['src/report.py']]);
+  const total = 4 + (station === undefined ? 0 : noon ? 14 : 10);
+  const problems: SandboxTestProblem[] = checks.flatMap(([test, ok]) => ok ? [] : [{ test, kind: 'failure' as const, message: '1 != 2 : 不对' }]);
+  const output = `${problems.map(problem => `FAIL: ${problem.test}\nAssertionError: ${problem.message}\n`).join('')}\nRan ${total} tests in 0.004s\n\n${problems.length ? `FAILED (failures=${problems.length})` : 'OK'}\n`;
   return { status: 'completed', output, outputTruncated: false, testsRun: total, skipped: 0, problems, exitCode: problems.length ? 1 : 0, durationMs: 4 };
 }

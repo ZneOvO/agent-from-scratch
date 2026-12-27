@@ -53,6 +53,7 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'apps/web/tests/level-10-modules.test.tsx': [9, 10],
   'apps/web/tests/level-10-hands.test.tsx': [10],
   'apps/web/tests/level-11-modules.test.tsx': [10, 11],
+  'apps/web/tests/demo-anniversary-page.test.tsx': [11],
   'apps/web/tests/level-09-page.test.tsx': [9],
   'apps/web/tests/module-misplaced-card.test.tsx': [3, 5],
   'apps/web/tests/module-guide-interrupted.test.tsx': [3, 5],
