@@ -14,6 +14,7 @@ import { CenterDialog } from '../../ui/CenterDialog';
 import { HelpTip } from '../../ui/HelpTip';
 import type { CompactionBlock } from './level-06/compaction-ready';
 import { contentNow } from './level-06/content-now';
+import type { AskLine, TurnAsk } from './help-asks';
 import type { ContextLesson } from './page';
 import type { TrialColumn } from './trial-columns';
 import { lastSteppedRun, runSteps } from './run-steps';
@@ -43,8 +44,10 @@ interface Props {
   onTrials(): void;
   /** 前后翻了一次。 */
   onMove?(): void;
+  /** 演示里“帮我做这一步”替他翻时，说一声翻到哪。 */
+  turnAsks?: AskLine<TurnAsk>;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, run = null, disabled, running = false, unready = null, onWiring, onCompact, onUndo, onTrials, onMove }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, run = null, disabled, running = false, unready = null, onWiring, onCompact, onUndo, onTrials, onMove, turnAsks }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
@@ -62,7 +65,7 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, r
     {block && <Unready block={block} onWiring={onWiring} />}
     {here?.status === 'running' && <p role="status">{here.trigger === 'trial' ? '正在试写摘要…' : '正在写摘要…'}</p>}
     {here?.status === 'failed' && <p role="alert">{here.reason?.message ?? '摘要没写成。'}上下文没有变，可以再试一次。</p>}</>;
-  return <ContextView calls={all} run={run} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
+  return <ContextView calls={all} run={run} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})} {...(turnAsks ? { turnAsks } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。{!taught ? null : block === 'summary' ? '压缩还没接好，先去接。' : block ? '接线还跑不起来，先去改。' : '先压缩。'}</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
     {threshold && <p className="context-next">用到 {formatTokens(threshold.tokens)} token（窗口的 {threshold.percent}%）就先压缩，这条线叫阈值。{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
