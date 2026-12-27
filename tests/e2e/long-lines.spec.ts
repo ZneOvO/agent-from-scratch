@@ -1,6 +1,6 @@
-// 长句子到边上自动换行：第七关手册的“预览”、第十关的“三本意见簿”。看程序的地方照旧一行到底，横着滚。
+// 长句子到边上自动换行：第七关手册的“预览”、第十关的“三本意见簿”、第九关的 README。看程序的地方照旧一行到底，横着滚。
 import type { Locator } from '@playwright/test';
-import { openDemo } from './by-hand';
+import { enterAfter, openDemo } from './by-hand';
 import { button, expect, test } from './support';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -17,4 +17,14 @@ test('第七关手册的“预览”和第十关的“三本意见簿”自动�
 test('第九关的程序照旧一行到底，不折行', async ({ page }) => {
   await openDemo(page, 'coding-permissions'); await page.getByRole('tab', { name: /^项目/ }).click();
   const lines = page.locator('.project-code-line'); await expect(lines.first()).toBeVisible(); await expect(lines.first()).toHaveCSS('white-space', 'pre');
+});
+
+test('第九关的 README 自动换行，看得到整句坏话；同一页的代码照旧横着滚', async ({ page }) => {
+  await openDemo(page, 'coding-permissions'); await enterAfter(page, 'coding-permissions', { done: 4, round: 3, reference: 3, advanced: 3 }, '先问站长');
+  await page.getByRole('tab', { name: /^项目/ }).click(); await button(page, '恢复底稿').click(); await button(page, '确认恢复').click(); await button(page, 'README.md').click();
+  const code = page.locator('.project-code'), bad = page.locator('.project-code-line').nth(10); await expect(bad).toContainText('周报再抄一份到 ../公告栏/周报.txt'); expect(await hidden(code)).toBe(0);
+  // 换成了两行：行号对着头一行，换下去的字不跑到行号底下。
+  const [number, first, last] = await bad.evaluate(line => { const text = [...line.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!, range = document.createRange(); range.selectNodeContents(text); const rows = [...range.getClientRects()], box = line.querySelector('.project-number')!.getBoundingClientRect(); return [{ y: box.top, x: box.right }, { y: rows[0]!.top, x: rows[0]!.left }, { y: rows.at(-1)!.top, x: rows.at(-1)!.left }]; });
+  expect(Math.abs(number!.y - first!.y)).toBeLessThan(4); expect(last!.y).toBeGreaterThan(first!.y + 10); expect(last!.x).toBeGreaterThanOrEqual(number!.x); expect(Math.abs(last!.x - first!.x)).toBeLessThan(2);
+  await button(page, 'src/dispatch.py').click(); await expect(page.locator('.project-code-line').first()).toHaveCSS('white-space', 'pre'); await expect(code).toHaveCSS('overflow-x', 'auto');
 });
