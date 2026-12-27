@@ -4,7 +4,7 @@
 
 ## 它做什么
 
-- React 19 + Vite 的单页应用。入口是 `index.html` → `src/main.tsx` → `WorkspaceApp`。
+- React 19 + Vite 的单页应用。`index.html` → `src/entry.ts` 显示介绍页。选好模式后才加载 `src/main.tsx` 和工作台。
 - 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；从第五关起编辑 Agent 内核，并在会话页里和它对话；读教学页。
 - 界面组件不调用模型、不执行工具、不判分，这些都在本地后端（`src/local-backend/`）。
 - 除了 `src/local-backend/`，界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`。`src/local-backend/` 另外导入 `runtime`、`evaluation`、`environments` 和 `integrations`。
@@ -16,7 +16,8 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `main.tsx` | 入口：限制能连的地址，装上本地后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` 或演示 |
+| `entry.ts` | 根路径展示首页。带 `?demo` 或 `?learn` 时加载课程 |
+| `main.tsx` | 课程入口，限制能连的地址，装上本地后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` 或演示 |
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
@@ -108,7 +109,7 @@
 
 没有 API key 也能走一遍课程。做法记在[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。
 
-- **入口**：连接面板的“还没有 API key？”里有“先看演示”，课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”，第一关的引导里有“去演示”。都用 `DemoLink`，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。进出之前该不该问一句，由 `door.tsx` 决定。
+- 首页的“免 Key 体验”打开 `?demo`。课程里也能用 `DemoLink` 进入演示，`?demo=<关卡 id>` 直达指定关卡。“退出演示”回到 `?learn` 正式闯关。进出之前该不该问一句，由 `door.tsx` 决定。
 - **和学习时的区别**：模型的回复来自回放脚本；数据另存一份；每一关都开着（后端的 `everyLevelOpen`）；key 那一格锁着；第一关有“帮我做这一步”；成绩记成 `test`，不算通关，不解锁。工具、预检、判分、存档都照常执行。演示里页面不允许连任何模型服务。
 - **文件**（`src/demo/`）：
 
