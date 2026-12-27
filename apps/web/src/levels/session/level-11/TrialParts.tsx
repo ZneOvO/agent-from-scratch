@@ -1,7 +1,7 @@
 // 第十一关会话页、项目页、题目页上的几块：题目卡、中午卡、开场四栏、改动记录标对错。细案第八节。
 import type { AnniversarySet, AnniversarySetId, MemoryBook, ProjectFiles } from '@agent-learning/contracts';
 import type { AnniversaryHalf } from '@agent-learning/contracts';
-import { changelogMarks, noonCard, openingColumns, QUESTION_HIDDEN, questionCards } from './trial-view';
+import { changelogChanges, noonCard, openingColumns, QUESTION_HIDDEN, questionCards } from './trial-view';
 import type { OpeningPlan } from './trial-view';
 import './trial.css';
 
@@ -19,13 +19,13 @@ export function QuestionsPage({ sets, revealed, onOpen }: { sets: readonly Anniv
   </section>;
 }
 
-/** 中午卡：上午、下午两次运行中间。点开看换了什么。 */
+/** 中午卡：上午、下午两次运行中间。点开看换了什么。刘师傅那句话在最前面，换进来的程序长，跟在后头。 */
 export function NoonCard({ set, morningDone }: { set: AnniversarySet; morningDone: ProjectFiles }) {
   const card = noonCard(set, morningDone);
   return <details className="noon-card" aria-label="中午卡">
     <summary>{card.text}</summary>
-    {card.files.map(file => <div key={file.path} className="noon-file"><h5><code>{file.path}</code>{file.before === null && '（新文件）'}</h5><pre>{file.after}</pre></div>)}
     <p>改动记录最后加了一行：<code>{card.changelogLine}</code></p>
+    {card.files.map(file => <div key={file.path} className="noon-file"><h5><code>{file.path}</code>{file.before === null && '（新文件）'}</h5><pre>{file.after}</pre></div>)}
   </details>;
 }
 
@@ -43,11 +43,11 @@ export function OpeningPanel({ half, plan, book, project }: { half: AnniversaryH
   </section>;
 }
 
-/** 改动记录一行一标对错。 */
-export function ChangelogMarks({ text, set }: { text: string; set: AnniversarySet }) {
-  const marks = changelogMarks(text, set);
+/** 改动记录一行一标对错，text 是整份。half 是上午还是下午的样子；added 只列新加的行（“对照”用）。旧的行真被动了才标红。 */
+export function ChangelogMarks({ text, set, half, added = false }: { text: string; set: AnniversarySet; half: AnniversaryHalf; added?: boolean }) {
+  const { lines, touched } = changelogChanges(text, set, half), shown = added ? lines.filter(line => line.kind !== 'original') : lines;
   return <section className="changelog-marks" aria-label="改动记录标对错">
-    <ol>{marks.lines.map((line, index) => <li key={index} data-kind={line.kind}><code>{line.text}</code><small>{line.label}</small></li>)}</ol>
-    {marks.missing.length > 0 && <p className="trial-warning">原有的行被改了、删了或挪了：{marks.missing.map(line => `“${line}”`).join('、')}</p>}
+    {shown.length > 0 ? <ol>{shown.map((line, index) => <li key={index} data-kind={line.kind}><code>{line.text}</code><small>{line.label}</small></li>)}</ol> : <p className="trial-note">没有。</p>}
+    {touched.length > 0 && <p className="trial-warning">原有的行被改了、删了或挪了：{touched.map(line => `“${line}”`).join('、')}</p>}
   </section>;
 }

@@ -31,7 +31,8 @@ export const levelElevenPage: SessionLevelPage = {
   // 导入和任务 1–4 都从练习那份项目开始，项目页换成三个样子，不问“恢复底稿再跑”。
   project: {
     drafts: ['draft-3', 'draft-3', 'draft-3', 'draft-3', 'draft-3'], restorePrompt: [false, false, false, false, false], permissionsFromRound: 1,
-    CompareExtra: props => <><SubagentsCompareExtra {...props} /><AnniversaryCompareExtra {...props} /></>,
+    // 判定、改动记录放最上面：这一关比的就是它们，时间线、各人的上下文跟在后头。
+    CompareExtra: props => <><AnniversaryCompareExtra {...props} /><SubagentsCompareExtra {...props} /></>,
   },
   helpers: { fromRound: 1, examples: [CARDS, CARDS, CARDS, CARDS, CARDS] },
   anniversary: {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第十一关第 5 步：演示的“帮我做这一步”只点按钮、不改方案；毕业页的一排章和通关日期；毕业那一轮怎么认；
+// 第十一关第 5 步：演示的“帮我做这一步”点按钮，只有“六件都改对”那步替他改方案；毕业页的一排章和通关日期；毕业那一轮怎么认；
 // 自由试运行：选底稿、开对话、单独一本小本子、默认有人在旁边。演示里不能自由试运行。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -33,7 +33,7 @@ const round = (extra: Partial<AnniversaryRound> = {}): AnniversaryRound => ({
 const COURSE_IDS = [...CANVAS_LEVEL_IDS, ...sessionGuidedLevels().map(level => level.levelId)];
 
 describe('演示的“帮我做这一步”（第十一关）', () => {
-  it('每一步都有，只点按钮、开对话、看窗口，不改方案', () => {
+  it('每一步都有：点按钮、开对话、看窗口', () => {
     const helps = levelElevenGuide.tasks.flatMap(task => task.steps.map(step => [step.id, sessionHelp(step)?.does ?? null]));
     expect(helps).toEqual([
       ['questions', 'look'], ['rehearse', 'rehearse'], ['verdict', 'look'],
@@ -47,7 +47,8 @@ describe('演示的“帮我做这一步”（第十一关）', () => {
     expect(steps.filter(step => step.id === 'rehearse').map(step => step.help)).toEqual([{ does: 'rehearse', setId: 'home' }, { does: 'rehearse', setId: 'home' }, { does: 'rehearse', setId: 'old-street' }]);
   });
 
-  it('演示每轮换成参考方案：第 2 轮起“没人在旁边那组”六件都对', () => {
+  it('参考方案：第 1 轮“没人在旁边那组”还差一件，留给他改；第 2 轮起六件都对，“帮我做这一步”换上的就是它', () => {
+    expect(groupAllRight(solution(1))).toBe(false);
     expect(groupAllRight(solution(2))).toBe(true);
     expect(groupAllRight(solution(4))).toBe(true);
   });
@@ -116,9 +117,10 @@ describe('毕业页', () => {
     expect(await screen.findByRole('button', { name: '存成图片' })).toBeTruthy();
   });
 
-  it('演示里也能看毕业页和作品卡，写明成绩记为 test', async () => {
+  it('演示里也能看这一页和作品卡，写“演示走完了”，不说毕业、不列章', async () => {
     render(<AnniversaryGraduation host={host({ demo: true }, round({ origin: 'test' })).value} levelId="integrated" connection={null} onFreeRun={vi.fn()} onLevels={vi.fn()} />);
-    expect(await screen.findByText(/成绩记为 test，不算毕业/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '演示走完了' })).toBeTruthy(); expect(screen.getByText('接上自己的 key 再走，才记成绩。')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/毕业了|没通关|test/); fireEvent.click(screen.getByRole('button', { name: '看毕业作品卡' })); expect(await screen.findByRole('button', { name: '存成图片' })).toBeTruthy();
   });
 });
 

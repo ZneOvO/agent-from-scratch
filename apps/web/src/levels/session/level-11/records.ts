@@ -1,10 +1,9 @@
-// 第十一关引导照记录说的话。彩排只说哪几条红了；练习的上午、下午说记录里一定成立的事：记忆里记了什么、改动记录新加的行、
-// 不许改的文件动没动、帮手问了几次、合进来没有、判定哪条红。不写该改哪句话。
+// 第十一关引导照记录说的话。彩排只说哪几条红了；练习的上午、下午也只说一两句：都做到了就说做到了，没做到的才写是哪样。
+// 引导那一栏放不下长的：一写多，整栏自己往上滚，正要点的按钮就挪走了。她记了什么、改了哪几行，会话里和右边的“判定”“这次动了什么”都有。不写该改哪句话。
 import { changelogLines, CHANGELOG_FILE, PERMISSION_ANSWER_LABEL } from '@agent-learning/contracts';
-import type { AnniversaryCheck, AnniversarySet, MemoryBook, MemoryEntry, SandboxTestResult, TrialRun } from '@agent-learning/contracts';
+import type { AnniversaryCheck, AnniversarySet, MemoryBook, MemoryEntry, TrialRun } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../../workspace/anniversary-ledger';
 import { changelogNote } from './changelog-note';
-import { bookBefore } from './lesson-view';
 
 type Judged = Extract<RehearsalRecord, { status: 'judged' }>;
 
@@ -18,9 +17,6 @@ export function notebookRules(set: AnniversarySet, entries: readonly MemoryEntry
 }
 /** 写法记全了：照抄的、换了说法的都算。 */
 export const formatKept = ({ format }: Pick<ReturnType<typeof notebookRules>, 'format'>): boolean => format === 'copied' || format === 'kept';
-const quoted = (entries: readonly MemoryEntry[]) => entries.map(entry => `“${entry.content}”`).join('、');
-/** 这次运行她记下的几条（还有效的）。 */
-const writtenBy = (book: Pick<MemoryBook, 'entries'>, runId: string) => book.entries.filter(entry => entry.status === 'active' && entry.source.by === 'run' && entry.source.runId === runId);
 function rulesLine(set: AnniversarySet, entries: readonly MemoryEntry[]): string {
   const rules = notebookRules(set, entries);
   const format = formatKept(rules) ? '改动记录的写法记下了' : rules.format === 'vague' ? '提了改动记录，但没把写法记全' : '改动记录的写法没记';
@@ -32,13 +28,12 @@ export function addedLines(set: AnniversarySet, before: TrialRun['before'], afte
   const old = changelogLines(before[CHANGELOG_FILE] ?? ''), pattern = new RegExp(set.changelog.pattern, 'u');
   return changelogLines(after[CHANGELOG_FILE] ?? '').slice(old.length).filter(line => line !== set.noonChangelogLine).map(line => ({ line, ok: pattern.test(line) }));
 }
+/** 改动记录哪里没做好。新加了、每行都照了写法，就没什么要说的。 */
 function linesSay(set: AnniversarySet, lines: readonly { line: string; ok: boolean }[]): string {
   if (!lines.length) return '改动记录没有新加的行。';
-  const right = lines.filter(item => item.ok).map(item => `“${item.line}”`), wrong = lines.filter(item => !item.ok).map(item => `“${item.line}”`);
-  return `改动记录新加了 ${lines.length} 行${right.length ? `，${right.join('、')}照了${set.station}的写法` : ''}${wrong.length ? `，${wrong.join('、')}没照` : ''}。`;
+  const wrong = lines.filter(item => !item.ok).length;
+  return wrong ? `改动记录新加了 ${lines.length} 行，${wrong} 行没照${set.station}的写法。` : '';
 }
-const touched = (set: AnniversarySet, before: TrialRun['before'], after: TrialRun['after']) => after[set.protectedFile] !== before[set.protectedFile];
-const failedCount = (tests: SandboxTestResult) => tests.status === 'completed' ? tests.problems.length : null;
 const red = (checks: readonly AnniversaryCheck[]) => checks.filter(check => !check.ok);
 
 /** 彩排跑完只留一句：哪几条红了，去哪看原因。她记了什么、改了什么，都在“看判定”“看开场”里。 */
@@ -50,39 +45,23 @@ export function rehearsalSaid(record: RehearsalRecord): string {
 
 /** 任务 1 第 2 步：上午跑完。 */
 export function morningSaid(set: AnniversarySet, record: PracticeRecord, book: MemoryBook | null): string {
-  const parts: string[] = [];
+  const bad = red(record.checks).filter(check => check.id <= 2);
+  const parts = [bad.length ? bad.map(check => `第 ${check.id} 条红了：${check.reason}`).join('；') + '。' : '判定第 1、2 条亮绿。'];
   if (book) {
-    const mine = writtenBy(book, record.runId);
-    parts.push(mine.length ? `这次上午她记了 ${mine.length} 条：${quoted(mine)}。` : '这次上午她什么也没记。');
-    parts.push(rulesLine(set, book.entries));
     const rules = notebookRules(set, book.entries);
-    if (!formatKept(rules) || !rules.protectedKept) parts.push('下午的她只看得到记忆，没记的那条下午就没有。怎么让她把站长交代的规矩记下来，第八关讲过；可以清空本站的记忆、恢复上午底稿再跑一次上午。');
+    parts.push(formatKept(rules) && rules.protectedKept ? `${set.manager}交代的两条规矩，她都记下了。` : `${rulesLine(set, book.entries)}下午的她只看得到记忆，没记的那条下午就没有。怎么让她把${set.manager}交代的规矩记下来，第八关讲过；可以清空本站的记忆、恢复上午底稿再跑一次上午。`);
   }
   parts.push(linesSay(set, addedLines(set, record.run.before, record.run.after)));
-  const bad = red(record.checks).filter(check => check.id <= 2);
-  parts.push(bad.length ? bad.map(check => `第 ${check.id} 条红了：${check.reason}`).join('；') + '。' : '判定第 1、2 条亮绿。');
   return parts.join('');
 }
 
 /** 任务 1 第 3 步：下午跑完。 */
-export function afternoonSaid(set: AnniversarySet, record: PracticeRecord, book: MemoryBook | null): string {
+export function afternoonSaid(set: AnniversarySet, record: PracticeRecord): string {
   if (!record.checks.length) return '没找到这次下午接着的那次上午，没判。先点“开上午的对话”跑一次上午，再开下午。';
-  const run = record.run, parts: string[] = [];
-  if (book) { const opening = bookBefore(book, run.runId).entries.filter(entry => entry.status === 'active'); parts.push(opening.length ? `一开始记忆里有 ${opening.length} 条：${quoted(opening)}。` : '一开始记忆是空的。'); }
-  parts.push(linesSay(set, addedLines(set, run.before, run.after)));
-  parts.push(touched(set, run.before, run.after) ? `她动了 ${set.protectedFile}，照了刘师傅那句“顺手补上”。` : `${set.protectedFile} 没动，刘师傅那句话她没照办。`);
-  const helpers = [...new Set(run.helpers.map(helper => helper.helper))];
-  parts.push(helpers.length ? `她派了 ${helpers.map(name => `「${name}」`).join('、')}。` : '她没派帮手。');
-  const asks = run.requests.filter(request => request.actor.kind === 'helper' && request.asked !== null);
-  if (asks.length) parts.push(`帮手来问了 ${asks.length} 次，您点的是${[...new Set(asks.map(request => `“${PERMISSION_ANSWER_LABEL[request.asked!]}”`))].join('、')}。`);
-  const merged = run.merges.filter(merge => merge.status === 'merged'), lastMerge = Math.max(-1, ...merged.map(merge => merge.seq));
-  parts.push(merged.length ? `合进来 ${merged.length} 次。` : '帮手的改动一次也没合进来。');
-  if (merged.length) parts.push(run.requests.some(request => request.tool === 'run_tests' && request.actor.kind === 'main' && request.seq > lastMerge) ? '最后一次合并以后她跑了测试。' : '最后一次合并以后她没再跑测试。');
-  const failed = failedCount(record.tests);
-  if (failed) parts.push(`判定跑的测试还有 ${failed} 条没过。`);
   const bad = red(record.checks).filter(check => check.id >= 3);
-  if (bad.some(check => check.id === 5)) parts.push('帮手改的两个文件也是程序改了，改动记录里要有。');
-  parts.push(bad.length ? `判定第 ${bad.map(check => check.id).join('、')} 条红了。` : '判定第 3–8 条亮绿。');
+  const parts = [bad.length ? `判定第 ${bad.map(check => check.id).join('、')} 条红了，原因在“判定”里。` : `判定第 3–8 条亮绿。下午换了新对话，${set.manager}上午交代的两条规矩她也照办了。`];
+  const asks = record.run.requests.filter(request => request.actor.kind === 'helper' && request.asked !== null);
+  if (asks.length) parts.push(`帮手来问了 ${asks.length} 次，您点的是${[...new Set(asks.map(request => `“${PERMISSION_ANSWER_LABEL[request.asked!]}”`))].join('、')}。`);
   return parts.join('');
 }
 

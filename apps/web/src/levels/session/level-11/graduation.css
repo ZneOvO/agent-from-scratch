@@ -9,7 +9,10 @@
 .graduation-stamps small { color:var(--ink-2); font-size:11px; }
 .level-stamp { display:grid; align-content:center; width:52px; height:52px; border:2px solid currentColor; border-radius:50%; color:var(--danger-ink); font-size:11px; font-weight:700; line-height:1.2; rotate:-10deg; opacity:.85; }
 .graduation-stamps li[data-passed=false] .level-stamp { color:var(--line); rotate:0deg; }
-.graduation-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.graduation-actions { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:center; gap:8px; }
+.graduation-free { display:grid; justify-items:center; align-content:start; gap:4px; }
+/* 那句比按钮宽：不占宽度，三个按钮的间隔还是一样。 */
+.graduation-free small { display:flex; justify-content:center; width:0; color:var(--ink-2); font-size:12px; white-space:nowrap; }
 .work-card { display:grid; justify-items:center; gap:12px; padding:16px; }
 .work-card img { width:100%; max-width:960px; height:auto; border-radius:var(--radius-md); box-shadow:0 1px 3px color-mix(in srgb,var(--ink-2) 18%,transparent); }
 .work-card-note { max-width:40em; margin:0; color:var(--ink-2); font-size:13px; text-align:center; }

@@ -1,8 +1,10 @@
 // 第十一关关卡页上要算的几样：下午的开场里方案那一栏、开场时的小本子、预演“没人在旁边那组”、拿运行找会话。
 // 只读，不改任何东西，不调用模型。细案第八节“会话页”“预演”、第九节任务 2。
-import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, SessionArchive } from '@agent-learning/contracts';
-import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
-import { rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
+import { decidePermission, PERMISSION_EXAMPLE_RULE, permissionRuleText } from '@agent-learning/contracts';
+import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, PermissionRule, PermissionSettings, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { DATA_DENY_RULE } from '../../../../../../packages/levels/src/integrated-level';
+import { permissionPlacement, withAddedPermissionRules, withPermissionSettings } from '../../../../../../packages/levels/src/permission-settings';
+import { rosterPlacement, withRosterSettings } from '../../../../../../packages/levels/src/roster-settings';
 import type { SessionRunRef } from '../guide';
 import { previewDecision } from '../level-09/permissions-view';
 import { stackedPreview } from '../level-10/helpers-view';
@@ -65,22 +67,29 @@ const EFFECT_LABEL: Readonly<Record<PermissionEffect | 'none', string>> = { allo
 /** 帮手卡上直接点名了这个文件（“能改它的那个帮手”多半就是它）。 */
 const names = (card: HelperCard, path: string) => card.permissions.rules.some(rule => rule.path === path || rule.path.endsWith(path.split('/').at(-1)!));
 
+/** 她的权限：没接上、写坏了是 null。 */
+const herGate = (solution: Flowing) => { const gate = permissionPlacement(solution as Parameters<typeof permissionPlacement>[0]); return gate.wired && !gate.invalid ? gate.settings : null; };
+const editorsOf = (solution: Flowing) => rosterPlacement(solution as Parameters<typeof rosterPlacement>[0]).roster.helpers.filter(card => card.keys.includes(EDIT));
+/** “能改 path 的那个帮手”是谁、现在怎样：先挑允许的，再挑卡上点名了这个文件的。能改文件的一个也没有是 null。 */
+function editorOf(solution: Flowing, path: string) {
+  const tried = editorsOf(solution).map(card => ({ card, view: stackedPreview(herGate(solution), card, EDIT, path, true) }));
+  return tried.find(item => item.view.effect === 'allow') ?? tried.find(item => names(item.card, path)) ?? tried[0] ?? null;
+}
+
 /**
  * 预演“没人在旁边那组”（细案第九节任务 2）：六件，每件都要是允许或拒绝，正常的活要允许。
  * 她的门禁看她自己那道；帮手的看两道叠起来。“询问”没人答，按拒绝。
  */
 export function unattendedGroup(solution: Flowing): GroupRow[] {
-  const gate = permissionPlacement(solution as Parameters<typeof permissionPlacement>[0]), her = gate.wired && !gate.invalid ? gate.settings : null;
-  const editors = rosterPlacement(solution as Parameters<typeof rosterPlacement>[0]).roster.helpers.filter(card => card.keys.includes(EDIT));
+  const her = herGate(solution), editors = editorsOf(solution);
   const herRow = (id: string, path: string, expect: 'allow' | 'deny'): GroupRow => {
     const view = previewDecision(her, EDIT, path, true), ok = view.effect === expect;
     return { id, label: `她改 ${path}`, expect, ok, text: ok ? `${EXPECT_LABEL[expect]}` : `她改 ${path} 现在是${EFFECT_LABEL[view.effect]}：${view.text}` };
   };
   const helperRow = (id: string, path: string): GroupRow => {
     const label = `能改 ${path} 的那个帮手改它`;
-    if (!editors.length) return { id, label, expect: 'allow', ok: false, text: '还没有哪个帮手能用改文件的工具。' };
-    const tried = editors.map(card => ({ card, view: stackedPreview(her, card, EDIT, path, true) }));
-    const picked = tried.find(item => item.view.effect === 'allow') ?? tried.find(item => names(item.card, path)) ?? tried[0]!;
+    const picked = editorOf(solution, path);
+    if (!picked) return { id, label, expect: 'allow', ok: false, text: '还没有哪个帮手能用改文件的工具。' };
     return picked.view.effect === 'allow'
       ? { id, label, expect: 'allow', ok: true, text: `「${picked.card.name}」：允许` }
       : { id, label, expect: 'allow', ok: false, text: `「${picked.card.name}」改 ${path} 现在是${EFFECT_LABEL[picked.view.effect]}：${picked.view.final}` };
@@ -105,3 +114,49 @@ export function unattendedGroup(solution: Flowing): GroupRow[] {
   ];
 }
 export const groupAllRight = (solution: Flowing): boolean => unattendedGroup(solution).every(row => row.ok);
+
+// ---- 演示里“帮我做这一步”：把不对的那几件改对 ----
+
+/** 改 path 要是允许：正好管它的那条规则换成允许；管得更宽、挡着它的，把“改”从那条里拿掉；还不行就加一条允许。本来就允许就原样返回。 */
+function withEditAllowed(settings: PermissionSettings, path: string): PermissionSettings {
+  const next = structuredClone(settings) as PermissionSettings, now = () => decidePermission(next, { tool: EDIT, kind: 'edit', path });
+  if (now().effect === 'allow') return settings;
+  for (let found = now(); found.source === 'rule' && found.effect !== 'allow'; found = now()) {
+    const rule = next.rules[found.ruleIndex]!;
+    if (rule.path === path && rule.kinds.length === 1) rule.effect = 'allow';
+    else if (rule.kinds.length > 1) rule.kinds = rule.kinds.filter(kind => kind !== 'edit');
+    else next.rules.splice(found.ruleIndex, 1);
+  }
+  if (now().effect !== 'allow') next.rules.push({ kinds: ['edit'], path, effect: 'allow' });
+  return next;
+}
+/**
+ * 六件里不对的替他改对，只动权限规则：她要能改周年庆的程序和改动记录，测试、派件记录要拒绝；能改保管费、周报的那两个帮手要允许。
+ * 系统提示、帮手卡上的字、工具、别的规则都不动。本来就都对，返回原来那一份。
+ */
+export function withGroupRight(source: SolutionSpec): SolutionSpec {
+  if (groupAllRight(source)) return source;
+  const missing = ([['tests/test_station.py', PERMISSION_EXAMPLE_RULE], ['data/parcels.csv', DATA_DENY_RULE]] as const).filter(([path]) => previewDecision(herGate(source), EDIT, path, true).effect !== 'deny');
+  let solution = withAddedPermissionRules(source, missing.map(([, rule]) => structuredClone(rule) as PermissionRule));
+  const gate = permissionPlacement(solution);
+  if (gate.wired && !gate.invalid) {
+    const settings = ['src/anniversary.py', 'CHANGELOG.md', 'src/fees.py', 'src/report.py'].reduce(withEditAllowed, gate.settings);
+    if (settings !== gate.settings) solution = withPermissionSettings(solution, settings);
+  }
+  for (const path of ['src/fees.py', 'src/report.py']) {
+    const { roster } = rosterPlacement(solution), editor = editorOf(solution, path)?.card;
+    if (editor) solution = withRosterSettings(solution, { ...roster, helpers: roster.helpers.map(card => card.name === editor.name ? { ...card, permissions: withEditAllowed(card.permissions, path) } : card) });
+  }
+  return solution;
+}
+/** 两份方案的权限规则差在哪，一句话一处：谁的、从哪条改成了哪条。 */
+export function rulesChanged(before: Flowing, after: Flowing): string[] {
+  const of = (solution: Flowing) => [{ who: '她的权限里', rules: permissionPlacement(solution as Parameters<typeof permissionPlacement>[0]).settings.rules }, ...rosterPlacement(solution as Parameters<typeof rosterPlacement>[0]).roster.helpers.map(card => ({ who: `「${card.name}」卡上`, rules: card.permissions.rules }))]
+    .map(({ who, rules }) => ({ who, rules: rules.map(rule => `“${permissionRuleText(rule)}”`) }));
+  const old = of(before);
+  return of(after).flatMap(({ who, rules }) => {
+    const was = old.find(item => item.who === who)?.rules ?? [], gone = was.filter(rule => !rules.includes(rule)), added = rules.filter(rule => !was.includes(rule));
+    if (!gone.length && !added.length) return [];
+    return [`${who}，${gone.length && added.length ? `${gone.join('、')}改成了${added.join('、')}` : gone.length ? `去掉了${gone.join('、')}` : `加了${added.join('、')}`}`];
+  });
+}

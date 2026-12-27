@@ -45,5 +45,9 @@
 .anniversary-view h4 { margin:8px 0 2px; font-size:13px; }
 .anniversary-view pre { margin:0; padding:6px 8px; border:1px solid var(--line-soft); border-radius:var(--radius-md); font-family:var(--font-mono); font-size:12px; white-space:pre-wrap; }
 .anniversary-view small { display:block; color:var(--ink-2); }
-.anniversary-compare { margin-top:6px; font-size:13px; }
+/* “对照”最上面的一块，标题和底下时间线、次数条的一样。 */
+.anniversary-compare { font-size:13px; }
+.anniversary-compare h4 { margin:12px 0 4px; font-size:13px; font-weight:600; }
+.anniversary-compare h4:first-child { margin-top:0; }
+.anniversary-compare > p { margin:4px 0 0; }
 .anniversary-free { display:grid; gap:10px; }

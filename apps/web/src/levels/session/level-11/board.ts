@@ -2,7 +2,7 @@
 // 会话页、项目页、交付页、引导都读它；整个页面一个工作区一块，切换关卡不丢正在跑的彩排和评测。
 // 怎么判在 packages/evaluation（judgeAnniversaryMorning、judgeAnniversaryTrial、rehearseAnniversary、runAnniversaryRound），这里只管存、读和先后。
 import { DELIVERY_SET_IDS, judgedTestFiles, noonProject, PRACTICE_SET_IDS, SessionConfigurationSnapshotSchema } from '@agent-learning/contracts';
-import type { SessionConfigurationSnapshot } from '@agent-learning/contracts';
+import type { SessionConfigurationSnapshot, SolutionSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
 import type { AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryStage, MemoryBook, ProjectFiles, RoundLock, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../../../../../packages/authoring/src';
@@ -19,6 +19,7 @@ import type { ProjectStore } from '../../../workspace/project-store';
 import type { RoundStore } from '../../../workspace/round-store';
 import type { SessionAnniversaryNow } from '../guide';
 import { DeliveryControl } from './delivery-control';
+import { rulesChanged, withGroupRight } from './lesson-view';
 import { practiceProject } from './routes';
 
 type RunTests = (files: ProjectFiles) => Promise<SandboxTestResult>;
@@ -41,6 +42,8 @@ export interface BoardState extends Omit<SessionAnniversaryNow, 'workspaceId' | 
   readonly loaded: boolean;
   /** 练习那份项目现在是哪份题的哪个样子。刷新以后不知道，是 null（改动照这份题的上午底稿比）。 */
   readonly stage: { readonly setId: AnniversarySetId; readonly stage: AnniversaryStage } | null;
+  /** 演示里“帮我做这一步”刚替他改好“没人在旁边那组”：改了哪几条。帮手页看到就把那组摆开；离开那一页就清掉。 */
+  readonly fixed: readonly string[] | null;
 }
 /** 那次运行用的整份配置（方案、程序、上限）。交付通过时拿评测里的一次写正式记录。 */
 export function runConfiguration(archive: SessionArchive, runId: string): SessionConfigurationSnapshot | null {
@@ -68,7 +71,7 @@ export const greenRehearsal = (now: Pick<SessionAnniversaryNow, 'rehearsals'>, s
   [...now.rehearsals].filter(item => item.setId === setId && item.status === 'judged' && item.verdict.success).sort((a, b) => a.at.localeCompare(b.at)).at(-1) ?? null;
 
 export class AnniversaryBoard {
-  private state: BoardState = { ...EMPTY_LEDGER, round: null, busy: false, setId: 'home', rehearsing: null, judging: [], loaded: false, stage: null, books: {} };
+  private state: BoardState = { ...EMPTY_LEDGER, round: null, busy: false, setId: 'home', rehearsing: null, judging: [], loaded: false, stage: null, fixed: null, books: {} };
   private readonly listeners = new Set<() => void>();
   private rehearsal: AbortController | null = null;
   private delivery: DeliveryControl | null = null;
@@ -106,6 +109,14 @@ export class AnniversaryBoard {
     if (!morning) return set.morning;
     return stage.stage === 'morning-done' ? morning.run.after : noonProject(morning.run.after, set);
   }
+
+  /** “没人在旁边那组”里不对的，替他改好：只动那几条权限规则。apply 把改好的方案存下来；本来就都对就不存。 */
+  fixGroup(solution: SolutionSpec, apply: (fixed: SolutionSpec) => void): void {
+    const next = withGroupRight(solution);
+    if (next !== solution) apply(next);
+    this.set({ fixed: rulesChanged(solution, next) });
+  }
+  clearFixed(): void { if (this.state.fixed) this.set({ fixed: null }); }
 
   select(setId: AnniversarySetId): void { if (setId !== this.state.setId) this.set({ setId }); }
 

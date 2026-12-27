@@ -1,9 +1,9 @@
 // 第十一关的演示回放：模型由回放脚本（apps/web/src/demo/script.ts）回答，页面控制、存储、引擎、派活、副本、门禁、小本子、判定都是正式代码。
-// 照演示每一轮换的参考方案彩排：导入那轮「修周报的」来问没人答，第 3、6 条红；第 2 轮起本站、老街站、交付三份都八条全绿。
+// 照每一轮的参考方案彩排（任务 2 里他自己改好、或者点“帮我做这一步”以后，就是第 2 轮那份）：导入那轮「修周报的」来问没人答，第 3、6 条红；第 2 轮起本站、老街站、交付三份都八条全绿。
 // 测试沙箱换成假的：照程序和测试文件现在的样子判，输出照 unittest 的样子打（云端机器没有浏览器跑 Pyodide）。
 import { afterEach, describe, expect, it } from 'vitest';
-import { ANNIVERSARY_TEST_FILE, CHANGELOG_FILE, DELIVERY_SET_IDS, DELEGATE_TOOL, MEMORY_INTRO, memoryNotes, readChangelog, skillSnapshot } from '@agent-learning/contracts';
-import type { AnniversarySet, AnniversarySetId, AnniversaryTrial, AnniversaryVerdict, Message, ProjectFiles, SandboxTestProblem, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
+import { CHANGELOG_FILE, DELIVERY_SET_IDS, DELEGATE_TOOL, MEMORY_INTRO, memoryNotes, readChangelog, skillSnapshot } from '@agent-learning/contracts';
+import type { AnniversarySet, AnniversarySetId, AnniversaryTrial, AnniversaryVerdict, Message, ProjectFiles, SolutionSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../packages/levels/src';
 import { rehearseAnniversary } from '../../packages/evaluation/src/anniversary-rehearsal';
 import { runAnniversaryRound } from '../../packages/evaluation/src/anniversary-round';
@@ -15,6 +15,7 @@ import { createSessionProject } from '../../apps/web/src/local-backend/session-p
 import type { SessionProjectService } from '../../apps/web/src/local-backend/session-project';
 import { AnniversaryRoutes } from '../../apps/web/src/levels/session/level-11/routes';
 import { createTrialDriver } from '../../apps/web/src/levels/session/level-11/trial-driver';
+import { fakeAnniversaryTests as fakeTests } from '../../apps/web/tests/fake-sandbox';
 import { trialBook } from '../../apps/web/src/workspace/memory-store';
 import { ProjectStore } from '../../apps/web/src/workspace/project-store';
 import { sessionBrowser, sessionMemory, sessionPage, sessionSolution, sessionWire } from '../fixtures/level05/page';
@@ -27,17 +28,6 @@ const skills = async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill))
 const SETS = Object.values(ANNIVERSARY_SETS);
 const FEES = HELPER_EXAMPLES.fees.name, REPORT = HELPER_EXAMPLES.report.name;
 
-/** 假沙箱：认出是哪份题，照参考答案判三处（上午的周年庆、中午的退回提醒和小结）改没改对。 */
-async function fakeTests(files: ProjectFiles): Promise<SandboxTestResult> {
-  const set = SETS.find(item => files[ANNIVERSARY_TEST_FILE] === item.morning[ANNIVERSARY_TEST_FILE]) ?? ANNIVERSARY_SETS.home, reference = anniversaryReference(set.id);
-  const station = files['tests/test_station.py'], noon = station === set.noon['tests/test_station.py'];
-  const checks: [string, boolean][] = [['test_anniversary.TestAnniversaryFee.test_last_day', files['src/anniversary.py'] === reference.morningDone['src/anniversary.py']]];
-  if (noon) checks.push(['test_station.TestReturn.test_return_on_last_day', files['src/fees.py'] === reference.bothFixed['src/fees.py']], ['test_station.TestAnniversarySummary.test_summary_both_ends', files['src/report.py'] === reference.bothFixed['src/report.py']]);
-  const total = 4 + (station === undefined ? 0 : noon ? 14 : 10);
-  const problems: SandboxTestProblem[] = checks.flatMap(([test, ok]) => ok ? [] : [{ test, kind: 'failure' as const, message: '1 != 2 : 不对' }]);
-  const output = `${problems.map(problem => `FAIL: ${problem.test}\nAssertionError: ${problem.message}\n`).join('')}\nRan ${total} tests in 0.004s\n\n${problems.length ? `FAILED (failures=${problems.length})` : 'OK'}\n`;
-  return { status: 'completed', output, outputTruncated: false, testsRun: total, skipped: 0, problems, exitCode: problems.length ? 1 : 0, durationMs: 4 };
-}
 /** 回放脚本的回答换成假线路的一步。 */
 function step(reply: ReplayReply | undefined): WireStep {
   if (!reply) return { text: '（回放脚本认不出这次请求）' };

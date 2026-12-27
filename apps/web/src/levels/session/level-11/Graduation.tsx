@@ -13,20 +13,22 @@ export interface LevelStamp { level: number; title: string; stamp: string; passe
 /** 章上的字太长就拆两行。 */
 const stampLines = (text: string) => [...text].length <= 4 ? [text] : [[...text].slice(0, Math.ceil([...text].length / 2)).join(''), [...text].slice(Math.ceil([...text].length / 2)).join('')];
 
-export function GraduationPage({ stamps, onCard, onFreeRun, onLevels }: { stamps: readonly LevelStamp[]; onCard: () => void; onFreeRun: () => void; onLevels: () => void }) {
-  return <section className="graduation" aria-label="毕业">
-    <span className="graduation-stamp" aria-hidden="true"><span>毕业</span></span>
-    <h2>毕业了</h2>
+/** demo：演示走到这儿。演示不记成绩，不盖章、不列通关章，也不说毕业了。 */
+export function GraduationPage({ stamps, demo = false, onCard, onFreeRun, onLevels }: { stamps: readonly LevelStamp[]; demo?: boolean; onCard: () => void; onFreeRun: () => void; onLevels: () => void }) {
+  return <section className="graduation" aria-label={demo ? '演示走完了' : '毕业'}>
+    {!demo && <span className="graduation-stamp" aria-hidden="true"><span>毕业</span></span>}
+    <h2>{demo ? '演示走完了' : '毕业了'}</h2>
+    {demo && <p className="graduation-line">接上自己的 key 再走，才记成绩。</p>}
     <p className="graduation-line">员工说：“{GRADUATION_LINE}”</p>
-    <ol className="graduation-stamps" aria-label="十一关的通关章">
+    {!demo && <ol className="graduation-stamps" aria-label="十一关的通关章">
       {stamps.map(item => <li key={item.level} data-passed={item.passed} title={`第 ${item.level} 关 ${item.title}`}>
         <span className="level-stamp" aria-hidden="true">{item.passed ? stampLines(item.stamp).map(part => <span key={part}>{part}</span>) : <span>{item.level}</span>}</span>
         <small>第 {item.level} 关{item.passed ? '' : ' · 没通关'}</small>
       </li>)}
-    </ol>
+    </ol>}
     <div className="graduation-actions">
       <button type="button" className="primary" onClick={onCard}>看毕业作品卡</button>
-      <button type="button" onClick={onFreeRun}>去自由试运行</button>
+      <span className="graduation-free"><button type="button" onClick={onFreeRun}>去自由试运行</button>{demo && <small>要接上自己的 key，演示里用不了</small>}</span>
       <button type="button" onClick={onLevels}>回关卡列表</button>
     </div>
   </section>;

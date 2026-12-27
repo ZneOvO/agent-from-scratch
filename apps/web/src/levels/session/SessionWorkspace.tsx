@@ -686,8 +686,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       const fields = d.editorState.fieldValues, at = draftRound(definition, d);
       fields.sessionAdvanced = advancedRound(fields, at);
       if (nextTask.round > at) fields.sessionRound = nextTask.round;
-      // 第十一关没有新组件：演示里进下一轮直接换上录好的方案（参考方案），“帮我做这一步”不替您改方案。
-      if (lesson && demo?.active && nextTask.round > at) d.solution = definition.reference(exactSolution(d), nextTask.round);
       Object.assign(fields, withSessionGuide(fields, nextSessionTask(sessionGuideProgress(fields, guided, at))));
     });
     setHint(0); setInspected(undefined); setTab(nextTask.page);
@@ -872,7 +870,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         else if (page.views?.[help.sight]) openView(help.sight);
         // 第十一关：写死检查替他点开，关上就打勾；没人在旁边那组在帮手页，点过就算。
         else if (lesson && help.sight === 'overfit') { setTab('kernel'); setViewing('overfit'); }
-        else if (lesson && help.sight === 'group') { setTab('helpers'); look(help.sight); }
+        // 六件里不对的真的替他改好，停在帮手页，那组摆开，写着刚改了哪条。打勾还是看六件对没对。
+        else if (board && help.sight === 'group') { board.fixGroup(exactSolution(draftRef.current), solution => save(d => { d.solution = solution; })); setTab('helpers'); look(help.sight); }
         // 第五关“看每次递给她什么”：打开最近那一次的，关上就打勾。
         else if (help.sight === 'requests' && selected?.reports.length) { setTab('sessions'); setAsked(selected.reports.at(-1)!.runId); }
         // 要看的在“试两种设置”窗口里：第一下打开给他看，看完关上，第二下替他点“看完了”。
