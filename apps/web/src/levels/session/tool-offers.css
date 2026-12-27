@@ -7,8 +7,6 @@
 .tool-offer textarea { width:100%; resize:vertical; }
 /* 会话窗口里的输入框一律至少 220 高。用途只有一两句话，照写了多少撑开，不把要点的按钮挤到窗口外面。 */
 .session-dialog .tool-offer textarea { min-height:64px; field-sizing:content; }
-/* 窗口矮的时候，按钮还是会落到底边上：钉在底边上方，整颗看得见。 */
-.tool-offer-add { position:sticky; bottom:12px; }
 .tool-offer textarea[readonly] { background:none; }
 .tool-offer-sample { padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-surface); user-select:text; }
 .tool-offer-wrong { color:var(--danger-ink); font-size:13px; }

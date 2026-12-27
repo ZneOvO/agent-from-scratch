@@ -24,9 +24,10 @@ export const levelEightPage: SessionLevelPage = {
   tutorialTopics: { 1: 'memory-gap', 2: 'memory-write', 3: 'memory-context', 4: 'memory-revise' },
   canvas: {
     from: '第七关', shelf: memoryShelf, opened: memoryOpened, owns: isMemoryCard,
+    // 新给的排在前面，和第九关一样：加进来的那组带着框，排在它后面，要点的“都加进来”就掉到窗口底边上了。
     tools: [
-      REMEMBER_OFFER,
       { id: 'change-notes', how: 'add', from: 4, title: '改一条、划一条：revise 和 forget', about: '改过的只递新的那版，划掉的不再递，旧的都留着能查。', tools: [offered('revise'), offered('forget')] },
+      REMEMBER_OFFER,
     ],
   },
   works: { read: readLetters, View: LetterView },
