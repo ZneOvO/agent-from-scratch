@@ -41,10 +41,12 @@ async function open({ page: level, solution, round, guide, trials = {}, budget, 
   const { definition } = level, page = await sessionPage({ wire: sessionWire({ steps: [] }), levelId: definition.level.id, solution }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
   const fieldValues = { sessionRound: round, sessionAdvanced: round, sessionBudget: budget, budgetPolicy: SESSION_CURRENT_BUDGET, sessionGuide: guide as unknown as JsonObject, trials };
   const draft = DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: definition.level.id, levelId: definition.level.id, levelVersion: definition.level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues, autoHistoryEnabled: false } });
-  const { container } = render(<DemoContext.Provider value={demoEntry(true, '/learn/')}><SessionWorkspace page={level} level={definition.level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions, projectTests: null }} initialDraft={draft} controller={page.control} {...active === undefined ? {} : { active }} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} /></DemoContext.Provider>);
+  const services = { ...browser, store: page.workspace, sessions: page.backend.sessions, projectTests: null }, done = vi.fn();
+  const view = (active?: boolean) => <DemoContext.Provider value={demoEntry(true, '/learn/')}><SessionWorkspace page={level} level={definition.level} services={services} initialDraft={draft} controller={page.control} {...active === undefined ? {} : { active }} onCompletion={done} onNavigation={done} preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} /></DemoContext.Provider>;
+  const { container, rerender } = render(view(active));
   const at = within(container), said = () => container.querySelector('.guide-announce')?.textContent ?? '', button = () => at.getByRole('button', { name: '帮我做这一步' });
   return {
-    at, container, said, gray: () => button().hasAttribute('disabled'), step: (text: string) => waitFor(() => expect(said()).toContain(text), { timeout: 5000 }),
+    at, container, said, /** 换到别的关：页面还挂着，只是看不见；再换回来。 */ away: () => rerender(view(false)), back: () => rerender(view(true)), gray: () => button().hasAttribute('disabled'), step: (text: string) => waitFor(() => expect(said()).toContain(text), { timeout: 5000 }),
     help: () => waitFor(() => { expect(button().hasAttribute('disabled')).toBe(false); fireEvent.click(button()); }, { timeout: 5000 }),
   };
 }
@@ -82,6 +84,11 @@ describe('第九关的“预演”', () => {
     fireEvent.click(page.at.getByRole('tab', { name: '项目' })); await waitFor(() => expect(page.gray()).toBe(false)); fireEvent.click(page.at.getByRole('tab', { name: '权限' })); const before = shown(page); expect(before).toContain('src/fees.py');
     await wait(1600); expect(shown(page)).toBe(before); expect(page.said()).toContain('再预演三件');
     await page.help(); await waitFor(() => expect(page.said()).toContain('她来问时'), { timeout: 8000 }); expect(shown(page)).toBe('edit_file ../公告栏/周报.txt 拒绝');
+  }, 60_000);
+
+  it('正在一件件换的时候换到别的关：停下，不打勾，回来也不接着换', async () => {
+    const page = await nine('ask'); await page.step('再预演三件'); await page.help(); page.away(); await wait(1600); page.back(); await wait(1600);
+    expect(shown(page)).toBe('edit_file data/parcels.csv 询问'); expect(page.said()).toContain('再预演三件'); await waitFor(() => expect(page.gray()).toBe(false));
   }, 60_000);
 
   it('正在一件件换的时候他自己把剩下的选了，这一步就过了：停下，后面他选什么就是什么', async () => {
