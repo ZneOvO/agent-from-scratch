@@ -104,7 +104,7 @@ describe('跟着五个任务走', () => {
     // 重读：读到第 8 份过了阈值，她自己压缩了一次，接着把十三份读完。
     await run(4); expect(page.run()!.status).toBe('completed'); expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic')).toHaveLength(1); expect(nextStep(at(4))).toContain('十三份都读完了');
     const after = panel(page, 4); expect(stairs().filter(text => text.includes('压缩：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^压缩：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
-    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(after.text()).toContain('用到 9,600 token（窗口的 80%）就先压缩，这条线叫阈值。'); expect(levelSixGuide.tasks[3]!.steps.at(-1)!.hintNow!(guideNow(page, 4))).toBe('那次读到第 9 份放不下，停了。这次读到第 8 份快满，她自己压缩了一次，十三份都读完了。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
+    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(after.text()).toContain('用到 9,600 token（窗口的 80%）就先压缩，这条线叫阈值。'); expect(levelSixGuide.tasks[3]!.steps.at(-1)!.hintNow!(guideNow(page, 4))).toBe('比的是递给她的东西。那次读到第 9 份放不下，停了。这次读到第 8 份快满，她自己压缩了一次，十三份都读完了。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4), id).toBe(false);
     expect(nextStep(at(5))).toContain('一个字都不改');
     // 评测结果最优先。

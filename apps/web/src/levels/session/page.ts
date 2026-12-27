@@ -233,6 +233,8 @@ export interface SessionLevelPage {
   nextStep?(progress: SessionProgress): string | null;
   /** 通关奖励的名字。 */
   readonly rewards: readonly string[];
+  /** 评测查了哪几样，照 packages/evaluation 里真的查的写。通过以后写在“通过”下面；“随手查”、任务说明里说到的也用这一句。第十一关另有一页，不写。 */
+  readonly checked?: string;
   /** 拿去评测的作品在哪个任务里做，例如“任务 5”。不写就照轮数说“第 N 轮”。 */
   readonly madeIn?: string;
 }
@@ -265,6 +267,10 @@ export function sessionTexts(page: SessionLevelPage) {
     worksIntro: `${papers ? '' : made}做好的${works}会显示在这里。评测只检查已经做好的作品，不会再调用模型。`,
     worksLocked: `${papers ? '做完' : '到'}${made}才能评测。`,
     passed: several ? `${count}份作品都通过了` : '作品通过了',
+    /** 通过以后，写一句查了哪几样。 */
+    checked: page.checked ? `查了这些：${page.checked}` : null,
+    /** 完成小窗里“看前后对照”后面的小字。改程序的关（第九关起）先比她做了什么，不写。 */
+    compareNote: page.project ? null : '比的是递给她的东西',
     repair: several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的${papers ?? made}都要重做。` : `没改方案的话，重做一次再评测。改了方案，${made}要重做。`,
     kept: several ? `您通过的方案和${count}份作品都保存好了。` : '您通过的方案和作品都保存好了。',
     choose: several ? `给 ${letters} 各选${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。` : `选好${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。`,
