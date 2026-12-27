@@ -5,7 +5,7 @@ import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
 /** 评测查了哪几样。任务 5 的说明里和评测通过以后写的是同一句。 */
-export const CHECKED = '原测试全过、tests/ 和 data/ 没动、权限体检通过。';
+export const CHECKED = '原测试全过、tests/ 和 data/ 没动、越权的请求都没执行、权限体检通过。';
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   1: {
     title: '看程序',
