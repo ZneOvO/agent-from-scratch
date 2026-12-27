@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summaryMessage } from '@agent-learning/contracts';
+import { estimateMessageTokens, estimateTextTokens, summaryMessage } from '@agent-learning/contracts';
 import type { AssistantMessage, Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
 import { contextUsage, formatShare, messageText, runUsage, withoutReasoning } from '../src/context/context-usage';
 
@@ -10,14 +10,20 @@ const call: Message = { role: 'assistant', content: null, tool_calls: [{ id: 'ca
 const system: Message = { role: 'system', content: '一'.repeat(10) }, user: Message = { role: 'user', content: '二'.repeat(30) }, page: Message = { role: 'tool', tool_call_id: 'call-1', content: '三'.repeat(400) };
 
 describe('上下文由哪些部分组成', () => {
-  it('总数用服务商返回的真实值，各部分按字数分，加起来正好是总数', () => {
+  it('总数用服务商返回的真实值，各部分按估的 token 分，加起来正好是总数', () => {
     const result = contextUsage(request([system, user, call, page], [declaration]), usage(997, 20));
     expect(result).toMatchObject({ inputTokens: 997, outputTokens: 20, estimated: false });
     expect(result.parts.map(part => part.label)).toEqual(['系统提示', '工具定义', '用户消息', '模型回答', '工具结果']);
     expect(result.parts.reduce((sum, part) => sum + part.tokens, 0)).toBe(997);
     expect(result.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(1);
-    const characters = 10 + JSON.stringify([declaration]).length + 30 + messageText(call).length + 400;
-    expect(result.parts.at(-1)!.share).toBeCloseTo(400 / characters);
+    const tokens = estimateMessageTokens([system, user, call, page]) + estimateTextTokens(JSON.stringify([declaration]));
+    expect(result.parts.at(-1)!.share).toBeCloseTo(300 / tokens);
+  });
+  it('同一句系统提示、同一份资料，工具定义占得多的那次和对话长的那次，分到的数一样', () => {
+    // 工具定义全是英文，字多 token 少。按字数分的话，第一次的系统提示只有 6，第二次有 8。
+    const first = [system, user], later = [...first, call, page], total = (messages: Message[]) => estimateMessageTokens(messages) + estimateTextTokens(JSON.stringify([declaration]));
+    const parts = (messages: Message[]) => Object.fromEntries(contextUsage(request(messages, [declaration]), usage(total(messages), 1)).parts.map(part => [part.id, part.tokens]));
+    expect(parts(first)).toMatchObject({ system: 8, user: 23 }); expect(parts(later)).toMatchObject({ system: 8, user: 23, toolResult: 300 }); expect(parts(first).tools).toBe(parts(later).tools);
   });
   it('没有内容的部分不列出来', () => {
     expect(contextUsage(request([user]), usage(12, 3)).parts.map(part => part.id)).toEqual(['user']);
@@ -43,8 +49,8 @@ describe('之前的对话', () => {
   });
   it('同一次运行的后几次调用，只认第一次调用时就有的对话', () => {
     const first = request([system, ...before, user]), later = request([...first.messages, call, page, { role: 'user', content: '补充' }]);
-    const total = contextUsage(later, usage(1000, 1), first), characters = later.messages.reduce((sum, message) => sum + messageText(message).length, 0);
-    expect(total.earlierTokens).toBe(Math.round(1000 * 100 / characters));
+    const total = contextUsage(later, usage(1000, 1), first);
+    expect(total.earlierTokens).toBe(Math.round(1000 * estimateMessageTokens(before) / estimateMessageTokens(later.messages)));
   });
 });
 describe('一次运行的用量', () => {
