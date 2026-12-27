@@ -120,7 +120,7 @@ export async function openResults(page: Page) {
   await expect(page.locator('#workbench-results')).toBeVisible();
 }
 /** 打开学习页面并读完第一关的入场教学。 */
-export async function openCourse(page: Page) { await page.goto('/'); await readTutorial(page, 'connect-model'); }
+export async function openCourse(page: Page) { await page.goto('/?learn'); await readTutorial(page, 'connect-model'); }
 export async function openLevel(page: Page, title: string, levelId: string) {
   await button(page, '打开目录').click(); await page.locator('#course-navigation .course-level').filter({ hasText: title }).click(); await readTutorial(page, levelId);
 }

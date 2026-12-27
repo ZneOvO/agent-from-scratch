@@ -47,7 +47,7 @@ export function demoRequest(search: string): { levelId: string | null } | null {
   return { levelId: /^[a-z][a-z-]{0,63}$/.test(value) ? value : null };
 }
 export function demoEntry(active: boolean, path: string): DemoEntry {
-  return { active, enter: levelId => `${path}?demo${levelId ? `=${encodeURIComponent(levelId)}` : ''}`, exit: path };
+  return { active, enter: levelId => `${path}?demo${levelId ? `=${encodeURIComponent(levelId)}` : ''}`, exit: `${path}?learn` };
 }
 /** 页面各处通过它知道现在是不是演示。只有单独渲染组件的测试里是 undefined。 */
 export const DemoContext = createContext<DemoEntry | undefined>(undefined);

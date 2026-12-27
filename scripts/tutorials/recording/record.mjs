@@ -41,7 +41,7 @@ async function open(level) {
     const frames = [{ delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
     return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: `${frames.map(frame => `data: ${JSON.stringify({ choices: [{ index: 0, ...frame }] })}\n\n`).join('')}data: [DONE]\n\n` });
   });
-  page.on('pageerror', e => errors.push(e.message)); await page.goto(origin); await readTutorial(page, 'connect-model');
+  page.on('pageerror', e => errors.push(e.message)); await page.goto(new URL('/?learn', origin).href); await readTutorial(page, 'connect-model');
   const api = async (path, body) => page.evaluate(async ({ path, body }) => { const answer = await window.fetch('/api/v1' + path, body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(body) }); if (!answer.ok) throw Error(path + ' ' + answer.status + ' ' + await answer.text()); return answer.json(); }, { path, body });
   // 第一关从头开始录；后面的关卡先把前面的题真的做完，这段不录。
   const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret });
