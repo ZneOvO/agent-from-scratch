@@ -102,8 +102,8 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { askLine, PREVIEW_STAY_MS, previewAsk } from './help-asks';
-import type { PreviewAsk } from './help-asks';
+import { askLine, HELP_STAY_MS, previewAsk } from './help-asks';
+import type { PreviewAsk, TurnAsk } from './help-asks';
 import { advanceDue, advancedRound, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, trialCounts, trialRuns, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, withReaderCalls } from './help';
@@ -648,17 +648,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (taskDone && !guideProgress?.did) changeGuide(progress => progress.did ? progress : { ...progress, did: true }); }, [taskDone, guideProgress?.did, guideView?.number, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   /** 预演里选到了这一步要试的那一件，就记下来。这一步还要先改设置的，改好以后试的才算。 */
   const tryOut = (...keys: string[]) => { const due = keys.filter(key => guideStep?.tries?.includes(key) && (guideStep.done?.(guideNow!) ?? true) && !guideProgress?.tried?.includes(key)); if (due.length) changeGuide(progress => ({ ...progress, tried: [...new Set([...progress.tried ?? [], ...due])] })); };
-  // 演示里替他预演：步骤上写着的几件一件一件选过去，每件停一会儿，看得清结果再换下一件。换了页、换了步、离开这一关就停下。
-  const [asks] = useState(() => ({ preview: askLine<PreviewAsk>(), record: askLine<void>() }));
-  const stepKey = `${guideView?.number}:${guideStep?.id}`, [previewing, setPreviewing] = useState<{ readonly step: string; readonly left: readonly string[] } | null>(null);
-  useEffect(() => {
-    if (!previewing) return;
-    const [now, ...left] = previewing.left;
-    if (now === undefined || previewing.step !== stepKey || tab !== guideStep?.go || tutorialBlocked) { setPreviewing(null); return; }
-    asks.preview.ask(previewAsk(now)); tryOut(now);
-    const timer = setTimeout(() => setPreviewing({ ...previewing, left }), PREVIEW_STAY_MS);
-    return () => clearTimeout(timer);
-  }, [previewing, stepKey, tab, tutorialBlocked]);
   // ---- 第六关“试两种设置”：窗口开没开，两栏改过、还没试的设置，刚才试的是哪一栏。关掉窗口都还在；撤销、换到下一个任务才清。 ----
   const [trying, setTrying] = useState(false), [trialEdits, setTrialEdits] = useState<Readonly<Record<string, Readonly<Record<number, CompactionOptions>>>>>({});
   const trialScope = `${selectedId}:${guideProgress?.task ?? round}`, columns = useMemo(() => page.context && contextState ? trialColumns(page.context.trials, contextState.trials, triedNow, trialEdits[trialScope]) : [], [contextState, triedNow, trialEdits, trialScope]);
@@ -668,6 +657,25 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。写了 without 的，翻到没有那一行的那次才记：翻完一下，看画出来的那次里还有没有。
   const [turnedAt, setTurnedAt] = useState<string | null>(null), [turns, setTurns] = useState(0);
   useEffect(() => { const without = guideStep?.bubble?.without; if (turns && guideStep && !(without && content.current?.querySelector(`.context-parts [data-part="${without}"]`))) setTurnedAt(guideStep.id); }, [turns]);
+  // 演示里要一下一下替他做的：预演几件、翻看几次。每下停一会儿，看得清再接着来。换了页、换了步、换了会话、离开这一关就停下，不打勾。
+  const [asks] = useState(() => ({ preview: askLine<PreviewAsk>(), record: askLine<void>(), turn: askLine<TurnAsk>() }));
+  const stepKey = `${guideView?.number}:${guideStep?.id}`, helpKey = `${stepKey}:${selectedId}`, [helping, setHelping] = useState<{ readonly key: string; readonly count: number } | null>(null);
+  /** 替他预演第 count 件（从 0 数）。没有了返回 false。 */
+  const previewNext = (count: number): boolean => { const key = guideStep?.tries?.[count]; if (key === undefined) return false; asks.preview.ask(previewAsk(key)); tryOut(key); return true; };
+  /** 替他翻第 count 下（从 0 数）。翻完了返回 false，和他自己翻的一样，前后翻过了才打勾。要找哪一行从哪次进来的（without），先翻到头一次，再往后翻到有它的那次；别的往前翻一次。 */
+  const turnNext = (count: number): boolean => {
+    const shown = content.current?.querySelector('.context-view'), without = guideStep?.bubble?.without;
+    if (!shown) return false;
+    const found = !without || !!shown.querySelector(`.context-parts [data-part="${without}"]`);
+    if (count > 0 && (found || count > contextCalls.length)) { if (turnedAt === guideStep?.id) look('browse'); return false; }
+    asks.turn.ask(count > 0 ? 'next' : without ? 'first' : 'back'); return true;
+  };
+  useEffect(() => {
+    if (!helping) return;
+    if (helping.key !== helpKey || tab !== guideStep?.go || tutorialBlocked || !(guideStep.tries ? previewNext : turnNext)(helping.count)) { setHelping(null); return; }
+    const timer = setTimeout(() => setHelping({ ...helping, count: helping.count + 1 }), HELP_STAY_MS);
+    return () => clearTimeout(timer);
+  }, [helping, helpKey, tab, tutorialBlocked]);
   // 先照现在的样子跑一次：走到这一步以后，算数的第一次（trialCounts）记下来，留给后面对照。有指定的信就只认用这封信跑的。
   // 上下文满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
   const trialStep = guideStep?.trial ?? null;
@@ -897,7 +905,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
           const page = guideStep?.go ?? 'sessions', there = tab === page && (help.sight !== 'changes' || page !== 'project' || projectView === 'changes');
           if (!there) { setTab(page); if (page === 'project') setOpenChanges(value => help.sight === 'changes' ? value + 1 : value); }
           // 真的替他在“预演”里一件一件选上，看得到结果。
-          else if (guideStep?.tries) setPreviewing({ step: stepKey, left: guideStep.tries });
+          else if (guideStep?.tries) setHelping({ key: helpKey, count: 0 });
+          // 第六、七关的“翻看”：右边换到“上下文”，真的一次一次翻。窄的窗口里那一栏收着，也打开。
+          else if (help.sight === 'browse') { side.pick('context'); setSideOpen(true); setHelping({ key: helpKey, count: 0 }); }
           // 第十一关“点开一份”：真的替他展开，展开了交付页会说看过了。
           else if (lesson && help.sight === 'history') asks.record.ask();
           else look(help.sight);
@@ -940,7 +950,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'evaluate': setTab('delivery'); if (lesson && anniversaryHost) { const host = anniversaryHost; action(() => lesson.evaluate(host)); } return;
     }
   }
-  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || !!asked || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog : locked || working > 0 || !!state.activeSession || !!dialog || !!asked || !!restoreAsk || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog || state.phase === 'loading' || /* 第十一关：上午、下午跑完还要判一两秒，判完才换到下一步，这时候再点就重跑了 */ !!boardNow?.judging.length || /* 正在一件一件替他预演 */ !!previewing, run: () => doHelp(helpFor) } : null;
+  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || !!asked || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog : locked || working > 0 || !!state.activeSession || !!dialog || !!asked || !!restoreAsk || comparing || !!viewing || intros.open || moduleIntros.open || !!doneDialog || state.phase === 'loading' || /* 第十一关：上午、下午跑完还要判一两秒，判完才换到下一步，这时候再点就重跑了 */ !!boardNow?.judging.length || /* 正在一下一下替他预演、翻看 */ !!helping, run: () => doHelp(helpFor) } : null;
   // 员工的反应：第九关还要知道任务做到哪、她是不是正在等您决定。
   const storySituation: SessionProgress = { ...situation, ...guideView && guideProgress ? { guide: { task: guideProgress.task, complete: guideView.complete, trials } } : {}, ...question ? { asking: true } : {} };
   const lookup = useMemo(() => sessionLookup(serviceNameAt(employee && 'endpoint' in employee ? employee.endpoint : ''), page), [employee && 'endpoint' in employee ? employee.endpoint : '', page]);
@@ -1061,8 +1071,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (shown === 'helpers') return <HelperRuns key={selectedId} archive={selected} events={liveEvents} />;
     if (shown === 'changes') return guideNow ? <SessionChanges archive={selected} now={guideNow} running={activeSelected} /> : null;
     const turned = () => setTurns(count => count + 1), latestRun = run?.connection.agentSessionId === selectedId ? run.connection.runId : null;
-    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} run={latestRun} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} unready={compacting?.block ?? null} onWiring={mendCompaction} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
-    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} run={latestRun} onMove={turned} /> : <NoContext running={activeSelected} />;
+    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} run={latestRun} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} unready={compacting?.block ?? null} onWiring={mendCompaction} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} turnAsks={asks.turn} />;
+    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} run={latestRun} onMove={turned} turnAsks={asks.turn} /> : <NoContext running={activeSelected} />;
   };
   const listed = state.sessions.map(session => { const archive = archives.find(item => item.session.agentSessionId === session.agentSessionId); return { topic: session.topic, row: { id: session.agentSessionId, name: session.name, note: topics.length > 1 && !lesson ? words.shortTopic(session.topic) : archive ? firstWords(archive, chatRules) : '' } satisfies ListedSession }; });
   const sessionsPage = () => <>
