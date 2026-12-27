@@ -119,7 +119,7 @@ export interface SessionProjectNow {
 }
 
 /** “看这里”的小泡能指着哪一块。页面在那一块上写 data-look="……"，气泡照这个找。 */
-export type SessionLookAt = 'parts' | 'skillList' | 'turns' | 'trials' | 'source' | 'voided' | 'files' | 'changes' | 'timeline' | 'questions' | 'rules' | 'preview' | 'group';
+export type SessionLookAt = 'parts' | 'skillList' | 'turns' | 'trials' | 'source' | 'voided' | 'files' | 'changes' | 'timeline' | 'questions' | 'rules' | 'calls' | 'preview' | 'group';
 /** 看的一步要点“看完了”才打勾：指着该看的地方，说一句看什么。按 Esc 也算看完。 */
 export interface SessionBubble {
   readonly at: SessionLookAt;

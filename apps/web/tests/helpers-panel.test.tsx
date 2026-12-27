@@ -113,6 +113,15 @@ describe('帮手页', () => {
     rerender(panel({ concurrency: 2, helpers: [reader] }));
     expect(screen.queryByRole('note', { name: '可以照着写' })).toBeNull();
   });
+  it('“可以照着写”里只有工牌那行能复制：点了写“已复制”，不替他填；浏览器不让复制，照旧写“复制”', async () => {
+    const { reader } = HELPER_EXAMPLES, writeText = vi.fn<(text: string) => Promise<void>>(async () => {}); vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const panel = () => render(<HelpersPanel placement={placed(EMPTY, { tools: ['read_webpage', ...PROJECT_TOOLS] })} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[reader]} sample={reader} locked={false} onChange={vi.fn()} />);
+    try {
+      const shown = panel(), sample = within(screen.getByRole('note', { name: '可以照着写' })), buttons = sample.getAllByRole('button'); expect(buttons.map(button => button.textContent)).toEqual(['复制']); expect(buttons[0]!.closest('dd')!.previousElementSibling!.textContent).toBe('工牌');
+      fireEvent.click(buttons[0]!); await sample.findByRole('button', { name: '已复制' }); expect(writeText.mock.calls).toEqual([[reader.badge]]); expect(screen.getByLabelText<HTMLTextAreaElement>('工牌').value).toBe('');
+      shown.unmount(); writeText.mockRejectedValueOnce(new Error('不让')); panel(); fireEvent.click(screen.getByRole('button', { name: '复制' })); await writeText.mock.results.at(-1)!.value.catch(() => {}); expect(screen.getByRole('button', { name: '复制' })).toBeTruthy();
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('后面两张点一下加进来：加完那块就收起来', () => {
     const cards = [HELPER_EXAMPLES.reader, HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report], panel = (roster: Roster) => <HelpersPanel placement={placed(roster)} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={cards} sample={HELPER_EXAMPLES.reader} locked={false} onChange={vi.fn()} />;
     const { rerender } = render(panel({ concurrency: 3, helpers: [HELPER_EXAMPLES.reader, HELPER_EXAMPLES.fees] }));
@@ -284,7 +293,7 @@ describe('会话页上的帮手', () => {
   it('派活单和交回写成一栏一栏的，不是一串 JSON', () => {
     render(<DelegateSlipView slip={{ helper: '读书的', task: '读第一本', memories: ['站长不爱看长段'] }} />);
     const slip = screen.getByRole('group', { name: '派活单：给「读书的」' });
-    expect(slip.textContent).toContain('读第一本');
+    expect(slip.textContent).toContain('读第一本'); expect(slip.querySelector('.raw-text-wrap pre')!.textContent).toBe('读第一本');
     expect(slip.textContent).toContain('带上的记忆：站长不爱看长段');
     render(<DelegateReturnView value={{ helper: '修周报的', done: false, text: '超时', did: ['读了 src/report.py'], used: null, maxInputTokens: null, changed: ['src/report.py'], merge: null }} />);
     const failed = screen.getByRole('group', { name: '「修周报的」交回：没办成' }).textContent;

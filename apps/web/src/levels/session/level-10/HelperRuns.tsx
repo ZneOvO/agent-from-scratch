@@ -21,7 +21,7 @@ const thousands = (value: number) => value.toLocaleString('en-US');
 export function DelegateSlipView({ slip }: { slip: DelegateArguments }) {
   return <div className="delegate-slip" role="group" aria-label={`派活单：给「${slip.helper}」`}>
     <p className="delegate-slip-head"><strong>派活单</strong> · 给「{slip.helper}」</p>
-    <RawText text={slip.task} label="派活单原文" />
+    <RawText wrap text={slip.task} label="派活单原文" />
     {slip.memories.length > 0 && <p className="delegate-slip-note">带上的记忆：{slip.memories.join('、')}</p>}
   </div>;
 }

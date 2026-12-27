@@ -8,7 +8,7 @@ export const levelTenReactions = {
   'level-10/intro-done': { text: '我就一张工作台，三本书摊不开。', state: 'talk' },
   'level-10/hire-start': { text: '给我招个帮手吧。它去读，我听结果。', state: 'work' },
   'level-10/hire-done': { text: '工作台空出来了。可帮手一个一个去，我干等着。', state: 'talk' },
-  'level-10/together-start': { text: '三本书三个帮手，一起去，回来我汇总。', state: 'work' },
+  'level-10/together-start': { text: '三本书一起派出去，回来我汇总。', state: 'work' },
   'level-10/together-done': { text: '三本一起读完，我只等了最慢那本。', state: 'happy' },
   'level-10/failed-start': { text: '帮手要是没办成，我拿什么交差？', state: 'confused' },
   'level-10/failed-done': { text: '没办成就说没办成。停下我，帮手也停。', state: 'happy' },
