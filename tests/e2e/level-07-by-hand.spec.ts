@@ -10,12 +10,20 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 test('第七关从头自己动手走到通关：外面拿的收进“上下文组装”，删掉原来那根线，换成两根', async ({ page, model }) => {
   test.setTimeout(300_000);
   await openDemo(page, 'skills-resources'); await runSample(page, '糖糖的告示'); await seen(page, '她这次收到的全在这里'); await nextTask(page, '只念目录');
-  for (let i = 0; i < 2; i++) await button(page, '加入可用列表').first().click(); await expect(now(page)).toContainText('进到“上下文组装”里，拿一张“Skill 清单”，放在系统提示和消息组装中间。');
+  for (let i = 0; i < 2; i++) await button(page, '加入可用列表').first().click(); await expect(now(page)).toContainText('进到“上下文组装”里，找到系统提示和消息组装。拿一张“Skill 清单”，放在空的地方，接在它俩中间。');
   await toWiring(page); const wires = page.locator('.session-wiring .react-flow__edge'), outside = await wires.count(), list = await take(page, 'skills.list'); await button(page, '把“Skill 清单”收进“上下文组装”').click(); await expect(page.locator(`.canvas-node[data-node-id="${list}"]`)).toHaveCount(0);
   await intoModule(page, 'context'); await cutWire(page, 'data/system:text/compose:system'); await expect(now(page)).toContainText('把目录递给她'); await drag(page, `system.text → ${list}.system`); await drag(page, `${list}.system → compose.system`); await expect(step(page, '把目录递给她')).toHaveAttribute('data-state', 'done');
   await outOfModule(page); await expect(page.locator('.canvas-module-card[data-module="context"]')).toContainText('6 样'); await expect(wires).toHaveCount(outside);
   await runSample(page, '有哪些手册'); await seen(page, '清单里只有两样'); await nextTask(page, '要正文');
   await toWiring(page); const tools = await openTools(page); await tools.getByRole('textbox', { name: '名称' }).fill('readskill'); await expect(tools).toContainText('名称要写 read_skill'); await tools.getByRole('textbox', { name: '名称' }).fill('read_skill'); await tools.getByRole('textbox', { name: '用途' }).fill('按名称读一份 Skill 的正文，名称看清单。'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click();
-  await runSample(page, '照手册写告示'); await expect(now(page)).toContainText('一次一次往后翻'); await button(page, '上一次').click(); await seen(page, '找“Skill 正文”那一行'); await openCompare(page); await nextTask(page, '交问答');
-  await runSample(page, '周老师的问答'); await openCompare(page); await deliver(page); await finishLevel(page); await expect(guide(page)).toContainText('这一关通关了'); expect(model.requests).toHaveLength(0);
+  await runSample(page, '照手册写告示'); await expect(now(page)).toContainText('翻到头一次，再一次一次往后看');
+  // 翻一下，正文那行还在，气泡接着叫往回翻；翻到没有正文的那次，才有“看完了”。
+  const body = page.locator('.context-parts details[data-part="skillBody"]'), bubble = page.locator('.coach-bubble'), over = bubble.getByRole('button', { name: '看完了' });
+  await expect(bubble).toContainText('点“上一次”，翻到头一次。'); await button(page, '上一次').click(); await expect(page.locator('.context-position')).toContainText('第 2 次调用'); await expect(body).toHaveCount(1); await expect(over).toHaveCount(0);
+  await button(page, '上一次').click(); await expect(body).toHaveCount(0); await expect(bubble).toContainText('点“下一次”往后看。'); await seen(page, '找“Skill 正文”那一行'); await openCompare(page); await nextTask(page, '交问答');
+  await runSample(page, '周老师的问答');
+  // “只有左边有”不是出错，不用红的。
+  await now(page).getByRole('button', { name: '对照', exact: true }).click(); const compare = page.locator('dialog.session-dialog[open]'), left = compare.locator('.compare-row[data-kind=left] .compare-card').first(), colour = (name: string) => page.evaluate(token => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = `var(${token})`; const found = getComputedStyle(probe).color; probe.remove(); return found; }, name);
+  await expect(left).toContainText('只有左边有'); await expect(left).not.toHaveCSS('background-color', await colour('--danger-soft')); await expect(left.locator('header small')).not.toHaveCSS('color', await colour('--danger-ink')); await compare.getByRole('button', { name: '关闭' }).click(); await expect(compare).toHaveCount(0);
+  await deliver(page); await finishLevel(page); await expect(guide(page)).toContainText('这一关通关了'); expect(model.requests).toHaveLength(0);
 });

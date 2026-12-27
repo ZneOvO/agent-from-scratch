@@ -52,7 +52,7 @@ describe('第七关的页面', () => {
     await waitFor(() => expect((examples.getAllByRole('button', { name: '加入可用列表' })[0] as HTMLButtonElement).disabled).toBe(false));
     // 预览一次只展开一份：第二份开了，第一份收起来，不会把它挤到屏幕外面。
     const previews = view.container.querySelectorAll<HTMLDetailsElement>('[aria-label="示例"] details'), open = () => [...previews].map(item => item.open), tap = (index: number) => fireEvent.click(previews[index]!.querySelector('summary')!);
-    tap(0); expect(open()).toEqual([true, false]); tap(1); expect(open()).toEqual([false, true]); tap(1); expect(open()).toEqual([false, false]);
+    expect(previews[0]!.querySelector('.raw-text')!.classList.contains('raw-text-wrap')).toBe(true); tap(0); expect(open()).toEqual([true, false]); tap(1); expect(open()).toEqual([false, true]); tap(1); expect(open()).toEqual([false, false]);
     fireEvent.click(examples.getAllByRole('button', { name: '加入可用列表' })[0]!);
     expect(await screen.findByText(`加入了 ${notice}。`)).toBeTruthy(); expect((await store.list(workspaceId)).map(item => item.name)).toEqual([notice]);
     expect(screen.getByRole('heading', { name: '可用列表（1 / 4）' })).toBeTruthy(); expect(screen.getByText('已在可用列表', { selector: '.skill-state' })).toBeTruthy();

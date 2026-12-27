@@ -32,7 +32,7 @@ describe('第八关的页面', () => {
   it('登记好了：第 8 关、四轮，每轮有说明；第 2 轮加 remember，第 4 轮再加 revise 和 forget', () => {
     expect(getSessionPage('long-term-memory')).toBe(levelEightPage);
     expect(levelEightPage.number).toBe(8); expect(Object.keys(levelEightPage.rounds)).toEqual(['1', '2', '3', '4']);
-    expect(levelEightPage.canvas!.tools!.map(offer => [offer.how, offer.from, offer.tools.map(tool => tool.name)])).toEqual([['add', 2, ['remember']], ['add', 4, ['revise', 'forget']]]);
+    expect(levelEightPage.canvas!.tools!.map(offer => [offer.how, offer.from, offer.tools.map(tool => tool.name)])).toEqual([['add', 4, ['revise', 'forget']], ['add', 2, ['remember']]]); // 新给的排在前面，要点的按钮不会掉到窗口底边上
   });
   it('双击“工具定义”加记忆工具：点一下就加进来，两个一起给的一起加；加进来能看、能改、能去掉', () => {
     let current = solution(1); const change = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
@@ -41,7 +41,7 @@ describe('第八关的页面', () => {
     fireEvent.click(screen.getByRole('button', { name: '加进来' })); expect(memoryToolReady(current, 'remember')).toBe(true); expect(memoryToolReady(current, 'revise')).toBe(false);
     again(); fireEvent.click(screen.getByRole('button', { name: '都加进来' })); for (const tool of ['remember', 'revise', 'forget'] as const) { expect(memoryToolDeclaration(current, tool)?.function.name).toBe(tool); expect(memoryToolEnabled(current, tool)).toBe(true); }
     again(); expect(screen.getAllByRole('textbox', { name: '用途' })).toHaveLength(3);
-    fireEvent.click(within(screen.getByRole('region', { name: offers[1]!.title })).getByRole('button', { name: '去掉' }));
+    fireEvent.click(within(screen.getByRole('region', { name: offers[0]!.title })).getByRole('button', { name: '去掉' }));
     expect(memoryToolReady(current, 'remember')).toBe(true); expect(memoryToolReady(current, 'revise')).toBe(false); expect(memoryToolReady(current, 'forget')).toBe(false);
   });
   it('第 1 轮：提示跟着两个对话走；对照表说第二个对话的请求里没有站长的习惯', async () => {

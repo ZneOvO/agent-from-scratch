@@ -64,6 +64,12 @@ it('先跑一次：跑过才打勾，才说那句一定成立的话', () => {
   expect(view(1, now({ trials: { try: { runId: 'r1', text: '告示' } } })).seen).toBe('递给她的东西里没有手册。');
 });
 
+it('先跑的那次说的话：后面重新跑好了就收掉，哪怕没写主题；重新跑以前一直留着', () => {
+  const [intro, wiring, last] = level.tasks, again: SessionGuidedLevel = { ...level, tasks: [intro!, { ...wiring!, seen: '第 1 步那次，第一条消息里没有。', steps: [{ id: 'trial', text: '先跑一次', hint: '', trial: { key: 'try' } }, wiring!.steps[0]!, { id: 'run', text: '再跑一次', hint: '', help: { does: 'run' }, done: now => now.passed }, { id: 'look', text: '看看', hint: '', look: 'compare' }] }, last!] };
+  const seen = (change: Partial<SessionGuideNow>) => sessionGuideView(again, { task: 2, looked: [], finished: false }, now(change)).seen, ran = { trials: { try: { runId: 'r1', text: '' } } };
+  expect([seen({}), seen({ ...ran, solution: unwired }), seen(ran), seen({ ...ran, passed: true })]).toEqual([null, '第 1 步那次，第一条消息里没有。', '第 1 步那次，第一条消息里没有。', null]);
+});
+
 it('接线的一步：效果接出来才打勾', () => {
   expect(current(2, now({ solution: unwired }))).toBe('wire');
   expect(current(2, now())).toBe('run');

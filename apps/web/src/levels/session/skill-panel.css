@@ -8,6 +8,8 @@
 .skill-card h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
 .skill-card p { margin:0 0 6px; }
 .skill-card details { margin:6px 0; }
+/* 手册就一页：整份露出来，不在卡片里再套一层滚动。换行以后变长了，最后几句不能藏在框底下。 */
+.skill-card .bounded-content { max-height:none; }
 .skill-note,.skill-count { color:var(--ink-2); font-size:12px; }
 .skill-state { color:var(--accent-ink); font-size:12px; }
 .skill-message { color:var(--ink-2); }

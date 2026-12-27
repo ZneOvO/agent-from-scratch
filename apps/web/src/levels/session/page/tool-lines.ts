@@ -99,7 +99,7 @@ export function toolLine(call: { readonly id: string; readonly function: { reado
     case 'run_tests': return { ...base, title: '测试的输出', body: said, code: true, line: result === null ? '在跑测试' : testsSaid(said) };
     case 'remember': return { ...base, title: '照的是您这句话', body: words(args.quote), line: `${said.startsWith('已经记过') ? '已经记过了' : '记下了'}：“${words(args.content)}”` };
     case 'revise': return { ...base, title: '照的是您这句话', body: words(args.quote), line: `改了一条记的：“${words(args.content)}”` };
-    case 'forget': return { ...base, title: '照的是您这句话', body: words(args.quote), line: `划掉了 ${words(args.id)}` };
+    case 'forget': return { ...base, title: '照的是您这句话', body: words(args.quote), line: `划掉了 ${words(args.id)}${words(args.quote).trim() ? `，就是您说的“${words(args.quote).trim()}”` : ''}` };
     case DELEGATE_TOOL: return { ...base, slip, failed: !!back && !back.done, body: back?.text ?? '', line: !back ? `派给「${slip!.helper}」` : back.done ? `派给「${back.helper}」，办完交回了` : `派给「${back.helper}」，没办成` };
     default: return { ...base, title: tool, body: plainRows(result ?? '').join('\n'), line: `用了 ${tool}` };
   }

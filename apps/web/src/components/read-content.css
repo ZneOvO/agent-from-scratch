@@ -1,0 +1,2 @@
+/* 原文框：平常一行到底、横着滚（见 style.css）。写了 wrap 的是文章、信、手册，到边上自动换行，空格和换行照原样留着；高度只由外面那层框管，不套两层滚动。 */
+.raw-text.raw-text-wrap pre, .session-workspace .raw-text.raw-text-wrap pre { max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }

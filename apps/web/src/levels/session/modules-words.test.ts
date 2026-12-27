@@ -14,7 +14,7 @@ it.each(GUIDES)('$levelId：引导、任务说明、随手查里没有合组的�
 });
 it('第七、八关各只有一步接线，提示和关掉引导以后的说明都先进“上下文组装”；第十关不接线', () => {
   const wires = GUIDES.map(guide => guide.tasks.flatMap(task => task.steps.filter(step => step.connect)));
-  expect(wires.map(steps => steps.map(step => step.hint))).toEqual([['进到“上下文组装”里，拿一张“Skill 清单”，放在系统提示和消息组装中间。'], ['进到“上下文组装”里改。'], []]);
+  expect(wires.map(steps => steps.map(step => step.hint))).toEqual([['进到“上下文组装”里，找到系统提示和消息组装。拿一张“Skill 清单”，放在空的地方，接在它俩中间。'], ['进到“上下文组装”里改。'], []]);
   for (const step of wires.flat()) expect(step.trouble).toContain('“上下文组装”里');
   for (const [guide, round] of [[levelSevenGuide, 1], [levelEightGuide, 3]] as const) expect(getSessionPage(guide.levelId)!.rounds[round]!.steps.filter(step => step.includes('接线')).join()).toContain('进到“上下文组装”里');
 });

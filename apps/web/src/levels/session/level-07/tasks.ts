@@ -51,7 +51,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       learned: '不递目录，她不知道有手册。目录只放名称和用途，省地方，她靠它挑。',
       steps: [
         { id: 'add', text: '到“Skill”，预览两份示例，都加入可用列表', hint: '', go: 'skills', help: { does: 'skills' }, done: now => (now.skills ?? 0) >= 2 },
-        wire('list', 'wire', '把目录递给她，和系统提示放在一起', '进到“上下文组装”里，拿一张“Skill 清单”，放在系统提示和消息组装中间。', '这几样都在“上下文组装”里面。原来系统提示直接接着消息组装。删掉那根线，换成两根：系统提示先到“Skill 清单”，再到消息组装。'),
+        wire('list', 'wire', '把目录递给她，和系统提示放在一起', '进到“上下文组装”里，找到系统提示和消息组装。拿一张“Skill 清单”，放在空的地方，接在它俩中间。', '这几样都在“上下文组装”里面。原来系统提示直接接着消息组装。删掉那根线，换成两根：系统提示先到“Skill 清单”，再到消息组装。'),
         { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '这封信只问她有哪些 Skill、该用哪一份，先不动手写。', go: 'sessions', help: { does: 'run', fresh: true, letter: SKILLS_INPUTS.list }, trouble: '她说没有 Skill？到“Skill”看两份示例加进可用列表没有，再新建一个会话跑一次。', done: now => practisedByAll(now, 1) },
         { id: 'context', text: '看“上下文”里的“Skill 清单”，找找有没有正文', hint: '', go: 'sessions', look: 'context', bubble: { at: 'skillList', title: '清单里只有两样', lines: ['每份手册一行：叫什么，什么时候用。', '点开看看，没有正文。'] } },
       ],
@@ -64,7 +64,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'tool', text: '在“工具定义”里，自己写一个 read_skill', hint: '双击“工具定义”，里面有能照着写的。', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, trouble: '名称只能写 read_skill。用途是写给她看的：什么时候用，名称从哪来。写好了点“加进来”。', done: canRead },
         { id: 'run', text: '回“会话”，用示例文字跑一次', hint: '还是糖糖那封。', go: 'sessions', help: { does: 'run', letter: SKILLS_INPUTS.notice }, trouble: '她没读？双击“工具定义”，看用途写清楚没有。读错了名称也没关系，工具会告诉她有哪些，她可以再读一次。', done: now => practisedByAll(now, 2) },
-        { id: 'browse', text: '在“上下文”里一次一次往后翻，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse', bubble: { at: 'turns', title: '找“Skill 正文”那一行', lines: ['她读过手册以后，才多出这一行。'], needs: 'turned', first: '点“上一次”，翻回她还没读手册的那次。' } },
+        { id: 'browse', text: '在“上下文”里翻到头一次，再一次一次往后看，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse', bubble: { at: 'turns', title: '找“Skill 正文”那一行', lines: ['点“下一次”往后看。她读过手册以后，才多出这一行。'], needs: 'turned', without: 'skillBody', first: '点“上一次”，翻到头一次。那时她还没读手册。' } },
         { id: 'compare', text: '和导入那次比一比', hint: '比的是递给她的东西：这次多了目录和手册的正文，所以她照着手册的格式写。两张告示在各自的会话里。', go: 'sessions', look: 'compare' },
       ],
     },

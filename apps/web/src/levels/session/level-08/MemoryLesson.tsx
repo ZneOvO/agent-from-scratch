@@ -42,7 +42,7 @@ export function LetterView({ value, preferred = false }: { value: SessionWork; p
   return <article className={`session-artifact${preferred ? ' preferred-artifact' : ''}`} data-run-id={value.runId}>
     <h3>回信</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
-    <RawText text={value.raw} label="回信原文" />
+    <RawText wrap text={value.raw} label="回信原文" />
     {problems.length ? <ul>{problems.map(item => <li key={item.code}>{item.message}</li>)}</ul> : <p>照站长现在的习惯看，这封信的写法没有问题。</p>}
   </article>;
 }

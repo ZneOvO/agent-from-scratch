@@ -13,8 +13,9 @@
 .compare-card mark { border-radius:3px; background:var(--warning-soft); color:inherit; }
 .compare-row[data-kind=both] .compare-card { border-color:var(--warning-ink); }
 .compare-row[data-kind=both] .compare-card > header small { color:var(--warning-ink); }
-.compare-row[data-kind=left] .compare-card { border-color:var(--danger-line); background:var(--danger-soft); }
-.compare-row[data-kind=left] :is(.compare-card > header small,.compare-group > summary small) { color:var(--danger-ink); }
+/* 只有左边有，说的是“这次没有它”，不是出错：用蓝的，红的留给真没做成的。 */
+.compare-row[data-kind=left] .compare-card { border-color:var(--tone-data); background:var(--tone-data-soft); }
+.compare-row[data-kind=left] :is(.compare-card > header small,.compare-group > summary small) { color:var(--tone-data-ink); }
 .compare-row[data-kind=right] .compare-card { border-color:var(--success); background:var(--success-soft); }
 .compare-row[data-kind=right] :is(.compare-card > header small,.compare-group > summary small) { color:var(--success-ink); }
 .compare-group > summary p { margin:4px 0 0; font-weight:400; }

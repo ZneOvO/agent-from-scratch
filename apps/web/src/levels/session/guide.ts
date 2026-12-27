@@ -125,6 +125,8 @@ export interface SessionBubble {
   readonly title: string; readonly lines: readonly string[];
   /** 还不能点“看完了”：turned 是先前后翻过一次，both 是两种设置都试过。这时气泡先写 first 那句，没有“看完了”。 */
   readonly needs?: 'turned' | 'both'; readonly first?: string;
+  /** needs 是 turned 时，翻一下还不够：要翻到没有这一行的那次（第七关任务 2 找“Skill 正文”从哪一次进来）。 */
+  readonly without?: 'skillBody';
 }
 
 export interface SessionGuideStep {
@@ -414,8 +416,9 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: !done ? null : step.saidNow?.(now) ?? step.said ?? null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
-  // 先跑的那次说的是接好以前的事：同一个主题的会话照这一轮跑成了，这句就收起来。
-  const outdated = !!trial?.topic && practisedIn(now, task.round, sessionOfTopic(now, trial.topic));
+  // 先跑的那次说的是接好以前的事：后面重新跑好了，这句就收起来。写了主题的看那个主题的会话照这一轮跑成没有，没写的看后面再跑的那一步打勾没有。
+  const again = task.steps.slice(task.steps.findIndex(step => step.trial) + 1).find(step => step.help?.does === 'run');
+  const outdated = trial?.topic ? practisedIn(now, task.round, sessionOfTopic(now, trial.topic)) : !!trial && !!again && tick(again);
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   return {
     task, number, name: sessionTaskName(level, number), total: sessionTaskCount(level),

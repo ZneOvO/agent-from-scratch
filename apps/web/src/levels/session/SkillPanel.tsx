@@ -64,7 +64,7 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
         <p className="skill-note">预览不等于发给了模型。加入可用列表以后，模型才看得到它的名称和用途。</p>
         {examples.map(example => { const added = list.some(item => item.example === example.name); return <article key={example.name} className="skill-card" {...(previewing === example.name ? { ref: opened } : {})}>
           <h4>{example.label} · <code>{example.name}</code></h4><p>{example.skill.description}</p>
-          <details open={previewing === example.name}><summary onClick={event => { event.preventDefault(); setPreviewing(previewing === example.name ? null : example.name); }}>预览</summary><RawText text={example.file} label={`${example.name} 原文`} /></details>
+          <details open={previewing === example.name}><summary onClick={event => { event.preventDefault(); setPreviewing(previewing === example.name ? null : example.name); }}>预览</summary><RawText wrap text={example.file} label={`${example.name} 原文`} /></details>
           <button disabled={disabled || added || full} onClick={() => void change(() => store.add(workspaceId, example.skill, example.name), `加入了 ${example.name}。`)}>{added ? '已在可用列表' : '加入可用列表'}</button>
         </article>; })}
       </section>

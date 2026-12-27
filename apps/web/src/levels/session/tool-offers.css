@@ -5,6 +5,8 @@
 .tool-offer p { margin:0; }
 .tool-offer .field, .tool-offer article { width:100%; }
 .tool-offer textarea { width:100%; resize:vertical; }
+/* 会话窗口里的输入框一律至少 220 高。用途只有一两句话，照写了多少撑开，不把要点的按钮挤到窗口外面。 */
+.session-dialog .tool-offer textarea { min-height:64px; field-sizing:content; }
 .tool-offer textarea[readonly] { background:none; }
 .tool-offer-sample { padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-surface); user-select:text; }
 .tool-offer-wrong { color:var(--danger-ink); font-size:13px; }

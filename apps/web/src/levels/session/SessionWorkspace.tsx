@@ -630,8 +630,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   /** 试出来了，把是哪一栏的哪一份记进进度。跑着、存着的时候记不上，返回 false。 */
   function keepTrial(): boolean { return !trialDone || changeGuide(progress => ({ ...progress, tried: withTrialKey(progress.tried ?? [], trialDone.index, trialDone.compactionId) })); }
   useEffect(() => { if (trialAsked && (trialDone ? keepTrial() : lastTrial?.status === 'failed')) setTrialAsked(null); }, [trialAsked, state.compaction, state.canEdit, tutorialBlocked, migrationBusy, saving]);
-  // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。
-  const [turnedAt, setTurnedAt] = useState<string | null>(null);
+  // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。写了 without 的，翻到没有那一行的那次才记：翻完一下，看画出来的那次里还有没有。
+  const [turnedAt, setTurnedAt] = useState<string | null>(null), [turns, setTurns] = useState(0);
+  useEffect(() => { const without = guideStep?.bubble?.without; if (turns && guideStep && !(without && content.current?.querySelector(`.context-parts [data-part="${without}"]`))) setTurnedAt(guideStep.id); }, [turns]);
   // 先照现在的样子跑一次：走到这一步以后，算数的第一次（trialCounts）记下来，留给后面对照。有指定的信就只认用这封信跑的。
   // 上下文满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
   const trialStep = guideStep?.trial ?? null;
@@ -1013,7 +1014,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!selected) return <p className="session-side-empty">先在左边选一个会话。</p>;
     if (shown === 'helpers') return <HelperRuns key={selectedId} archive={selected} events={liveEvents} />;
     if (shown === 'changes') return guideNow ? <SessionChanges archive={selected} now={guideNow} running={activeSelected} /> : null;
-    const turned = () => setTurnedAt(guideStep?.id ?? null), latestRun = run?.connection.agentSessionId === selectedId ? run.connection.runId : null;
+    const turned = () => setTurns(count => count + 1), latestRun = run?.connection.agentSessionId === selectedId ? run.connection.runId : null;
     if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} run={latestRun} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
     return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} run={latestRun} onMove={turned} /> : <NoContext running={activeSelected} />;
   };
