@@ -23,6 +23,12 @@ function guide(task: number, solution: SolutionSpec, groups: readonly CanvasModu
 const at = (...given: Parameters<typeof guide>) => guide(...given).steps.find(item => !item.done && !item.step.id.startsWith('rebuild'))!;
 const said = (...given: Parameters<typeof guide>) => { const { step, hint, trouble } = at(...given); return [step.id, hint, trouble]; };
 
+it('试跑后回答还在页面上，任务小结说明未保存的回答何时才会消失', () => {
+  const task = levelFiveGuide.tasks.find(step => step.round === 2)!;
+  expect(task.after).toContain('回答还在页面上，登记簿里却没有');
+  expect(task.learned).toContain('没保存的回答只会暂时显示。再跑一次或刷新页面后就看不到了');
+});
+
 describe('要改的在哪一层', () => {
   it('记进登记簿：模块收着，叫他进“工具执行”，她说的话先从外面接到模块上；回信那条说清在外面接', () => {
     const solution = roundLoopSolution();

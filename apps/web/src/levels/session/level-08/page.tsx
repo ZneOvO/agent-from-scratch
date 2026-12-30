@@ -30,7 +30,7 @@ export const levelEightPage: SessionLevelPage = {
       REMEMBER_OFFER,
     ],
   },
-  works: { read: readLetters, View: LetterView },
+  works: { read: readLetters, View: LetterView, freshSession: true },
   side: ['context'],
   memory: { Compare: MemoryComparison },
   story: { opening: 'level-08/opening', closing: 'level-08/closing', reaction },

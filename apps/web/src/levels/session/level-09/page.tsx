@@ -27,7 +27,7 @@ export const levelNinePage: SessionLevelPage = {
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'coding-read', 2: 'coding-edit', 3: 'coding-deny', 4: 'coding-ask', 5: 'coding-delivery' },
   canvas: { from: '第八关', shelf: codingShelf, opened: codingOpened, owns: isPermissionCard, tools: PROJECT_TOOL_OFFERS },
-  works: { read: readCodingWorks, View: CodingWorkView },
+  works: { read: readCodingWorks, View: CodingWorkView, freshSession: true },
   side: ['changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3, CompareExtra: CodingCompareExtra },
   story: { opening: 'level-09/opening', closing: 'level-09/closing', reaction },

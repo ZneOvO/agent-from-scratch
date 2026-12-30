@@ -48,7 +48,8 @@ it('从第五关的完成页进来，不刷新：选错 LLM Call 说得清；收
   enter('compaction'); const check = await take('context.check'); wire('输入块 进入', `${check} 输入 enter`);
   // 故意接错：没超过，接到里面写摘要的那张。步骤不打勾；改到输出块上，还差外面。
   wire(`${check} 输出 under`, `${writer} 输入 enter`); expect(announce()).toContain(CHECK); wire(`${check} 输出 under`, '输出块 没超过'); wire(`${split} 输出 next`, `${writer} 输入 enter`); expect(announce()).toContain(CHECK); expect(bar()).toContain('外面还没接'); expect(now()).toContain('上下文压缩：“进入”，外面还没接');
-  back(); await waitFor(() => expect(now()).toContain('里面接好了，回到外面接：每次叫她之前，先经过“上下文压缩”。')); expect(now()).not.toContain('进到“上下文压缩”里改。'); wire('history 输出 next', '上下文压缩 输入 进入'); wire('上下文压缩 输出 没超过', 'call 输入 enter'); await step(OVER);
+  await waitFor(() => expect(now()).toContain('“没超过”这一路在里面接好了。'));
+  back(); await waitFor(() => expect(now()).toContain('回到外面，每次叫她之前，先经过“上下文压缩”。')); expect(now()).not.toContain('进到“上下文压缩”里改。'); wire('history 输出 next', '上下文压缩 输入 进入'); wire('上下文压缩 输出 没超过', 'call 输入 enter'); await step(OVER);
   // 第 2 步：里外两头分开说。只接了里面，不打勾；外面接上才算。
   expect(now()).toContain('里面接好，外面也要接上。'); expect(trouble()).toMatch(/^里面：.*“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈/); expect(ringed()).toEqual(['module-compaction：双击进去']);
   enter('compaction'); wire(`${check} 输出 over`, `${split} 输入 enter`); wire(`${update} 输出 next`, '输出块 压缩完'); expect(announce()).toContain(OVER); expect(now()).toContain('上下文压缩：“压缩完”，外面还没接');

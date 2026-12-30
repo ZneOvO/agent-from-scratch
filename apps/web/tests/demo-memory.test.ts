@@ -57,11 +57,14 @@ describe('演示回放：第八关', () => {
     await run(4, '站长改主意'); expect((await book()).filter(entry => entry.status === 'active')).toHaveLength(3);
     const final = await run(4, '李阿姨的伞'); expect(practised(4)).toBe(true);
     expect(checkLetter(String(final.report.outputs.result))).toEqual([]);
+    expect(String(final.report.outputs.result)).toContain('确认有没有人交来蓝伞');
+    expect(String(final.report.outputs.result)).not.toContain('还领得到');
     const response = await control.deliver({ configurationFingerprint: final.configuration.configurationFingerprint, works: [{ topic: 'lost-and-found', agentSessionId: control.getSnapshot().selectedSession!, runs: { reply: final.runId } }] });
     expect(response.report.status, JSON.stringify(response.report)).toBe('passed');
   }, 120_000);
   it('没带习惯时按模型自己的写法回信，评测会说出哪里不合站长的习惯', () => {
     const ask = (system: string) => { const tool = { role: 'tool' as const, content: `读到的网页 ${STATION_CABINET.lostAndFound.url}` }; return lostAndFound({ model: 'm', tools: [], messages: [{ role: 'system', content: system }, { role: 'user', content: MEMORY_INPUTS.umbrella }, tool] } as never)!.text!; };
+    expect(ask('你是驿站的员工。')).toContain('确认有没有人交来蓝伞');
     expect(checkLetter(ask('你是驿站的员工。')).map(item => item.code)).toEqual(expect.arrayContaining(['LETTER_GREETING', 'LETTER_LENGTH', 'LETTER_SOURCE']));
   });
 });

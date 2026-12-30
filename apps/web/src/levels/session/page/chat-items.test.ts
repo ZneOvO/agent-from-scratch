@@ -1,5 +1,6 @@
 // 会话页的对话：存档 → 一条一条。每种东西写成什么话，都在这里守着。
 import { describe, expect, it } from 'vitest';
+import { checkMemoryQuote, MEMORY_ERROR } from '@agent-learning/contracts';
 import type { Message, SessionArchive } from '@agent-learning/contracts';
 import { chatItems, firstWords, liveWords, runningItems, saidBody, unsavedItems } from './chat-items';
 import type { ChatItem, ChatRules } from './chat-items';
@@ -19,6 +20,15 @@ const formatOf: ChatRules['formatOf'] = text => { const at = text.indexOf('输�
 
 describe('动的每一样写成一行', () => {
   const line = (name: string, args: object, result: object) => toolLine(call('t', name, args), JSON.stringify(result));
+  it('记不下时分清拟记的内容和引用的原话。只报长度，不多显示原文', () => {
+    const quote = '  ' + '灯'.repeat(100) + '🌷 ', content = '每天都留灯';
+    const error = checkMemoryQuote(quote)!;
+    const item = line('remember', { content, quote }, { error });
+    expect(item.body).toContain('这次摘的原话有 101 个字');
+    expect(item.line).toContain(content); expect(item.line).not.toContain(quote.trim());
+    expect(line('revise', { content, quote: '留灯' }, { error }).body).toContain('这次摘的原话有 2 个字');
+    expect(line('remember', { content, quote }, { error: { code: MEMORY_ERROR.credential, message: '不记。' } }).body).toBe('不记。');
+  });
   it('做成的：看了、读了、改了、删了、跑了测试、手册、记忆', () => {
     expect(line('list_files', {}, { result: 'README.md' }).line).toBe('看了文件列表');
     expect(line('read_file', { path: 'src/fees.py' }, { result: '1 a' })).toMatchObject({ line: '读了 src/fees.py', body: '1 a', code: true, failed: false });
@@ -106,7 +116,17 @@ describe('一条一条', () => {
     const wide = record('甲', ['g1', 'g2'], 'trial'), narrow = record('乙', ['g1'], 'trial'); expect(chosen(['甲', '乙'], [wide, narrow])).toEqual([['乙@2'], 2]);
     expect(chosen(['乙', '后来'], [narrow, record('后来', ['g1', 'g2'], 'trial', 9000)])).toEqual([['乙@2', '后来@4'], 3]);
   });
-  it('没跑完：失败、中断都说为什么和怎么办；停止只说做完的留着；一段没存的也列', () => {
+  it('停止时，只有同一次运行已经保存的内容才算数', () => {
+    const value = archive({
+      reports: [report('run1', 'cancelled', ['call-g1']), report('run2', 'cancelled', []), report('run3', 'cancelled', [], { helpers: [{ helper: '读书的' }] })],
+      history: { groups: [group('g1', 'run1', [{ role: 'assistant', content: '这句存了。' }])] },
+    });
+    const items = said(chatItems(value));
+    expect(items).toContain('停：您点了停止。已经存进会话的内容还在。');
+    expect(items).toContain('停：您点了停止。这次没有新回复存进会话。');
+    expect(items).toContain('停：您点了停止。这次没有新回复存进会话。点时间线上的帮手名字，可以看派活单和交回情况。');
+  });
+  it('没跑完：失败、中断都说为什么和怎么办；停止时按本次记录说明保存情况；一段没存的也列', () => {
     const value = archive({
       reports: [
         report('run1', 'failed', ['x'], { diagnostics: [{ code: 'ROUND_DUPLICATE', message: '“写回循环历史”走了两次。', severity: 'error', nodeId: 'canvas/round' }] }),
@@ -115,7 +135,7 @@ describe('一条一条', () => {
       ],
     });
     const items = chatItems(value, { countsUnsaved: true });
-    expect(said(items).slice(0, 6)).toEqual(['停：“写回循环历史”走了两次。到“接线”改好，再运行一次。', '叫了 1 次，1 段没存', '停：页面刷新或关掉过，这次运行停在了半路。已经存下的都还在，再运行一次。', '叫了 0 次', '停：您点了停止。做完的部分留着。', '叫了 1 次，1 段没存']);
+    expect(said(items).slice(0, 6)).toEqual(['停：“写回循环历史”走了两次。到“接线”改好，再运行一次。', '叫了 1 次，1 段没存', '停：页面刷新或关掉过，这次运行停在了半路。已经存下的都还在，再运行一次。', '叫了 0 次', '停：您点了停止。这次没有新回复存进会话。', '叫了 1 次，1 段没存']);
     expect(items[0]).toMatchObject({ wiring: 'canvas/round', cancelled: false }); expect(items[2]).toMatchObject({ wiring: null });
     expect(items.at(-1)).toMatchObject({ kind: 'end', runId: 'run4', unsaved: 1 }); expect(chatItems(value).at(-1)).toMatchObject({ unsaved: 0 });
   });

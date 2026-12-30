@@ -35,8 +35,12 @@ export class MemoryStore {
   /** 清空这本：会话页“清空这份题的小本子”。 */
   async clear(workspace: string): Promise<void> { await (await this.db).delete('books', workspace); }
   /** 给一次运行用：三个工具通过它改本子。message 是这次运行站长发的那条消息。 */
-  forRun(workspace: string, message: string): MemoryAccess {
-    return { message, apply: async action => (await this.apply(workspace, action)).outcome };
+  forRun(workspace: string, message: string, agentSessionId: string): MemoryAccess {
+    return { message, apply: async action => {
+      // 工具执行时的 sessionId 标识连接。记忆页要回到站长说这句话的那本对话。
+      const source = action.source.by === 'run' ? { ...action.source, sessionId: agentSessionId } : action.source;
+      return (await this.apply(workspace, { ...action, source })).outcome;
+    } };
   }
 }
 function parsed(value: unknown): MemoryBook { const result = MemoryBookSchema.safeParse(value); return result.success ? result.data : emptyMemoryBook(); }

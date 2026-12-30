@@ -77,7 +77,7 @@ export function GuideRail(p: GuideRailProps) {
   const name = taskName(p.level, view.number), position = taskPosition(p.level, view.number);
   const section = view.section, progress = section ? `第 ${section.number} 段 · 第 ${view.at - section.start + 1} / ${section.end - section.start} 步` : `第 ${view.at + 1} / ${view.steps.length} 步`;
   const small = trouble ? '卡住了' : p.ownLetter ? '自己写的信' : done ? `${name} 完成` : `${name} · ${progress}`;
-  const line = trouble ? trouble.short : p.ownLetter ? '自由试写，不影响成绩' : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
+  const line = trouble ? trouble.short : p.ownLetter ? '自由试写，不影响成绩' : done ? view.task.title : named(demo?.active && step!.demoText || step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})}
     {...(p.help ? { help: { ...p.help, run: () => { setOpen(false); p.help!.run(); } } } : {})} />;
   const head = <header className="guide-head"><h2><Icon name="compass" size={17} />引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
@@ -149,10 +149,10 @@ function GuideBody(p: GuideRailProps) {
         const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1 - (view.section?.start ?? 0)}</i>
-          <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
+          <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(demo?.active && step.demoText || step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {note && <StepNote note={note} />}
             {now && <>{hint && <p>{named(hint)}</p>}
-              {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
+              {step.parts && !demo?.active && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
               <div className="guide-step-actions"><StepButtons step={step} swapped={swapped} act={p.act} showCard={p.showCard} help={p.help} /></div>
             </>}

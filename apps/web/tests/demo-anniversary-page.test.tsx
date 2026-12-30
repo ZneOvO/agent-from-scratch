@@ -49,8 +49,18 @@ async function toUnattended() {
 
 it('一路“帮我做这一步”走到最后：任务 2 真的替他把“询问”改成“允许”，彩排、评测都过，最后写“演示走完了”', async () => {
   await toUnattended(); await helpThrough('点“彩排”');
+  expect(document.querySelector('.session-guide')?.textContent).toContain('never 表示不再询问，能做什么仍由已有权限决定');
   expect(await effect()).toBe('allow'); expect(groupAllRight(await saved())).toBe(true);
-  await helpThrough(); clean(); await enter('换一个分站'); await helpThrough(); clean(); await enter('交付'); const walked = await helpThrough();
+  fireEvent.click(screen.getByRole('tab', { name: /^会话/ }));
+  await waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('.session-composer textarea')?.value).toBe(''));
+  fireEvent.click(screen.getByRole('button', { name: /展开彩排和评测/ }));
+  const rehearsals = document.querySelectorAll('.session-folded + ul small');
+  expect(rehearsals.length).toBeGreaterThanOrEqual(2);
+  for (const note of rehearsals) expect(note.textContent).toMatch(/\d\d:\d\d:\d\d/);
+  await helpThrough(); clean(); await enter('换一个分站'); await helpThrough(); clean(); await enter('交付');
+  expect(await screen.findByText('演示用预设回复，不消耗您的模型额度。')).toBeTruthy();
+  expect(screen.getByText(/点“毕业”看演示作品卡/)).toBeTruthy();
+  const walked = await helpThrough();
   expect(walked.map(said => /第 (\d) \/ 4 步/.exec(said)?.[1])).toEqual(['1', '2', '3', '4']);
   expect(await screen.findByRole('heading', { name: '演示走完了' }, { timeout: 30_000 })).toBeTruthy();
 }, 300_000);

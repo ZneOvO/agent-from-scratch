@@ -4,7 +4,7 @@ import type { Reaction, Scene } from './lines';
 export const levelEightReactions = {
   'level-08/start': { text: '来了。小本子上记了什么，您先念给我。', state: 'work' },
   'level-08/no-book': { text: '来了，我看看您写了什么。', state: 'work' },
-  'level-08/no-notes': { text: '您交代过什么，我这儿一句也没有，只能照我的写法回。', state: 'confused' },
+  'level-08/no-notes': { text: '这封回信，合您的规矩吗？', state: 'confused' },
   'level-08/remembered': { text: '记下了，连您的原话一起。', state: 'work' },
   'level-08/not-quoted': { text: '这句您没说过，我不敢记。', state: 'confused' },
   'level-08/credential': { text: '这个不能记，钥匙不进本子。', state: 'confused' },

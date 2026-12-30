@@ -6,12 +6,20 @@ import type { SessionSubmissionResponse } from '@agent-learning/contracts';
 import { sessionLookup } from '../src/levels/session/lookup';
 import { sessionTexts } from '../src/levels/session/page';
 import { SESSION_PAGES } from '../src/levels/session/pages';
-import { READ, at, open } from './session-open';
+import { READ, at, open, submittedWorks } from './session-open';
 
 const page = (number: number) => SESSION_PAGES.find(item => item.number === number)!;
 const texts = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [];
 
 describe('评测查了哪几样', () => {
+  it('第七到第十关交付要用新会话，退回时旧会话只供回看', () => {
+    for (const number of [7, 8, 9, 10]) {
+      const words = sessionTexts(page(number));
+      expect(words.revisit).toBe('回看这次会话');
+      expect(words.repair).toContain('新建一个会话，用给定的原文只跑一次');
+    }
+    for (const number of [5, 6]) expect(sessionTexts(page(number)).revisit).toBe('去这个会话修改');
+  });
   it('第五到第十关都写得出，第十一关另有一页，不写', () => {
     expect(SESSION_PAGES.map(item => [item.number, sessionTexts(item).checked?.startsWith('查了这些：') ?? false])).toEqual([[5, true], [6, true], [7, true], [8, true], [9, true], [10, true], [11, false]]);
   });
@@ -20,7 +28,7 @@ describe('评测查了哪几样', () => {
     for (const number of [9, 10]) expect(texts(page(number).rounds), `第 ${number} 关`).toContain(`评测看${page(number).checked}`);
   });
   const result = (status: 'passed' | 'not_passed', b: string[] = []) => ({
-    snapshot: { submissionId: status, createdAt: '2026-12-27T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5) }, evaluationReport: { status: 'completed', conclusion: status },
+    snapshot: { submissionId: status, createdAt: '2026-12-27T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5), works: submittedWorks(status) }, evaluationReport: { status: 'completed', conclusion: status },
     report: { status, works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }, { topic: 'timetable', status, diagnostics: b.map(message => ({ code: 'X', message, path: [], source: 'solution', severity: 'error', retryable: false })), agentSessionId: 'b' }] },
   }) as unknown as SessionSubmissionResponse;
   const show = async (given: SessionSubmissionResponse) => { await open(at(5), 5, {}, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [given] }); fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); return screen.getByRole('region', { name: '作品评测结果' }); };

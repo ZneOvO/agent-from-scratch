@@ -47,8 +47,24 @@ test('第十关导入跑到一半点“停止”：不算，再新建一个会�
 test('第十一关彩排到一半点“停下彩排”：不算，再点一次“彩排”，判过了才往下走', async ({ page, model }) => {
   test.setTimeout(300_000); // 测试真在 Pyodide 里跑，第一次要先把 Python 装进沙箱。
   await openDemo(page, 'integrated'); await noSkip(page); await page.locator('.coach-bubble').getByRole('button', { name: '看完了' }).click(); await expect(at(page)).toContainText('点“彩排”'); await expect(now(page)).toContainText('大约叫 22 次模型。');
-  await button(page, '帮我做这一步').click(); await button(page, '停下彩排').click({ timeout: 60_000 });
+  await button(page, '帮我做这一步').click();
+  const practice = page.locator('.anniversary-more');
+  await expect(button(page, '停下彩排')).toBeVisible({ timeout: 60_000 });
+  await practice.locator('summary').click();
+  await expect(practice).toContainText('彩排和评测时始终没人在旁边');
+  const status = page.locator('.session-status');
+  await expect(status).toContainText(/正在彩排\s*·\s*本站\s*·\s*上午/);
+  await expect(status).not.toContainText('正在彩排 · 正在运行');
+  await expect(practice.getByRole('checkbox')).toBeDisabled();
+  await practice.locator('summary').click();
+  await button(page, '停下彩排').click({ timeout: 60_000 });
   // 自己停下的彩排不留记录：这一步没打勾，还是叫他点“彩排”。
   await expect(button(page, '彩排')).toBeVisible({ timeout: 60_000 }); await expect(at(page)).toContainText('点“彩排”'); await expect(step(page, '点“彩排”')).toHaveAttribute('data-state', 'now'); await noSkip(page); await shot(page, '11-导入-1-停下彩排');
   await page.getByRole('tab', { name: /^会话/ }).click(); await button(page, '彩排').click(); await expect(step(page, '点“彩排”')).toHaveAttribute('data-state', 'done', { timeout: 240_000 }); await expect(at(page)).toContainText('看看判了哪几条'); await shot(page, '11-导入-2-接着走'); expect(model.requests).toHaveLength(0);
+  const verdict = page.locator('.anniversary-checks');
+  for (const ok of [true, false]) {
+    const item = verdict.locator(`li[data-ok="${ok}"]`).first();
+    await expect(item).toBeVisible();
+    expect(await item.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el.parentElement!).color)).toBe(true);
+  }
 });

@@ -61,7 +61,8 @@ describe('中午卡和开场', () => {
     expect(openingColumns('morning', PLAN, emptyMemoryBook(), HOME.morning).project.noonFiles).toEqual([]);
     render(<OpeningPanel half="afternoon" plan={PLAN} book={emptyMemoryBook()} project={afternoonStart} />);
     const panel = screen.getByRole('region', { name: '下午一开始，她手里有什么' });
-    expect(within(panel).getByText('空的')).toBeTruthy(); expect(within(panel).getByText('没有')).toBeTruthy();
+    expect(within(panel).getByText('空的')).toBeTruthy();
+    expect(within(panel).getByText('上午的对话带到下午了吗？').parentElement?.textContent).toContain('没有');
     expect(within(panel).getByText('帮手：「修保管费的」「修周报的」')).toBeTruthy();
   });
 });

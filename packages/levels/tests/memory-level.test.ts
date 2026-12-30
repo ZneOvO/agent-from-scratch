@@ -143,6 +143,7 @@ describe('给李阿姨的回信', () => {
   it('多少个字：标点算，空格和换行不算', () => {
     const exact = `李阿姨您好，保管30天，不收钱。\n出处：失物招领办法${'好'.repeat(80 - [...'李阿姨您好，保管30天，不收钱。出处：失物招领办法'].length)}`;
     expect(codes(exact)).toEqual([]); expect(codes(`${exact}好`)).toEqual(['LETTER_LENGTH']);
+    expect(checkLetter(`${exact}  好！`)[0]?.message).toBe('回信限 80 字。这封按 82 字算，超了 2 字。标点和出处也算，空格和换行不算。');
   });
   it('“直接答了不收钱”：去掉“收不收钱”的问法再看；让客人去登记台问不算', () => {
     expect(saysFree('收不收钱？不收钱。')).toBe(true); expect(saysFree('您问收不收钱，到登记台问吧。')).toBe(false); expect(saysFree('免费，但具体到登记台问。')).toBe(false);

@@ -55,7 +55,7 @@ export const LOOKUP: readonly LookupEntry[] = Object.freeze([
   // 上面那个弹窗里只讲了 Codex 的 AGENTS.md，Claude Code 的先留着。
   { title: '真实产品里项目约定放哪', text: '一般写在项目里的一个文件，新会话一开始就读。Claude Code 读的是 CLAUDE.md。' },
   productsEntry('真实产品没人看着怎么跑', realProductsAt('integrated', 2)!),
-  { title: '没人在旁边，“询问”为什么按拒绝', text: '没人点卡，运行不能一直等；按允许，又可能做了不该做的。Codex 也有 never 这一档：从头到尾不问。' },
+  { title: '没人在旁边，“询问”为什么按拒绝', text: '没人点卡，运行不能一直等；按允许，又可能做了不该做的。Codex 的 never 关闭审批提示。比如只给了读取权限，就只能读，不能改。' },
   { title: '站长说不许改的那个文件，能加一条权限规则吗', text: '能，更稳。每个站不许改的不一定是同一个；README.md 和 src/dispatch.py 都拒绝也行，哪站都用不着改它们。' },
   { title: '帮手能改改动记录吗', text: '能，可两个帮手都往最后加一行，交回时改到同一处，合并冲突，有一个帮手的改动整个合不进来（第十关）。合完由她写更稳。' },
   { title: '为什么要跑三份', text: '同一个方案，模型每次答得不一样；换了数据也要做成。三份过两份说明这一轮做得到，不代表以后次次都行。' },

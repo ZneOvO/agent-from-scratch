@@ -75,7 +75,7 @@ const knowsNext = (archive: SessionArchive, round: number) => { const next = nex
 /** 叫人双击“检查用量”的话：收在模块里的，先说在哪。拿在外面接也行，那时照原样说。 */
 const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!keptModule(moduleSight(now).groups, 'compaction')?.nodeIds.includes(check.id); };
 const reachCheck = (now: SessionGuideNow, text: string) => checkInside(now) ? text.replace('双击“检查用量”', '到“上下文压缩”里双击“检查用量”') : text;
-/** “先看一眼用量”那一步：里面都接好了，只差外面那几根。 */
+/** “先看一眼用量”只检查“没超过”这一路。“超过”是下一步。 */
 function onlyOutside(now: SessionGuideNow): boolean {
   if (!now.solution || wiredWell(now, 'check')) return false;
   const layers = wiringGap(now.solution, 'check', undefined, moduleSight(now).groups)?.layers; return !!layers && layers.outside && !layers.inside.length;
@@ -125,7 +125,7 @@ export const levelSixGuide: SessionGuidedLevel = {
     },
     {
       title: '取舍', stamp: '留下要紧的', round: 3, opens: [], page: 'sessions',
-      teach: '先试一次。再只改一项，比如留下您说过的原话。看看哪条要求回来了，哪条还缺。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
+      teach: '先把两种设置各试一次，看看各留下了哪些要求。想知道哪一项起作用，可以只改那一项再试。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
       learned: '摘要短了会丢东西。要紧的要求，留下原话。',
       steps: [
         { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
@@ -150,7 +150,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       steps: [
         // 任务 2 必须收成模块，所以“上下文压缩”一定在，只写进到里面这一种说法；要接的分里外两头。
         { ...wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
-          hintNow: now => onlyOutside(now) ? '里面接好了，回到外面接：每次叫她之前，先经过“上下文压缩”。' : null },
+          hintNow: now => onlyOutside(now) ? '“没超过”这一路在里面接好了。回到外面，每次叫她之前，先经过“上下文压缩”。' : null },
         wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report, solution }) => reread(archive, report.runId) && tidyThen(now, solution)); } },
         {
@@ -165,12 +165,12 @@ export const levelSixGuide: SessionGuidedLevel = {
     },
     {
       title: '交付公告', stamp: '一条没落', round: 5, opens: [], page: 'sessions',
-      teach: '这次用给定的原文，一个字都不能改。\n前面交代的要求，有的早就换成摘要了，看她还记不记得。公告的格式和评测看什么，随手查里有。',
+      teach: '前面的要求有些已经换成了摘要。用“示例文字”原样写一次公告，看她还记不记得。\n没通过？可以在原会话里另发一条要求，等她回话，再用“示例文字”原样写一次。格式和评测要求见“随手查”。',
       learned: '活儿一长，上下文总会满。快满了就写成摘要，要紧的要求留下原话，她才能接着干，还不忘事。',
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'notice', text: '用示例文字跑一次，不要改', hint: '', go: 'sessions', help: { does: 'run', letter: RAIN_NOTICE_PROMPT }, done: now => ranWith(here(now), RAIN_NOTICE_PROMPT) },
-        { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '没通过？先看现在用的摘要里有没有那条要求，没有就换一份留得多的设置，或者在会话里再说一遍。', troubleNow: now => missingNote(here(now)), done: now => now.passed },
+        { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '先对照退回的原因，看她还记不记得那条要求。要补充，回原会话单独发一条。等她回话，再用“示例文字”写一次，选新公告评测。', troubleNow: now => missingNote(here(now)), done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
     },
@@ -226,5 +226,5 @@ export const levelSixGuide: SessionGuidedLevel = {
 export function missingNote(archive: SessionArchive | null): string | null {
   if (!archive || !archive.history.groups.length) return null;
   const missing = keptRequirements(sessionContextView(archive).messages).filter(item => !item.kept).map(item => item.label);
-  return missing.length ? `她现在看不到这几条：${missing.join('、')}。她不知道的，公告里就不会有。在“试两种设置”里换一份留得多的，或者在会话里把这几条再说一遍，然后重新交付。` : null;
+  return missing.length ? `她现在看不到这几条：${missing.join('、')}。她不知道的，公告里就不会有。在“试两种设置”里换一份留得多的，或者在原会话里单独补充这几条。最后用原样的“示例文字”写公告，选新公告评测。` : null;
 }

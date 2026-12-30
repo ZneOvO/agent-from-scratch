@@ -12,7 +12,7 @@ import { gate } from '../../../tests/fixtures/level05/page';
 import type { WireOptions } from '../../../tests/fixtures/level05/page';
 import { connectionFixture } from './connection-fixture';
 
-import { READ, at, failure, open } from './session-open';
+import { READ, at, failure, open, submittedWorks } from './session-open';
 
 describe('会话页', () => {
   it('存着一条没跑的：框里空着、写着一样的字，点“开始运行”都跑它，不出两条；写了别的才另存一条', async () => {
@@ -48,7 +48,7 @@ describe('会话页', () => {
 
 describe('通关以后', () => {
   /** 两份都通过的评测结果。真的交付要跑六次，端到端里有；这里只看页面怎么摆。 */
-  const passed = (id: string) => ({ snapshot: { submissionId: id, createdAt: '2026-12-24T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5) }, report: { status: 'passed', works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }] }, evaluationReport: { status: 'completed', conclusion: 'passed' } }) as unknown as SessionSubmissionResponse;
+  const passed = (id: string) => ({ snapshot: { submissionId: id, createdAt: '2026-12-24T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5), works: submittedWorks(id) }, report: { status: 'passed', works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }] }, evaluationReport: { status: 'completed', conclusion: 'passed' } }) as unknown as SessionSubmissionResponse;
   const top = vi.fn(); beforeEach(() => { top.mockClear(); HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) { top(this.className, ...args); } as never; });
   it('“作品与评测”：进来先回到顶上，结果就在按钮下面、作品上面；翻以前的一份也回到顶上；说“任务 5”', async () => {
     const { run, write, ended } = await open(at(5), 5, { steps: [{ text: '一份练习卷' }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();

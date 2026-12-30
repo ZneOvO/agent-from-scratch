@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // 第十关的帮手页和会话页上的帮手：能用的工具只列她有的，派活灰着；卡写错不存，说清为什么；写好的卡点一下加进来；权限比她松时提示以她为准；
 // 三列预演不调用模型；时间线她一行、帮手一行，点帮手那一行看派活单和交回；次数条分开记；帮手的确认卡说清规则写进哪张卡。
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_TOOL, SUBAGENT_LIMITS } from '@agent-learning/contracts';
@@ -13,7 +13,7 @@ import { HelperRuns, LiveHelpers, DelegateReturnView, DelegateSlipView } from '.
 import { HelpersPanel as Panel } from '../src/levels/session/level-10/HelpersPanel';
 import type { HelpersPanelProps } from '../src/levels/session/level-10/HelpersPanel';
 import { helpersUnsaved, NO_EDITS, savedRoster, shownCard, shownConcurrency, shownDraft, withCardEdit, withConcurrencyEdit } from '../src/levels/session/level-10/helper-edits';
-import { DelegateCard } from '../src/levels/session/page/ChatParts';
+import { Clamp, DelegateCard } from '../src/levels/session/page/ChatParts';
 import { toolLine } from '../src/levels/session/page/tool-lines';
 import { CopiesView } from '../src/levels/session/level-10/CopiesView';
 import { copyRuns } from '../src/levels/session/level-10/copy-view';
@@ -128,6 +128,12 @@ describe('帮手页', () => {
     expect(screen.getByRole('button', { name: '加进来' })).toBeTruthy();
     rerender(panel({ concurrency: 3, helpers: cards }));
     expect(screen.queryByRole('button', { name: /加进来/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /「修保管费的」/ }));
+    expect(screen.getByText('权限 · 帮手卡「修保管费的」')).toBeTruthy();
+    expect((screen.getByLabelText('预演哪个帮手') as HTMLSelectElement).value).toBe(HELPER_EXAMPLES.reader.name);
+    expect(screen.getByText(/在这里单独选一位帮手/)).toBeTruthy();
+    fireEvent.click(screen.getByText('看帮手怎么干活'));
+    expect(screen.getByText(/工牌里的字数是您给帮手的要求/).textContent).toContain('超过 1,500 字，平台会截掉多出的部分');
   });
   it('存一张写错的卡说清为什么，写对了就存下', () => {
     const onChange = vi.fn();
@@ -165,7 +171,7 @@ describe('帮手页', () => {
   it('运行中写叫了几次模型：不限的只写用了几次，写着几次的还写上最多几次', () => {
     const event = (run: HelperRun) => ({ type: 'helper.updated', payload: run }) as unknown as Parameters<typeof LiveHelpers>[0]['events'][number];
     render(<LiveHelpers events={[event(helperRun('helper-a', '读书的', { status: 'running', maxModelCalls: null })), event(helperRun('helper-b', '修周报的', { status: 'running', maxModelCalls: 6 }))]} />);
-    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['帮手「读书的」在干活 · 叫模型 2 次、用工具 1 次', '帮手「修周报的」在干活 · 叫模型 2 / 6 次、用工具 1 次']);
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['帮手「读书的」在干活 · 叫模型 2 次、请求用工具 1 次', '帮手「修周报的」在干活 · 叫模型 2 / 6 次、请求用工具 1 次']);
   });
   it('帮手卡的档位比她松时提示以她为准；预演三列', () => {
     const roster: Roster = { concurrency: 2, helpers: [{ ...HELPER_EXAMPLES.fees, permissions: { mode: 'bypass', rules: [] } }] };
@@ -206,6 +212,32 @@ const REPORT = {
 const ARCHIVE = { evidence: [], reports: [REPORT], configurations: [] } as unknown as SessionArchive;
 
 describe('会话页上的帮手', () => {
+  it('对照弹窗里先收起的长回报，显示后能展开和收起，行数变少后收回按钮', () => {
+    let resize = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(notify: () => void) { resize = notify; }
+      observe() {}
+      disconnect = disconnect;
+    });
+    try {
+      const view = render(<Clamp>派活后交回的说明</Clamp>);
+      const box = view.container.querySelector('.chat-clamp')!;
+      expect(screen.queryByRole('button')).toBeNull();
+      let height = 250;
+      Object.defineProperties(box, { clientHeight: { value: 168 }, scrollHeight: { get: () => height } });
+      act(() => resize());
+      fireEvent.click(screen.getByRole('button', { name: '看完整的' }));
+      expect(box.getAttribute('data-open')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: '收起来' }));
+      expect(box.getAttribute('data-open')).toBe('false');
+      height = 150;
+      act(() => resize());
+      expect(screen.queryByRole('button')).toBeNull();
+      view.unmount();
+      expect(disconnect).toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('时间线：她一行，每个帮手一行；同名重派写第 2 次；排队、被停下标出来', () => {
     expect(helperRowNames(REPORT.helpers!)).toEqual(['「读书的」', '「读书的」第 2 次']);
     const timeline = runTimeline(REPORT)!;
@@ -246,6 +278,13 @@ describe('会话页上的帮手', () => {
     expect(timeline.total).toBe(2500); expect(timeline.rows.map(row => [row.statusLabel, row.end])).toEqual([['', 2500], ['停在半路', 2500], ['没开始', 2500]]);
     expect(timeline.rows.flatMap(row => row.bars.map(bar => [bar.kind, bar.start, bar.end]))).toEqual([['model', 0, 900], ['tool', 900, 2500], ['model', 1000, 2000], ['tool', 2500, 2500], ['queued', 1000, 2500]]);
   });
+  it('主会话和帮手各有一次请求被拦，次数条和交回的用量也要算进去', () => {
+    const report = { ...REPORT, budget: { ...REPORT.budget, toolCalls: 4 },
+      helpers: [helperRun('helper-a', '读书的', { usedToolCalls: 2 }), REPORT.helpers![1]!] };
+    const budget = runBudget(report, null);
+    expect(budget.segments.map(item => item.toolCalls)).toEqual([2, 2, 0]);
+    expect(budget.usedToolCalls).toBe(4);
+  });
   it('次数条：她和每个帮手分开记，最后 2 次留给她', () => {
     expect(runBudget(REPORT, { maxModelCalls: 12, maxToolCalls: 20 })).toMatchObject({ limit: 12, toolLimit: 20, reserved: 2, usedModelCalls: 5, usedToolCalls: 2, segments: [{ name: '她', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」第 2 次', modelCalls: 1, toolCalls: 0 }] });
   });
@@ -266,7 +305,7 @@ describe('会话页上的帮手', () => {
     const messages = screen.getByRole('region', { name: '帮手「读书的」的消息' });
     expect(within(messages).getByRole('group', { name: '派活单：给「读书的」' })).toBeTruthy();
     expect(within(messages).getByRole('group', { name: '「读书的」已交回' }).textContent).toContain('读书的看完了。');
-    expect(messages.textContent).toContain('叫了 2 次模型，这里没有可查看的消息明细。'); expect(messages.textContent).not.toContain('还没叫过模型');
+    expect(messages.textContent).toContain('叫了 2 次模型。每次递给它的消息没有留下明细。'); expect(messages.textContent).not.toContain('还没叫过模型');
     // 在居中的窗里看，关掉就回到时间线。
     expect(messages.closest('dialog')).toBeTruthy(); fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(screen.queryByRole('region', { name: '帮手「读书的」的消息' })).toBeNull();
@@ -274,7 +313,7 @@ describe('会话页上的帮手', () => {
     expect(screen.getByRole('region', { name: '帮手「读书的」第 2 次的消息' }).textContent).toContain('被停下：超时');
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     const budget = screen.getByRole('region', { name: '次数条' });
-    expect(within(budget).getByText('「读书的」第 2 次：叫模型 1 次、用工具 0 次')).toBeTruthy();
+    expect(within(budget).getByText('「读书的」第 2 次：叫模型 1 次、请求用工具 0 次')).toBeTruthy();
     const workbench = screen.getByRole('table');
     expect(within(workbench).getAllByRole('row').map(row => row.textContent)).toEqual(['谁一次最多递了窗口', '她没记下—', '「读书的」4,200 token20,000 token', '「读书的」第 2 次4,200 token20,000 token']);
   });

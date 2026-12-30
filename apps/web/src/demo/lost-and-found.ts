@@ -26,11 +26,11 @@ function letter(who: '王大爷' | '李阿姨', notes: readonly { content: strin
   const named = notes.some(note => isGreetingHabit(note.content)), polite = has(/您好/), short = has(/80/), source = has(/出处/), noMoney = notes.some(note => isMoneyBanHabit(note.content));
   if (!notes.length) return who === '王大爷'
     ? '王大爷，谢谢您这么热心！捡到的手套请交到驿站登记台，登记台会记下哪天、在哪里捡到的，再放进失物柜。驿站会保管 30 天，满了还没人领就交给镇公所。领取不收钱，失主说对两处特征就能领走。'
-    : '李阿姨，别着急！驿站捡到的东西会保管 30 天，您前天落下的蓝伞还领得到。领取不收钱，也不用带证件，来登记台说对伞的颜色和伞柄的样子就行。要是记不清伞柄的样子，可以先回家想一想，改天再来也不要紧。祝您顺利找回！';
+    : '李阿姨，别着急！请先向登记台确认有没有人交来蓝伞。驿站收到失物后会保管 30 天，前天交来的还在保管期内。领取不收钱，也不用带证件。认领时要说对两处特征，比如伞的颜色和伞柄的样子。祝您顺利找回！';
   const greeting = named ? `${who}您好，` : polite ? '您好，' : `${who}，`;
   const body = who === '王大爷'
     ? `手套请交到登记台，驿站保管 30 天。${noMoney ? '' : '领取不收钱。'}`
-    : `蓝伞在驿站保管 30 天，还领得到。${noMoney ? '要不要交钱，请到登记台问。' : '领取不收钱，说对伞的两处特征就行。'}`;
+    : `请先向登记台确认有没有人交来蓝伞。失物从交来那天起保管 30 天。${noMoney ? '要不要交钱，请到登记台问。' : '领取不收钱，说对伞的两处特征就行。'}`;
   const extra = short ? '' : '有什么不清楚的，随时来登记台问。';
   return `${greeting}${body}${extra}${source ? `\n出处：${name}` : ''}`;
 }

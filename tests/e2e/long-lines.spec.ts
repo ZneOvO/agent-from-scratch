@@ -11,7 +11,13 @@ test('第七关手册的“预览”和第十关的“三本意见簿”自动�
   await openDemo(page, 'skills-resources'); await page.getByRole('tab', { name: 'Skill', exact: true }).click();
   for (const card of await page.getByRole('region', { name: '示例' }).locator('.skill-card').all()) { await card.locator('summary').click(); const text = card.locator('.raw-text pre'); await expect(text).toContainText('description:'); expect(await hidden(text)).toBe(0); /* 整份露出来，底下也没有藏着的 */ for (const box of [text, card.locator('.bounded-content')]) expect(await box.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0); }
   await openDemo(page, 'subagents'); await button(page, '看意见簿').click(); const books = page.getByRole('dialog', { name: '三本意见簿' });
-  for (const tab of await books.getByRole('tab').all()) { await tab.click(); const text = books.locator('.raw-text pre'); expect((await text.innerText()).length).toBeGreaterThan(1000); expect(await hidden(text)).toBe(0); }
+  for (const tab of await books.getByRole('tab').all()) {
+    await tab.click();
+    const text = books.locator('.raw-text pre'), reader = books.locator('.raw-text .bounded-content');
+    expect((await text.innerText()).length).toBeGreaterThan(1000); expect(await hidden(text)).toBe(0);
+    expect(await reader.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await reader.evaluate(el => { el.scrollTop = 640; return el.scrollTop; })).toBeGreaterThan(0);
+  }
 });
 
 test('第九关的程序照旧一行到底，不折行', async ({ page }) => {

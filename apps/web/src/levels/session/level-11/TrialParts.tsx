@@ -38,7 +38,7 @@ export function OpeningPanel({ half, plan, book, project }: { half: AnniversaryH
       <div><h5>方案</h5><p className="trial-note">系统提示</p><pre>{columns.plan.systemPrompt || '（空）'}</pre><p className="trial-note">工具：{columns.plan.tools.join('、') || '没有'}</p><p className="trial-note">帮手：{columns.plan.helpers.map(name => `「${name}」`).join('') || '没有'}</p></div>
       <div><h5>记忆</h5>{columns.notebook.length ? <ul>{columns.notebook.map((entry, index) => <li key={index}>{entry.content}{entry.quote && <small>原话：{entry.quote}</small>}</li>)}</ul> : <p className="trial-note">空的</p>}</div>
       <div><h5>项目</h5><p className="trial-note">改动记录最后几行</p><pre>{columns.project.changelogTail.join('\n') || '（空）'}</pre>{columns.project.noonFiles.length > 0 && <p className="trial-note">中午换进来的：{columns.project.noonFiles.join('、')}</p>}</div>
-      <div><h5>上午的对话</h5><p>{columns.conversation}</p></div>
+      <div><h5>上午的对话带到下午了吗？</h5><p>{columns.conversation}</p></div>
     </div>
   </section>;
 }

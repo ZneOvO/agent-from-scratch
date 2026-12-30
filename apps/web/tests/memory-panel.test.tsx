@@ -18,6 +18,25 @@ async function fresh(...contents: string[]) {
 const label = (sessionId: string) => sessionId === 's2' ? '第 2 个对话' : null;
 
 describe('来源写成一句话', () => {
+  it('旧记忆带的是连接编号，来源和打开对话都能按当次运行查找', async () => {
+    const { store, workspaceId } = await fresh('回信要短。');
+    const opened: string[] = [];
+    render(<MemoryPanel store={store} workspaceId={workspaceId} locked={false}
+      sessionLabel={id => id === '原会话' ? '第 3 个对话' : null}
+      sessionForRun={id => id === 'r1' ? '原会话' : undefined}
+      onOpenSession={id => opened.push(id)} />);
+    fireEvent.click(await screen.findByRole('button', { name: '去看那个对话' }));
+    expect(opened).toEqual(['原会话']);
+    expect(screen.getByText(/第 3 个对话/)).toBeTruthy();
+  });
+  it('对话确实被删时仍显示原话，不显示无效的跳转', async () => {
+    const { store, workspaceId } = await fresh('回信要短。');
+    render(<MemoryPanel store={store} workspaceId={workspaceId} locked={false}
+      sessionLabel={() => null} sessionForRun={() => undefined} onOpenSession={() => {}} />);
+    expect(await screen.findByText(/站长原话：回信要短/)).toBeTruthy();
+    expect(screen.getByText(/原对话已不在这里/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '去看那个对话' })).toBeNull();
+  });
   it('运行里记的：对话、时间、站长原话；记忆页改的：写明是站长改的', () => {
     expect(memoryTime(AT)).toBe('12 月 17 日 14:05');
     expect(memorySourceText(run('一封回信不超过 80 个字'), label)).toBe('第 2 个对话，12 月 17 日 14:05，站长原话：一封回信不超过 80 个字');

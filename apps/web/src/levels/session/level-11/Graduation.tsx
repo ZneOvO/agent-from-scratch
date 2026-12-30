@@ -73,6 +73,25 @@ function listenForResize(update: () => void) {
   return () => window.removeEventListener('resize', update);
 }
 
+/** 简图把同向连线合画，选中后仍按接线页上的真实条数说明。 */
+function wiringDescription(diagram: WorkCardFacts['diagram'], selected: string) {
+  const incoming = diagram.edges.filter(edge => edge.to.nodeId === selected);
+  const outgoing = diagram.edges.filter(edge => edge.from.nodeId === selected);
+  const notes: string[] = [];
+  for (const node of diagram.nodes) {
+    for (const [where, lines] of [
+      [`从“${node.name}”接入`, incoming.filter(edge => edge.from.nodeId === node.id)],
+      [`接到“${node.name}”`, outgoing.filter(edge => edge.to.nodeId === node.id)],
+    ] as const) {
+      if (lines.length < 2) continue;
+      const data = lines.filter(edge => edge.kind === 'data').length, control = lines.length - data;
+      const types = [data && `${data} 条数据线`, control && `${control} 条执行线`].filter(Boolean).join('和 ');
+      notes.push(`${where}的 ${types}合画成一条。`);
+    }
+  }
+  return `接入 ${incoming.length} 条，接出 ${outgoing.length} 条` + (notes.length ? '。' + notes.join('') : '');
+}
+
 /** 透明按钮与图中的组件共用坐标，触屏、鼠标和键盘都能选中一张卡。 */
 function DiagramPreview({ diagram, close }: { diagram: WorkCardFacts['diagram']; close(): void }) {
   const portrait = useSyncExternalStore(listenForResize, () => window.innerWidth < 616);
@@ -83,8 +102,8 @@ function DiagramPreview({ diagram, close }: { diagram: WorkCardFacts['diagram'];
   const [selected, select] = useState<string | null>(null);
   const focus = map.boxes.find(box => box.id === selected);
   const description = focus
-    ? `${focus.lines.join('')} · 接入 ${map.wires.filter(w => w.to === selected).length} 条，接出 ${map.wires.filter(w => w.from === selected).length} 条`
-    : '点选组件，查看相关连线。';
+    ? `${focus.lines.join('')} · ${wiringDescription(diagram, focus.id)}`
+    : '点选组件，查看相关连线。同一对组件之间，同方向的线合画成一条。';
   return <CenterDialog icon="component" title="接线图" className="work-wiring" close={close}
     actions={<><p role="status">{description}</p><button type="button" disabled={!focus} onClick={() => select(null)}>显示全部</button></>}>
     <div className="work-wiring-scroll" data-portrait={portrait && map.height > map.width}>

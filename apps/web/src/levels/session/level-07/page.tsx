@@ -27,10 +27,10 @@ export const levelSevenPage: SessionLevelPage = {
   tutorialTopics: { 1: 'skills-list', 2: 'skills-read', 3: 'skills-switch' },
   canvas: {
     from: '第六关', shelf: skillsShelf, opened: skillsOpened, owns: isSkillsCard,
-    tools: [{ id: 'read-skill', how: 'write', from: 2, title: '写一个工具：read_skill', about: '她说要哪一份，工具把那一份 Skill 的正文送回来。', tools: [{ name: READ_SKILL_EXAMPLE.function.name, example: READ_SKILL_EXAMPLE, read: solution => readSkillDeclaration(solution) ?? null, ready: readSkillReady, put: withReadSkill }] }],
+    tools: [{ id: 'read-skill', how: 'write', from: 2, title: '给 read_skill 写说明', about: '读手册的工具已经有了。您写的用途是给模型看的。模型说出手册名，Tool Use 就去取正文。', tools: [{ name: READ_SKILL_EXAMPLE.function.name, example: READ_SKILL_EXAMPLE, read: solution => readSkillDeclaration(solution) ?? null, ready: readSkillReady, put: withReadSkill }] }],
   },
   format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
-  works: { read: readFaqs, View: FaqView },
+  works: { read: readFaqs, View: FaqView, freshSession: true },
   chat: { work: { name: '问答', parses: raw => { const faq = parseParcelsFaq(raw); return faq.ok && faq.value.kind === 'faq'; } }, card: { title: faqTitle, Body: FaqBody }, notice: readNoticeCard },
   side: ['context'],
   skills: { examples: EXAMPLE_SKILLS, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },

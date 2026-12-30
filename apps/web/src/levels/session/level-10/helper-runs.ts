@@ -157,10 +157,16 @@ export function runLimits(archive: SessionArchive, runId: string): { maxModelCal
 /** 分颜色标出她和每个帮手用了多少。总数从一个数里扣，最后 2 次留给她。 */
 export function runBudget(report: RunReport, limits: { maxModelCalls: number; maxToolCalls: number } | null): RunBudget {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers);
-  const count = (match: (id: string) => boolean, kind: 'model' | 'tool') => report.calls.filter(call => call.kind === kind && match(call.agentId)).length;
+  // 请求先扣次数，再过权限检查。时间线只画实际调用，不能拿它算用量。
+  const others = helpers.map((run, index) => ({
+    id: run.agentId, name: names[index]!, modelCalls: run.usedModelCalls, toolCalls: run.usedToolCalls,
+  }));
+  const remaining = (total: number | undefined, field: 'modelCalls' | 'toolCalls', kind: 'model' | 'tool') =>
+    total === undefined ? report.calls.filter(call => call.kind === kind && !isHelperAgent(call.agentId)).length
+      : Math.max(0, total - others.reduce((sum, item) => sum + item[field], 0));
   const segments: BudgetSegment[] = [
-    { id: 'her', name: '她', modelCalls: count(id => !isHelperAgent(id), 'model'), toolCalls: count(id => !isHelperAgent(id), 'tool') },
-    ...helpers.map((run, index) => ({ id: run.agentId, name: names[index]!, modelCalls: count(id => id === run.agentId, 'model'), toolCalls: count(id => id === run.agentId, 'tool') })),
+    { id: 'her', name: '她', modelCalls: remaining(report.budget?.modelCalls, 'modelCalls', 'model'), toolCalls: remaining(report.budget?.toolCalls, 'toolCalls', 'tool') },
+    ...others,
   ];
   return {
     limit: limits?.maxModelCalls ?? null, toolLimit: limits?.maxToolCalls ?? null, reserved: SUBAGENT_LIMITS.reservedMainModelCalls, segments,

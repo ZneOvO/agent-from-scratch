@@ -14,12 +14,26 @@ test('第七关从头自己动手走到通关：外面拿的收进“上下文�
   await toWiring(page); const wires = page.locator('.session-wiring .react-flow__edge'), outside = await wires.count(), list = await take(page, 'skills.list'); await button(page, '把“Skill 清单”收进“上下文组装”').click(); await expect(page.locator(`.canvas-node[data-node-id="${list}"]`)).toHaveCount(0);
   await intoModule(page, 'context'); await cutWire(page, 'data/system:text/compose:system'); await expect(now(page)).toContainText('把目录递给她'); await drag(page, `system.text → ${list}.system`); await drag(page, `${list}.system → compose.system`); await expect(step(page, '把目录递给她')).toHaveAttribute('data-state', 'done');
   await outOfModule(page); await expect(page.locator('.canvas-module-card[data-module="context"]')).toContainText('6 样'); await expect(wires).toHaveCount(outside);
-  await runSample(page, '有哪些手册'); await seen(page, '清单里只有两样'); await nextTask(page, '要正文');
-  await toWiring(page); const tools = await openTools(page); await tools.getByRole('textbox', { name: '名称' }).fill('readskill'); await expect(tools).toContainText('名称要写 read_skill'); await tools.getByRole('textbox', { name: '名称' }).fill('read_skill'); await tools.getByRole('textbox', { name: '用途' }).fill('按名称读一份 Skill 的正文，名称看清单。'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click();
+  await runSample(page, '有哪些手册');
+  const clue = page.locator('.coach-bubble');
+  await expect(clue).toContainText('写告示的具体步骤也在里面吗？');
+  await expect(clue).not.toContainText('没有正文');
+  await seen(page, '清单里写了什么'); await nextTask(page, '要正文');
+  await toWiring(page); const tools = await openTools(page);
+  await expect(tools).toContainText('读手册的工具已经有了');
+  await expect(tools.getByRole('textbox', { name: '名称' })).toHaveValue('');
+  await tools.getByRole('textbox', { name: '名称' }).fill('readskill'); await expect(tools).toContainText('名称要写 read_skill'); await tools.getByRole('textbox', { name: '名称' }).fill('read_skill'); await tools.getByRole('textbox', { name: '用途' }).fill('按名称读一份 Skill 的正文，名称看清单。'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click();
   await runSample(page, '照手册写告示'); await expect(now(page)).toContainText('翻到头一次，再一次一次往后看');
   // 翻一下，正文那行还在，气泡接着叫往回翻；翻到没有正文的那次，才有“看完了”。
   const body = page.locator('.context-parts details[data-part="skillBody"]'), bubble = page.locator('.coach-bubble'), over = bubble.getByRole('button', { name: '看完了' });
   await expect(bubble).toContainText('点“上一次”，翻到头一次。'); await button(page, '上一次').click(); await expect(page.locator('.context-position')).toContainText('第 2 次调用'); await expect(body).toHaveCount(1); await expect(over).toHaveCount(0);
+  await body.locator('summary').click();
+  const manual = body.locator('pre');
+  await expect(manual).toContainText('写告示');
+  const text = await manual.innerText(); expect(text).toContain('\n');
+  await body.getByRole('button', { name: '看原始 JSON' }).click();
+  expect(JSON.parse(await manual.innerText())).toEqual({ skill: 'notice-card', body: text });
+  await body.getByRole('button', { name: '看分行正文' }).click(); expect(await manual.innerText()).toBe(text);
   await button(page, '上一次').click(); await expect(body).toHaveCount(0); await expect(bubble).toContainText('点“下一次”往后看。'); await seen(page, '找“Skill 正文”那一行'); await openCompare(page); await nextTask(page, '交问答');
   await runSample(page, '周老师的问答');
   // “只有左边有”不是出错，不用红的。

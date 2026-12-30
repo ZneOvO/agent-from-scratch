@@ -26,15 +26,15 @@ function MemoryEditor({ entry, disabled, onSave, onCancel }: { entry: MemoryEntr
   </form>;
 }
 
-function History({ entry, label }: { entry: MemoryEntry; label(sessionId: string): string | null }) {
+function History({ entry, describe }: { entry: MemoryEntry; describe(source: MemorySource): string }) {
   if (!entry.history.length) return null;
   return <details className="memory-history"><summary>以前的 {entry.history.length} 版</summary>
-    <ol>{[...entry.history].reverse().map((version, index) => <li key={`${version.replacedAt}-${index}`}><span className="memory-status">已改</span> {version.content}<p className="memory-note">{memorySourceText(version.source, label)}；{memoryTime(version.replacedAt)} 改掉</p></li>)}</ol>
+    <ol>{[...entry.history].reverse().map((version, index) => <li key={`${version.replacedAt}-${index}`}><span className="memory-status">已改</span> {version.content}<p className="memory-note">{describe(version.source)}；{memoryTime(version.replacedAt)} 改掉</p></li>)}</ol>
   </details>;
 }
 
-export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; /** 点来源，去看记下它的那个对话。 */ onOpenSession?(sessionId: string): void; now?(): string; /** 本子读到了或者改了：引导用它看记了什么。 */ onChange?(book: MemoryBook): void }
-export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, onOpenSession, now = () => new Date().toISOString(), onChange }: MemoryPanelProps) {
+export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; sessionForRun?(runId: string): string | undefined; /** 点来源，去看记下它的那个对话。 */ onOpenSession?(sessionId: string): void; now?(): string; /** 本子读到了或者改了：引导用它看记了什么。 */ onChange?(book: MemoryBook): void }
+export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, sessionForRun, onOpenSession, now = () => new Date().toISOString(), onChange }: MemoryPanelProps) {
   const [book, setBook] = useState<MemoryBook | null>(null), [editing, setEditing] = useState<string | null>(null);
   useEffect(() => { if (book) onChange?.(book); }, [book]);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false);
@@ -49,6 +49,19 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
     } catch { setMessage('没存上：浏览器拒绝了写入。'); return false; } finally { setBusy(false); }
   }, [store, workspaceId]);
   const source = (): MemorySource => ({ by: 'panel', at: now() });
+  // 旧本子的来源里是连接编号。按当次运行找回所属对话，不能猜成当前选中的对话。
+  function sourceSession(origin: Extract<MemorySource, { by: 'run' }>) {
+    return sessionLabel(origin.sessionId) ? origin.sessionId : sessionForRun?.(origin.runId);
+  }
+  const describe = (origin: MemorySource) => memorySourceText(origin, () => {
+    const id = origin.by === 'run' && sourceSession(origin);
+    return id ? sessionLabel(id) : null;
+  });
+  function link(origin: MemorySource) {
+    if (!onOpenSession || origin.by !== 'run') return null;
+    const id = sourceSession(origin);
+    return id ? <button type="button" onClick={() => onOpenSession(id)}>去看那个对话</button> : <span>原对话已不在这里</span>;
+  }
   const active = book ? activeMemories(book) : [], forgotten = book?.entries.filter(entry => entry.status === 'forgotten') ?? [], disabled = locked || busy || !book;
   return <div className="memory-panel">
     <p className="memory-lead"><strong>这里记着的，只有接上“长期记忆”以后才会发给模型。</strong></p>
@@ -59,17 +72,17 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
       {active.map((entry, index) => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">有效</span></h4>
         {editing === entry.id ? <MemoryEditor entry={entry} disabled={disabled} onCancel={() => setEditing(null)} onSave={async content => { if (await change({ kind: 'revise', id: entry.id, content, source: source() })) setEditing(null); }} />
-          : <><p>{entry.content}</p><p className="memory-note" {...(index ? {} : { 'data-look': 'source' })}>{memorySourceText(entry.source, sessionLabel)}{onOpenSession && entry.source.by === 'run' && <> <button type="button" onClick={() => { if (entry.source.by === 'run') onOpenSession(entry.source.sessionId); }}>去看那个对话</button></>}</p>
+          : <><p>{entry.content}</p><p className="memory-note" {...(index ? {} : { 'data-look': 'source' })}>{describe(entry.source)} {link(entry.source)}</p>
             <div className="actions"><button disabled={disabled} onClick={() => setEditing(entry.id)}>改</button><button disabled={disabled} onClick={() => void change({ kind: 'forget', id: entry.id, source: source() })}>划掉</button></div></>}
-        <History entry={entry} label={sessionLabel} />
+        <History entry={entry} describe={describe} />
       </article>)}
     </section>
     {forgotten.length > 0 && <details className="memory-void" data-look="voided"><summary>已作废（{forgotten.length}）</summary>
       {forgotten.map(entry => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">已划掉</span></h4>
-        <p>{entry.content}</p><p className="memory-note">{memorySourceText(entry.source, sessionLabel)}</p>
-        {entry.forgottenBy && <p className="memory-note">划掉：{memorySourceText(entry.forgottenBy, sessionLabel)}</p>}
-        <History entry={entry} label={sessionLabel} />
+        <p>{entry.content}</p><p className="memory-note">{describe(entry.source)}</p>
+        {entry.forgottenBy && <p className="memory-note">划掉：{describe(entry.forgottenBy)}</p>}
+        <History entry={entry} describe={describe} />
       </article>)}
     </details>}
     {book && book.entries.length > 0 && <div className="actions memory-clear">

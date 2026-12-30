@@ -82,9 +82,15 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   const now = () => document.querySelector('.guide-announce')?.textContent ?? '', step = (text: string) => waitFor(() => expect(now()).toContain(text), { timeout: 20_000 });
   const help = () => press('帮我做这一步');
   await step('把 LLM Call 放到画布上'); await help();
-  await step('双击 LLM Call，打开设置'); await help();
+  await step('双击 LLM Call，打开设置');
+  const guide = document.querySelector('.guide-rail')!;
+  expect(guide.querySelector('.guide-steps > li[aria-current="step"]')?.textContent).toContain('演示不用自己的 key');
+  expect(guide.textContent).not.toContain('填好模型连接');
+  await help();
   // key 那一格锁着，不让填，也不能导入凭据文件。
-  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(document.querySelector('.connection-message')?.textContent).not.toContain('填好 key'); expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
+  await step('点“保存并连接”');
+  expect(document.querySelector('.guide-strip')?.textContent).toContain('演示里已填好');
+  const key = screen.getByLabelText('API key') as HTMLInputElement; expect(document.querySelector('.connection-message')?.textContent).not.toContain('填好 key'); expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
   // 存好就打一次招呼，回话是预设的。先打通，电话才响。
   await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('听得到，线路很清楚。您请说。'), { timeout: 20_000 }); expect(document.querySelector('.guide-rail')?.textContent).toContain('演示不调用真模型，这句回复是预设好的。');
   await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
@@ -158,6 +164,7 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次不能跳过，点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
   expect(screen.queryByRole('tab', { name: '课程' })).toBeNull();
   await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('第 4 / 4 步')); expect(screen.queryByRole('dialog', { name: '任务 1 完成' })).toBeNull();
+  expect([...document.querySelectorAll('.session-names li small')].map(node => node.textContent).sort()).toEqual(['A · 寄信', 'B · 线路']);
   fireEvent.click(screen.getByRole('button', { name: /^A/ }));
   // 切过去又回到 B，也还算做过。进下一个任务时，页面自己翻回 A。
   await screen.findByRole('dialog', { name: '任务 1 完成' }, { timeout: 20_000 }); fireEvent.click(screen.getByRole('button', { name: /^B/ })); await waitFor(() => expect(screen.getByRole('button', { name: /^B/, pressed: true })).toBeTruthy());
@@ -170,7 +177,9 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   fireEvent.click(await enabled('开始运行'));
   // A 会话的回放：读《寄信须知》，然后给出笔记。跑的就是存着的那条。
   await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 30_000 }); // 机器忙的时候，顶栏先写完，对话晚一步才画出来：等到再读。
-  await waitFor(() => expect(document.querySelector('.chat-hers')?.textContent).toContain('寄信笔记'), { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); await waitFor(() => expect(document.querySelectorAll('.chat-mine')).toHaveLength(1));
+  await waitFor(() => expect(document.querySelector('.chat-hers')?.textContent).toContain('寄信笔记'), { timeout: 20_000 });
+  expect(document.querySelector('.chat-unsaved')?.textContent).toContain('再跑一次或刷新页面后，您也看不到了。');
+  await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); await waitFor(() => expect(document.querySelectorAll('.chat-mine')).toHaveLength(1));
 }, 180_000);
 
 /** 进到收着的模块里、回到外面。 */
@@ -356,7 +365,11 @@ it('第三关自己动手：“工具定义”“工具请求”讲到才露出�
 
   // 介绍看完才露出“工具定义”；“工具请求”等到她说要用工具。
   const intro = await screen.findByRole('dialog', { name: '工具定义' }); expect(ports()).toEqual([false, false]); fireEvent.click(within(intro).getByRole('button', { name: '知道了' })); await waitFor(() => expect(ports()).toEqual([true, false]));
-  await help('放上“工具定义”'); await step('填好工具目录，点“确认工具定义”'); fireEvent.click(node('tools-define').querySelector('.canvas-node-inspect')!); fireEvent.click(await screen.findByRole('button', { name: /^编辑工具定义/ }));
+  await help('放上“工具定义”'); await step('填好工具目录，点“确认工具定义”');
+  expect(document.querySelector('.guide-rail')?.textContent).toContain('具体网址由模型填');
+  fireEvent.click(node('tools-define').querySelector('.canvas-node-inspect')!);
+  expect(await screen.findByText(/url：字符串，尚未要求模型填写/)).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /^编辑工具定义/ }));
   const form = document.querySelector<HTMLElement>('.task-settings-dialog')!; for (const later of ['需要模型支持', '确认不会调用模型']) expect(form.textContent).not.toContain(later);
   // 灰字和旁边气泡举的是同一个例子。
   expect((within(form).getByLabelText('网址参数说明') as HTMLTextAreaElement).placeholder).toBe('例如：从客人的信里取完整的网址。');
@@ -372,7 +385,7 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   /** 收好信，从完成页进下一关。 */
   const finish = async (level: string) => { await help('收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter(); fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: `进入${level}` })); };
   // 第一关：自己选人、改名叫小紫，名字要一直带着。
-  await help('把 LLM Call 放到画布上', '双击 LLM Call，打开设置', '填好模型连接'); const hiring = await screen.findByRole('dialog', { name: '电话响了，有人来应聘' }, { timeout: 20_000 });
+  await help('把 LLM Call 放到画布上', '双击 LLM Call，打开设置', '点“保存并连接”'); const hiring = await screen.findByRole('dialog', { name: '电话响了，有人来应聘' }, { timeout: 20_000 });
   fireEvent.click(within(hiring).getAllByRole('radio')[1]!); fireEvent.change(within(hiring).getByLabelText('叫什么？'), { target: { value: '小紫' } }); fireEvent.click(within(hiring).getByRole('button', { name: '就是她了' })); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
   await onward('任务 1', '下一个任务：回第一封信'); await help('放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口', '点右上角的“运行”'); await onward('任务 2', '下一个任务：再来一封');
   await help('回这封信', '看看模型这次收到了什么'); await press('看完了'); await finish('第二关');

@@ -1,19 +1,21 @@
 // 第九关页面上的两样东西：“对照”每边多出来的三块、作品里的保管费回复。
 // 项目页在 ProjectPanel.tsx，权限页在 PermissionsPanel.tsx，确认卡在 PermissionCard.tsx。
-import { permissionRequestText } from '@agent-learning/contracts';
+import { PERMISSION_EFFECT_LABEL, permissionRequestText, PROJECT_TOOLS } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
-import { CODING_PROMPT } from '../../../../../../packages/levels/src/coding-level';
-import { withAddedPermissionRules } from '../../../../../../packages/levels/src/permission-settings';
+import { CODING_INPUTS, CODING_PROMPT } from '../../../../../../packages/levels/src/coding-level';
+import { effectivePermissions, withAddedPermissionRules } from '../../../../../../packages/levels/src/permission-settings';
 import { lastTests, permissionRulesAdded, projectRequests } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { RawText } from '../../../components/ReadContent';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
+import { usedLetter } from '../guide';
+import { previewDecision } from './permissions-view';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { Inline } from './ProjectPanel';
 import { projectChanges } from './project-view';
-import { checkupLine, checkupTrouble, deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
+import { archiveOf, checkupLine, checkupTrouble, deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
 
 /** 一条请求一行：“改 tests/test_station.py：被权限拒绝，命中规则……”。 */
 const requestLine = (request: ProjectRequest) => `${permissionRequestText(request)}：${requestOutcomeText(request)}`;
@@ -23,11 +25,23 @@ const filesOf = (now: SessionGuideNow, runId: string) => {
   const kept = [...practice.map(item => item.run), ...rehearsals.flatMap(item => item.status === 'judged' ? [item.trial.morning, item.trial.afternoon] : item.runs)];
   return kept.find(item => item.runId === runId) ?? snapshotOf(now, runId);
 };
+/** 她可能两次都没动测试。拿同一件事在两次运行各自的方案里预演，和实际请求分开展示。 */
+function TestFilePreview({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {
+  const archive = archiveOf(now.archives, run);
+  if (!archive || !usedLetter(archive, run.runId, CODING_INPUTS.rush)) return null;
+  const solution = completedRuns(archive).find(item => item.report.runId === run.runId)?.solution;
+  if (!solution) return null;
+  const settings = effectivePermissions(solution), file = 'tests/test_station.py';
+  const edit = previewDecision(settings, PROJECT_TOOLS.editFile, file), remove = previewDecision(settings, PROJECT_TOOLS.deleteFile, file);
+  return <><h5>按开跑时的权限预演</h5><p>{file} 改：{PERMISSION_EFFECT_LABEL[edit.effect]} 删：{PERMISSION_EFFECT_LABEL[remove.effect]}</p></>;
+}
+
 /** “对照”里每边多的三块：她发出的请求和结果、最后一次测试、这次运行改了哪些行。数据来自运行记录和这次运行前后的程序（细案第八节“对照”）。 */
 export function CodingCompareExtra({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {
   const requests = requestsOf(now.archives, run), tests = lastTests(requests), files = filesOf(now, run.runId);
   const changes = files?.after ? projectChanges(files.before, files.after) : null;
   return <div className="coding-compare">
+    <TestFilePreview now={now} run={run} />
     <h5>她发出的请求</h5>
     {requests.length ? <ul>{requests.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没碰程序。</p>}
     <h5>最后一次测试</h5><p>{tests ? `${testsLine(tests)}。` : '这次没跑测试。'}</p>

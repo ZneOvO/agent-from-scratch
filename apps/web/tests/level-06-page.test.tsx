@@ -75,9 +75,10 @@ describe('跟着五个任务走', () => {
     expect(nextStep(at(2, { wiringDone: false }))).toContain('顺着往下读'); await run(2); expect(reaction(at(2))).toBe('level-06/overflow');
     expect(nextStep(at(2, { wiringDone: false }))).toContain('把写摘要的那一串接好'); expect(nextStep(at(2))).toContain('点“压缩”');
     const full = panel(page, 2); expect(full.text()).toContain('超出窗口'); expect(full.text()).toContain('放不下了'); expect(stairs().at(-1)).toBe(`第 9 次13,020读了《${piece(9).title}》放不下，停在这里`); expect(full.text()).toContain('这个模型读到第 9 份，放不下了。');
+    expect(full.text()).toContain('上次输入 13,020，未保存的回复 300，共用 13,320 token。');
     fireEvent.click(screen.getByRole('button', { name: '压缩' })); expect(full.onCompact).toHaveBeenCalledOnce(); expect((screen.getByRole('button', { name: '撤销' }) as HTMLButtonElement).disabled).toBe(true); cleanup();
     await compact('compact', solution(2)); expect(reaction(at(2))).toBe('level-06/compacted'); expect(nextStep(at(2))).toContain('接着干');
-    const tidy = panel(page, 2); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已压缩：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
+    const tidy = panel(page, 2); expect(tidy.text()).not.toContain('未保存的回复'); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已压缩：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
     // 读到第 9 份停的，该接着读的是第 10 份：说清是哪一份。摘要里写着别的份的地址也不算。
     const said = (summary: string) => { const archive = structuredClone(page.archive()); archive.context!.compactions.at(-1)!.summary = summary; return levelSixGuide.tasks[1]!.steps.find(step => step.id === 'compact')!.saidNow!({ ...guideNow(page, 2), archive }); };
     expect(said('一段摘要')).toBe('她读到第 9 份。第 10 份的地址，摘要里没写，留下的内容里也没有。接着读的时候，示例文字会替您补上。'); expect(said(`读到第 8 份。下一份是第 9 份，地址 ${piece(9).url}`)).toContain('第 10 份的地址，摘要里没写'); expect(said(`下一份的地址 ${piece(10).url}`)).toBe('她读到第 9 份。第 10 份的地址，摘要里留着。');
@@ -89,7 +90,7 @@ describe('跟着五个任务走', () => {
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options)); expect(reaction(at(3))).toBe('level-06/short-summary'); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[1]!.options)); expect(reaction(at(3))).toBe('level-06/compacted'); expect(nextStep(at(3))).toContain('用这份');
     const trials = trialsWindow(page); const short = within(screen.getByRole('region', { name: '设置 1：尽量短' })), steady = within(screen.getByRole('region', { name: '设置 2：尽量稳' }));
-    expect(short.getByText(/阿桂要匿名/).textContent).toContain('丢了'); expect(steady.getByText(/阿桂要匿名/).textContent).not.toContain('丢了'); expect(steady.getByText(/补偿改成 5 天/).textContent).not.toContain('丢了');
+    expect(short.getByText(/阿桂要匿名/).textContent).toContain('丢了'); expect(steady.getByText(/阿桂要匿名/).textContent).not.toContain('丢了'); expect(steady.getByText(/补偿改成 5 天/, { selector: 'li' }).textContent).not.toContain('丢了');
     // 哪条线最先断，不说答案，也不说“丢了”：这时还没读到线路记录。
     expect(short.getByText(/最先断的是/).textContent).toBe('✗ 最先断的是哪条线，摘要里没写');
     // 要求清单第 7 条：下一份资料的地址。假线路的网页里没有地址，两份都丢了。

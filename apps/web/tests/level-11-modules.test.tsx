@@ -74,7 +74,8 @@ it('“记一条”“派发子代理”去掉了、两张改程序的卡没了�
 it('“写死检查”在工具条最右边，点开就查，不用再点；关上打勾；替做也一样', async () => {
   await begin(); await jump(4, 3, ['replay']); await step('点“写死检查”'); await wiring(); await free();
   const button = screen.getByRole('button', { name: '写死检查' }); expect(button.closest('.canvas-toolbar')?.lastElementChild).toBe(button);
-  fireEvent.click(button); await waitFor(() => expect(dialog()?.textContent).toContain('没找到只在一份题里成立的话。')); expect(within(dialog()!).queryByRole('button', { name: '写死检查' })).toBeNull(); expect(announce()).toContain('写死检查');
+  fireEvent.click(button); await waitFor(() => expect(dialog()?.textContent).toContain('没找到只在一份题里成立的话。')); expect(within(dialog()!).queryByRole('button', { name: '写死检查' })).toBeNull();
+  expect(dialog()!.querySelector('.station-symbol[data-tone="warning"]')).toBeNull(); expect(announce()).toContain('写死检查');
   fireEvent.click(within(dialog()!).getByRole('button', { name: '关闭' })); await step('选老街站');
   // 替做：翻到接线页，窗口替他点开，关上打勾。
   await jump(4, 3, ['replay']); fireEvent.click(tab(/^会话/)); await free(); await press('帮我做这一步'); await waitFor(() => expect(dialog()?.textContent).toContain('没找到只在一份题里成立的话。')); expect(tab(/^接线/).getAttribute('aria-selected')).toBe('true'); expect(announce()).toContain('写死检查');

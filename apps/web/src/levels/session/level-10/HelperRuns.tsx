@@ -28,7 +28,7 @@ export function DelegateSlipView({ slip }: { slip: DelegateArguments }) {
 /** 她收到的工具结果是帮手交回的：办完 / 没办成和原因。 */
 export function DelegateReturnView({ value }: { value: DelegateReturn }) {
   return <div className="delegate-return" data-done={value.done} role="group" aria-label={`「${value.helper}」${value.done ? '已交回' : '交回：没办成'}`}>
-    <p className="delegate-slip-head"><strong>「{value.helper}」{value.done ? '已交回' : '交回 · 没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 叫模型 {value.used.calls} 次、用工具 {value.used.tools} 次</span>}</p>
+    <p className="delegate-slip-head"><strong>「{value.helper}」{value.done ? '已交回' : '交回 · 没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 叫模型 {value.used.calls} 次、请求用工具 {value.used.tools} 次</span>}</p>
     {value.done ? <div className="delegate-return-text"><MarkdownText text={value.text} /></div> : <p>原因：{value.text}</p>}
     {!value.done && value.did.length > 0 && <p className="delegate-slip-note">做过：{value.did.join('；')}</p>}
     {value.done && value.merge !== null && <p className="delegate-slip-note">改了：{value.changed.length ? value.changed.join('、') : '没改文件'} · 合并：{value.merge}</p>}
@@ -39,7 +39,7 @@ export function DelegateReturnView({ value }: { value: DelegateReturn }) {
 export function LiveHelpers({ events }: { events: readonly DisplayEvent[] }) {
   const helpers = useMemo(() => liveHelpers(events), [events]);
   if (!helpers.length) return null;
-  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls}{run.maxModelCalls === null ? '' : ` / ${run.maxModelCalls}`} 次、用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
+  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls}{run.maxModelCalls === null ? '' : ` / ${run.maxModelCalls}`} 次、请求用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
 }
 
 /** longest：和别的一次并排看时，两边最长的那次多久。横线照它的比例画，短的就短；不写就撑满。 */
@@ -69,7 +69,7 @@ function HelperMessages({ archive, row }: { archive: SessionArchive; row: Timeli
     <p className="delegate-slip-note">帮手的消息一开始只有工牌、派活单和带上的记忆，看不到她和站长的对话。</p>
     <DelegateSlipView slip={{ helper: run.helper, task: run.task, memories: run.memories }} />
     {requests.map((item, index) => { const messages = capturedRequestMessages(helperRequestContent(item)); return <LazyDetails key={item.envelope.payload.envelopeId} title={`第 ${index + 1} 次叫它，递过去的东西`}>{() => messages ? <BlockList messages={messages} rules={{}} label={`第 ${index + 1} 次递给${row.name}的`} /> : <p>这一次递过去的东西读不出来了。</p>}</LazyDetails>; })}
-    {!requests.length && <p>{calls ? `叫了 ${calls} 次模型，这里没有可查看的消息明细。` : '这次没有模型调用记录。'}</p>}
+    {!requests.length && <p>{calls ? `叫了 ${calls} 次模型。每次递给它的消息没有留下明细。` : '这次没有模型调用记录。'}</p>}
     {returned ? <DelegateReturnView value={returned} /> : <p>{run.reason ? `${row.statusLabel}：${run.reason}` : row.statusLabel}</p>}
   </section>;
 }
@@ -83,8 +83,8 @@ function Budget({ archive, runId, report }: { archive: SessionArchive; runId: st
       {budget.segments.map((segment, index) => segment.modelCalls > 0 && <i key={segment.id} data-person={index} style={{ width: percent(segment.modelCalls, total) }} title={`${segment.name}：${segment.modelCalls} 次`} />)}
       {budget.limit !== null && budget.limit >= budget.reserved && <span className="helper-budget-reserved" style={{ width: percent(budget.reserved, total) }} title={`留给她：${budget.reserved} 次`} />}
     </div>
-    <ul className="helper-budget-legend">{budget.segments.map((segment, index) => <li key={segment.id} data-person={index}><i />{segment.name}：叫模型 {segment.modelCalls} 次、用工具 {segment.toolCalls} 次</li>)}<li data-reserved><i />留给她：最后 {budget.reserved} 次</li></ul>
-    <p className="delegate-slip-note">{budget.limit === null ? '' : `这次运行一共最多叫模型 ${budget.limit} 次${budget.toolLimit === null ? '' : `、用工具 ${budget.toolLimit} 次`}，她和帮手都从这里扣。`}最后 {budget.reserved} 次留给她收尾，帮手用不了。</p>
+    <ul className="helper-budget-legend">{budget.segments.map((segment, index) => <li key={segment.id} data-person={index}><i />{segment.name}：叫模型 {segment.modelCalls} 次、请求用工具 {segment.toolCalls} 次</li>)}<li data-reserved><i />留给她：最后 {budget.reserved} 次</li></ul>
+    <p className="delegate-slip-note">{budget.limit === null ? '' : `这次运行一共最多叫模型 ${budget.limit} 次${budget.toolLimit === null ? '' : `、请求用工具 ${budget.toolLimit} 次`}，她和帮手都从这里扣。`}工具请求被拦下也算一次，时间线只画实际调用。最后 {budget.reserved} 次模型调用留给她收尾。</p>
   </section>;
 }
 

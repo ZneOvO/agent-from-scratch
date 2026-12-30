@@ -15,6 +15,16 @@ describe('改了哪些行', () => {
     expect(change).toMatchObject({ path: 'src/dispatch.py', kind: 'changed', summary: 'src/dispatch.py 改了 1 行：第 17 行，原来是 `range(6)`，现在是 `range(7)`。' });
     expect(change!.kind === 'changed' && change!.blocks[0]!.lines.map(line => [line.kind, line.old, line.new])).toEqual([['removed', 17, null], ['added', null, 17]]);
   });
+  it('单行只改了缩进，说清改了几个空格；空白、制表符和文件末尾换行也不留空', () => {
+    const edit = (a: string, b: string) => fileChange('fees.py', a, b)?.summary;
+    expect(edit('        return total\n', '    return total\n')).toBe('fees.py 第 1 行的缩进从 8 个空格改成了 4 个空格。');
+    expect(edit('x = 1\n', '    x = 1\n')).toContain('从 0 个空格改成了 4 个空格');
+    expect(edit('\tx = 1\n', '    x = 1\n')).toContain('只调整了行首的缩进');
+    expect(edit('x = 1\n', 'x = 1   \n')).toContain('只改了空白字符');
+    expect(edit('x = 1', 'x = 1\n')).toBe('fees.py 只改了文件末尾的换行。');
+    expect(edit('x = 1\n', 'x  = 1\n')).toContain('只改了空白字符');
+    expect(edit('  x = 1\n', '\tx = 1\n')).toContain('只调整了行首的缩进');
+  });
   it('交付底稿补上 + 1：说“加上了”', () => {
     const delivery = DISPATCH_DRAFTS.delivery, fixed = delivery['src/fees.py']!.replace('days = (picked - arrived).days\n', 'days = (picked - arrived).days + 1\n');
     expect(fileChange('src/fees.py', delivery['src/fees.py'], fixed)?.summary).toBe('src/fees.py 改了 1 行：第 9 行，加上了 `+ 1`。');

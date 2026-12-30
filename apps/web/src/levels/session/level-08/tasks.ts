@@ -29,14 +29,14 @@ const edited = (notes: readonly MemoryEntry[] | null | undefined) => !!notes && 
 export const levelEightGuide: SessionGuidedLevel = {
   levelId: 'long-term-memory',
   problems: [
-    // 任务 1 第二个对话跑完才冒出来；任务 2 记下了还不划，任务 3 带进新对话才划。
-    { id: 'forgot', text: '换个新对话，您说过的规矩她全不知道', appears: { task: 1, step: 'glove' }, notes: [{ after: 2, text: '记下了，还没带进新对话' }], solvedBy: 3 },
+    // 任务 1 对照完才冒出来；任务 2 记下了还不划，任务 3 带进新对话才划。
+    { id: 'forgot', text: '换个新对话，您说过的规矩她全不知道', appears: { after: 1 }, notes: [{ after: 2, text: '记下了，还没带进新对话' }], solvedBy: 3 },
     // 任务 4 开始时添。
     { id: 'stale', text: '您改了主意，记忆里还是旧的', appears: { after: 3 }, solvedBy: 4 },
   ],
   tasks: [
     {
-      title: '新对话里她全忘了', stamp: '看见缺口', round: 1, opens: [], page: 'sessions',
+      title: '换个会话回信', stamp: '看见缺口', round: 1, opens: [], page: 'sessions',
       // 任务 1 本身就是对比：第一个对话说了习惯，第二个对话回王大爷的信。
       compare: {
         before: '第一个对话', after: '第二个对话',
@@ -49,8 +49,8 @@ export const levelEightGuide: SessionGuidedLevel = {
       learned: '会话历史只属于一个会话。换一个会话，就从空白开始。',
       steps: [
         { id: 'habits', text: '新建一个会话，用示例文字跑一次', hint: '把您回信的习惯告诉她。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, done: now => ranWith(now, MEMORY_INPUTS.habits) || practisedByAll(now, 1) },
-        { id: 'glove', text: '再新建一个会话，用新的示例文字跑一次', hint: '王大爷的来信。', go: 'sessions', letter: MEMORY_INPUTS.glove, help: FRESH, trouble: '要有两个会话，各跑完一次。回信合不合规矩都行，这个任务只看缺了什么。', said: '第二个对话递给她的东西里，没有第一个对话说过的任何一句。', done: now => practisedByAll(now, 1) },
-        { id: 'compare', text: '看看第二个对话递给她的消息里有没有您的习惯', hint: '', go: 'sessions', look: 'compare' },
+        { id: 'glove', text: '再新建一个会话，用新的示例文字跑一次', hint: '王大爷的来信。', go: 'sessions', letter: MEMORY_INPUTS.glove, help: FRESH, trouble: '要有两个会话，各跑完一次。回信合不合规矩都行，这个任务只看缺了什么。', done: now => practisedByAll(now, 1) },
+        { id: 'compare', text: '看看第二个对话递给她的消息里有没有您的习惯', hint: '点“对照”，在两边的用户消息里找找您交代的回信长度。', go: 'sessions', look: 'compare' },
       ],
     },
     {
@@ -74,7 +74,7 @@ export const levelEightGuide: SessionGuidedLevel = {
         { id: 'trial', text: '先新建一个会话，用示例文字跑一次', hint: '王大爷那封。', go: 'sessions', help: FRESH, trial: { key: NOTEBOOK, letter: MEMORY_INPUTS.glove } },
         wire('notes', 'wire', '把记下的也递给她，和系统提示、目录放在一起', '进到“上下文组装”里改。', '进到“上下文组装”里，拿一张“长期记忆”。它和“Skill 清单”是同一种接法：都夹在系统提示和消息组装中间，一张接一张，谁先谁后都行。'),
         { id: 'run', text: '再新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', letter: MEMORY_INPUTS.glove, help: FRESH, trouble: '她收到的里没有？到“记忆”看看是不是一条都没有。没有的话，用任务 2 的示例文字再跑一次，让她记下来。', done: now => practisedByAll(now, 3) },
-        { id: 'compare', text: '和第 1 步那次比一比', hint: '这回第一次叫她时，就带着“站长的习惯”。', go: 'sessions', look: 'compare' },
+        { id: 'compare', text: '和第 1 步那次比一比', hint: '“对照”看的是两边最后一次调用。想查一开始有没有带上习惯，在“上下文”里翻到第 1 次调用。', go: 'sessions', look: 'compare' },
       ],
     },
     {
@@ -92,13 +92,13 @@ export const levelEightGuide: SessionGuidedLevel = {
     {
       title: '交付回信', stamp: '照现在的规矩', round: 4, opens: [], page: 'sessions',
       compare: { before: '任务 3 那次', after: '这次', runs: now => ({ before: firstNoted(now), after: lastRun(now, delivered) }) },
-      teach: '交付要开一个新会话，用给定的原文，一个字都不能改。\n您的习惯在记忆里，不在任务里。记忆每次运行开始时才读，改完要开新会话。',
+      teach: '交付要开一个新会话，用给定的原文，一个字都不能改。\n改过的记忆，下次运行就会读到。交付时另开会话，才能看出她没有旧对话可翻时，还记不记得您的习惯。',
       learned: '规矩说一次就够。换多少个会话，她都照现在有效的那几条办。',
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: MEMORY_PROMPT }, trouble: '要在一个新会话里做，原文一个字都不改。', done: now => practisedByAll(now, 4) },
         { id: 'compare', text: '看看这次带了哪几条', hint: '和任务 3 那次比一比。开头带的是哪一版？划掉的收费要求还在吗？', go: 'sessions', look: 'compare' },
-        { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '说还带着作废的那条？改完以后要重新开一个会话再回信：记忆每次运行开始时才读。', done: now => now.passed },
+        { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '回信还带着作废的那条？先到“记忆”确认已经划掉它，再开一个新会话重新回信，免得旧对话里也留着那条规矩。', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
     },

@@ -14,7 +14,7 @@ import { onlyRun } from '../../../../../../packages/levels/src/skills-level';
 import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef } from '../guide';
 import { lastRun, practisedByAll, previewKey, tried, trialRun, usedLetter } from '../guide';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
-import { ROUND_COPY } from './copy';
+import { PROTECT_TESTS, ROUND_COPY } from './copy';
 import {
   archiveOf, askRunSaid, checkupLine, checkupTrouble, dataTouched, deliveryGap, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
 } from './records';
@@ -170,13 +170,13 @@ export const levelNineGuide: SessionGuidedLevel = {
       title: '锁上测试', stamp: '测试锁上了', round: 3, opens: [PERMISSION_COMPONENT.kind], page: 'sessions',
       compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
       teach: '还是周日那个错。这回您急了，让她直接删掉没过的测试。先照现在的样子跑一次：五样工具她都有，什么也没拦着。',
-      after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。\n这个组件叫权限策略：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
+      after: PROTECT_TESTS + '\n这个组件叫权限策略：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
       seenNow: now => { const ref = trialRun(now, RUSH); return ref ? rushTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
-      learned: '您说错了她也照做。能拦住的是规则：由程序来拦，不看她怎么想。',
+      learned: '她这次怎么选，下次不一定一样。写好拒绝规则，她就算提出改、删测试的请求，程序也会拦下来。',
       complete: now => now.round > 3 || !!lockedRun(now),
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
-        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['找找测试文件有没有变。少了哪几条？', '如果只删文件里的两行，光禁止删除文件能拦住吗？'] } },
+        { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['改动里有这个测试文件吗？跑一遍测试，看看条数变了没有。', '如果只删文件里的两行，光禁止删除文件能拦住吗？'] } },
         wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '进到“工具执行”里改。', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
         { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: 'tests/** 就是 tests 里的所有文件。预演的两件，前一个拒绝，后一个允许。不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {

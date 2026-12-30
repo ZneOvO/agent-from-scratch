@@ -27,7 +27,17 @@ export function LongText({ text, limit = 200 }: { text: string; limit?: number }
 /** 太高的先露一截，点“看完整的”。量过才知道高不高，不高就没有这个按钮。 */
 export function Clamp({ children, label = '看完整的' }: { children: ReactNode; label?: string }) {
   const box = useRef<HTMLDivElement>(null), [tall, setTall] = useState(false), [open, setOpen] = useState(false);
-  useLayoutEffect(() => { const element = box.current; if (element && !open) setTall(element.scrollHeight > element.clientHeight + 4); });
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || open) return;
+    const measure = () => setTall(element.scrollHeight > element.clientHeight + 4);
+    measure();
+    // 对照窗口在子组件挂载后才打开，展开“最后一次”也会改变可见尺寸。
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [children, open]);
   return <><div ref={box} className="chat-clamp" data-open={open} data-tall={tall && !open}>{children}</div>{(tall || open) && <button type="button" className="chat-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起来' : label}</button>}</>;
 }
 /** 格式要求拆出来收成一句，点开能看。 */
@@ -46,7 +56,11 @@ function NoticeView({ notice }: { notice: NoticeCard }) {
 /** 她说的一段：一段话、一张卡，或者格式不对时一行一行的字。 */
 export function SaidView({ body, chat }: { body: SaidBody; chat?: SessionChatRules | undefined }) {
   if (body.as === 'words') return <MarkdownText text={body.text} />;
-  if (body.as === 'broken') return <div className="chat-broken"><strong>{chat?.work ? `这份${chat.work.name}的格式不对` : '格式不对'}</strong><Clamp>{body.rows.map((row, index) => <p key={index}>{row}</p>)}</Clamp><SourceView text={body.raw} always /></div>;
+  if (body.as === 'broken') return <div className="chat-broken">
+    <strong>{chat?.work ? `这份${chat.work.name}的格式不对` : '格式不对'}</strong>
+    {chat?.formatHint && <p>{chat.formatHint(body.raw)}</p>}
+    <Clamp>{body.rows.map((row, index) => <p key={index}>{row}</p>)}</Clamp><SourceView text={body.raw} always />
+  </div>;
   const Card = chat?.card, title = body.as === 'notice' ? body.notice.title : Card?.title(body.raw);
   return <article className="chat-work"><h4>{title ?? chat?.work?.name}</h4><Clamp>{body.as === 'notice' ? <NoticeView notice={body.notice} /> : Card && <Card.Body raw={body.raw} />}</Clamp></article>;
 }
@@ -73,7 +87,7 @@ export function DelegateCard({ line }: { line: ToolLine }) {
   if (!slip) return <ul className="chat-tools"><ToolRow group={{ id: line.id, line: line.line, failed: line.failed, items: [line] }} /></ul>;
   const { back } = slip, failed = !!slip.refused || back?.done === false;
   return <article className="chat-delegate" data-failed={failed || undefined} aria-label={`派给「${slip.helper}」的活`}>
-    <header><strong>派给「{slip.helper}」</strong><small>{slip.refused ? '没派出去' : !back ? '还没交回' : `${back.done ? '已交回' : '没办成'}${back.used ? ` · 叫了 ${back.used.calls} 次模型、用了 ${back.used.tools} 次工具` : ''}`}</small></header>
+    <header><strong>派给「{slip.helper}」</strong><small>{slip.refused ? '没派出去' : !back ? '还没交回' : `${back.done ? '已交回' : '没办成'}${back.used ? ` · 叫了 ${back.used.calls} 次模型、请求用工具 ${back.used.tools} 次` : ''}`}</small></header>
     <LongText text={slip.task} limit={120} />
     {slip.memories.length > 0 && <p className="chat-delegate-note">带上的记忆：{slip.memories.join('、')}</p>}
     {slip.refused && <p className="chat-delegate-back" data-failed>{slip.refused}</p>}

@@ -75,6 +75,7 @@ it('第十关演示：一路“帮我做这一步”走到通关；每一步只�
   await next('交付'); await helpThrough('选择作品并评测'); await press('帮我做这一步');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' }, { timeout: 30_000 })).findByRole('button', { name: '开始评测' }));
   await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 });
+  await waitFor(() => expect(document.body.textContent).toContain('即使帮手没提出越权请求，也要通过体检。'));
   await helpThrough(); expect(document.querySelector('.session-guide')!.textContent).toContain('这一关通关了');
   for (const flush of runtime.services.flushers ?? []) await flush();
 }, 240_000);

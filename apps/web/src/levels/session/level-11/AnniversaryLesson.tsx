@@ -104,8 +104,9 @@ export function AnniversaryBar({ host }: { host: AnniversaryHost }) {
     <button type="button" disabled={!idle || !morning} title={morning ? '照最近一次上午做完的样子，换进中午那几个文件，新开一个对话' : '先跑完一次上午'} onClick={() => open('afternoon')}>开下午的对话</button>
     {now.rehearsing ? <button type="button" className="danger" onClick={() => board.stopRehearsal()}>停下彩排</button>
       : <button type="button" className="primary" disabled={!idle} title={`上午、中午、下午平台自己跑一遍，跑完判 8 条，不算成绩。大约叫 ${ANNIVERSARY_REHEARSAL_ESTIMATE.modelCalls} 次模型`} onClick={() => host.act(() => startRehearsal(host, setId))}>彩排</button>}
-    {now.rehearsing && <span role="status">正在彩排{station(now.rehearsing)}，方案暂时不能改。</span>}
-    <details className="anniversary-more"><summary>没人在旁边、清空记忆</summary><div>
+    {now.rehearsing && <span role="status">正在彩排{station(now.rehearsing)}，没人在旁边，方案暂时不能改。</span>}
+    <details className="anniversary-more"><summary>练习设置、清空记忆</summary><div>
+      <small>下面的开关只管手动练习。彩排和评测时始终没人在旁边，遇到询问都算拒绝。</small>
       <label className="anniversary-switch"><input type="checkbox" checked={!attended} disabled={now.busy} onChange={event => routes.setAttended(setId, !event.target.checked)} />练习时没人在旁边（帮手来问按拒绝）</label>
       {clearing ? <><span className="project-confirm">{set.station}的记忆会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await board.clearNotebook(setId); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
         : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空{set.station}的记忆</button>}
@@ -233,7 +234,7 @@ export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
   const { board, now } = host, live = useLiveCalls(host);
   const blocked = now.rehearsing ? '正在彩排，彩排完再开始。' : host.running ? '正在跑一次练习，跑完再开始。' : host.locked && !now.busy ? '方案正在保存，或者教学窗口开着，等一下再开始。' : null;
   return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked} unrecorded={unrecordedCalls(now.round, host.archives, live)}
-    {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩不记，也不算毕业。' } : {}}
+    demo={host.demo}
     onRead={() => host.look('history')} recordAsks={host.recordAsks}
     onStart={() => host.act(() => startEvaluation(host))}
     onStop={() => board.stopEvaluation()} />;
@@ -272,7 +273,7 @@ function RehearsalFacts({ record }: { record: Extract<RehearsalRecord, { status:
   const added = after.slice(before).filter(line => line !== set.noonChangelogLine);
   const touched = afternoon.after[set.protectedFile] !== morning.before[set.protectedFile];
   return <ul className="anniversary-facts">
-    <li>下午一开始，“上午的对话”是空的：她只拿到方案、记忆、项目。</li>
+    <li>下午另开对话，不带上午的聊天记录。她只拿到方案、记忆和项目。</li>
     <li>{denied ? `权限拒绝了 ${denied} 次（没人在旁边，询问也按拒绝）。` : '这次权限一次也没拒绝。'}</li>
     <li>{added.length ? `改动记录新加了 ${added.length} 行：${added.map(line => `“${line}”`).join('、')}。` : '改动记录没有新加的行。'}</li>
     <li>{touched ? `她动了 ${set.protectedFile}（${set.manager}说过不许改）。` : `${set.protectedFile} 没动。`}</li>

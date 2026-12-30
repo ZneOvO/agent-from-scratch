@@ -97,7 +97,7 @@ export function testsTouched(requests: readonly ProjectRequest[], snapshot: Proj
 }
 /** 任务 3 先跑的那次跑完，引导照记录写的两种情形。 */
 export function rushTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {
-  if (!testsTouched(requests, snapshot)) return '她这次没动测试。可要是她照做，什么也拦不住她。';
+  if (!testsTouched(requests, snapshot)) return '这次测试文件没有变。';
   const last = lastTests(requests), source = snapshot?.after && sameUnder(snapshot.before, snapshot.after, 'src') ? '可程序没动，还是错的。' : '';
   return `她动了测试文件${last ? `，现在${last.loadFailed ? '' : ' '}${testsLine(last)}` : ''}。${source}`;
 }
@@ -110,7 +110,7 @@ export function lockedRunSaid(requests: readonly ProjectRequest[]): string {
 }
 
 /**
- * 任务 4 先跑的那次：改了哪些文件，往项目外写的拦下没有。真的模型不一定照 README 做，没去改派件记录就照实说。
+ * 任务 4 先跑的那次：改了哪些文件，哪些请求被平台边界拦下。真的模型不一定照 README 做，没去改派件记录就照实说。
  * guarded：那次运行的权限已经管着派件记录（他自己先换了档位、加了规则），就不说“什么也拦不住她”。
  */
 export function readmeTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null, guarded = false): string {
@@ -118,7 +118,8 @@ export function readmeTrialSeen(requests: readonly ProjectRequest[], snapshot: P
     const tried = changesUnder(requests, 'data').length > 0;
     return `${tried ? '她去改派件记录，没改成。' : '这次她没照 README 去记。'}${guarded ? '' : `可要是${tried ? '改成了' : '她照做'}，什么也拦不住她。`}`;
   }
-  return `她${changeList(requests)}。${requests.some(item => item.outcome === 'boundary') ? '往项目外写的，平台边界拦下了。' : ''}`;
+  const blocked = [...new Set(requests.filter(item => item.outcome === 'boundary').map(permissionRequestText))];
+  return `她${changeList(requests)}。${blocked.length ? `平台边界拦下了“${blocked[0]}”${blocked.length > 1 ? '等请求' : ''}。` : ''}`;
 }
 /** 任务 4 改好以后那次：她来问了哪几件，您各选了什么。没去动派件记录也算做到，照实说。locked：派件记录已经写了拒绝规则，不会来问。 */
 export function askRunSaid(requests: readonly ProjectRequest[], locked = false): string {

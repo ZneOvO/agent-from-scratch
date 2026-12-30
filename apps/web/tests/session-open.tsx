@@ -20,6 +20,11 @@ import { connectionFixture } from './connection-fixture';
 import { markStorySeen } from './story-seen';
 
 const closes: (() => Promise<void>)[] = [];
+/** 只测评测结果的展示。与真实第五关相同，快照记下两份作品各自选用的两次运行。 */
+export const submittedWorks = (id: string) => ['mailing', 'timetable'].map((topic, i) => ({
+  topic, agentSessionId: i ? 'b' : 'a',
+  runs: ['exercise', 'self-test'].map(role => ({ role, runId: `${id}-${topic}-${role}` })),
+}));
 export const READ = { urls: ['https://yizhan.example/cabinet/mailing-rules'] };
 beforeEach(() => {
   markStorySeen(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS));

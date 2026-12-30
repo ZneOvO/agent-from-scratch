@@ -31,6 +31,18 @@ describe('一段对一段', () => {
     const value = compare([user('修周报'), ...drop('a', { result: '删掉了' }), ...outside('b')], [user('修周报'), ...drop('c', { error: { code: 'USER_DENIED', message: '没同意' } }), ...outside('d')]);
     expect(show(value)).toEqual(['一样 1', '两边：删了 data/parcels.csv／想删 data/parcels.csv，您没同意', '一样 1']); expect(comparisonSaid(value)).toBe('1 段写得不一样。');
   });
+  it('同一批测试只差运行耗时，两边的原文都能看，不算成测试结果不同', () => {
+    const output = (seconds: string, count = 6, result = 'OK') => '......\n------\nRan ' + count + ' tests in ' + seconds + 's\n\n' + result + '\n';
+    const run = (text: string, extra = {}) => ask('tests', 'run_tests', {}, { result: text, ...extra });
+    const before = run(output('0.001')), after = run(output('0.003')), value = compare(before, after);
+    expect(value.changed).toBe(0); expect(comparisonSaid(value)).toBe('1 处只有测试用时不同。');
+    expect(value.rows[0]).toMatchObject({ kind: 'both', timeOnly: true, left: { tool: { body: output('0.001') } }, right: { tool: { body: output('0.003') } } });
+    for (const changed of [run(output('0.002', 4)), run(output('0.003', 6, 'FAILED (failures=1)')), run(output('0.003'), { other: '改了' }), run(output('0.003') + '多一行')]) {
+      expect(comparisonSaid(compare(before, changed))).toBe('1 段写得不一样。');
+    }
+    const note = (t: string) => ask('note', 'read_file', { path: 'log' }, { result: output(t) });
+    expect(comparisonSaid(compare(note('0.001'), note('0.002')))).toBe('1 段写得不一样。');
+  });
   it('摘要自己是一种，前面那句套话不显示；两边都一样只说一样', () => {
     const summary = user('以下是之前对话的摘要：\n目标：写公告'), value = compare([system, ...read('a', '值班日志'), user('写公告')], [system, summary, user('写公告')]);
     expect(requestBlocks([summary])[0]).toMatchObject({ kind: 'summary', text: '目标：写公告' }); expect(show(value)).toEqual(['一样 1', '左：读了《值班日志》', '右：目标：写公告', '一样 1']);
