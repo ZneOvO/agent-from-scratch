@@ -27,7 +27,7 @@ function Entries({ entries }: { entries: readonly HandEntry[] }) {
   const [all, setAll] = useState(false), shown = all ? entries : peekEntries(entries), rest = entries.length - shown.length, marked = entries.filter(entry => entry.marked).length;
   const lines = <ol className="hands-entries" data-all={all}>{shown.map(entry => <li key={`${entry.who}${entry.text}`}>{entry.marked ? <mark>{entry.who}：{entry.text}</mark> : `${entry.who}：${entry.text}`}</li>)}</ol>;
   return <>{all ? <div className="hands-scroll" role="region" aria-label="全部意见" tabIndex={0}>{lines}</div> : lines}
-    <p className="hands-more">{(all || rest > 0) && <><button type="button" onClick={() => setAll(!all)}>{all ? '收起' : `还有 ${rest} 条，看全`}</button><i aria-hidden="true">·</i></>}标黄的是算进那三件事的，一共 {marked} 条</p></>;
+    <p className="hands-more">{(all || rest > 0) && <><button type="button" onClick={() => setAll(!all)}>{all ? '收起' : `还有 ${rest} 条，看全`}</button><i aria-hidden="true">·</i></>}标黄的 {marked} 条都提到这三件事中的一件。读一条原话，哪些是亲眼见到的，哪些是猜的？</p></>;
 }
 /** 手里的一段。open：一打开就露着。 */
 function Piece({ piece, open }: { piece: HandPiece; open: boolean }) {

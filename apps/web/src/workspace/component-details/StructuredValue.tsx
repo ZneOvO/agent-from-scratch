@@ -3,10 +3,10 @@ import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { isPrivateDetailField, safeDetailValue } from './run-detail-model';
 import { useShowDevInfo } from '../../ui/dev-info';
 
-/** 第四关的信开头带着一段给程序看的格式，别处都收在信下面。这里数的是整封，要说清，不然和看到的信对不上。 */
+/** 第四关的信开头带着查阅要求和资料卡格式，别处都收在信下面。这里数的是整封，要说清，不然和看到的信对不上。 */
 function lengthOf(text: string): string {
   const format = Object.values(LOOP_LETTERS).flatMap(letter => 'format' in letter ? [letter.format] : []).find(format => text.startsWith(format)), count = (value: string) => value.length.toLocaleString();
-  return `共 ${count(text)} 个字${format ? `：前面 ${count(format)} 个字是给程序看的格式，客人自己写的在后面` : ''}`;
+  return `共 ${count(text)} 个字${format ? `：前面 ${count(format)} 个字是查阅要求和资料卡格式，客人自己写的在后面` : ''}`;
 }
 /** External values are text only. Large values are mounted on demand, never truncated. */
 export function StructuredValue({ value, label = '内容', expanded = false }: { value: unknown; label?: string; expanded?: boolean }) {

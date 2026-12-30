@@ -78,7 +78,7 @@ it('在模块里面替做的，和以前一样：进到里面，里面全露着�
   const page = open(5, 2, five(1)), view = page.viewport(); expect(page.help('save-tool').length).toBeGreaterThan(0); expect(document.querySelector('.canvas-module-bar')!.textContent).toContain('工具执行');
   fireEvent.click(document.querySelector('.canvas-module-back')!); expect(page.viewport()).toEqual(view); expect(page.hidden()).toEqual([]);
 });
-it('第十关外面没有要放的卡：替他把断了的线接回去，画面不动，字不小于 60%', () => {
+it('第十关替他把断了的线接回去，保留整理好的八列和当前缩放', () => {
   const solution = ten(), { flow } = solution.agents[0]!, cut = flow.edges.findIndex(edge => edge.from === 'call'); expect(cut).toBeGreaterThanOrEqual(0); flow.edges.splice(cut, 1);
-  const page = open(10, 5, solution); page.press('整理布局'); const view = page.viewport(), had = page.wires(); expect(page.help('loop')).toEqual([]); expect(page.wires()).toBe(had + 1); expect(page.viewport()).toEqual(view); expect(page.hidden()).toEqual([]); expect(view.zoom).toBeGreaterThanOrEqual(0.6);
+  const page = open(10, 5, solution); page.press('整理布局'); const view = page.viewport(), had = page.wires(); expect(page.help('loop')).toEqual([]); expect(page.wires()).toBe(had + 1); expect(page.viewport()).toEqual(view); expect(page.hidden()).toEqual([]); expect(new Set(page.boxes().map(box => box.x)).size).toBe(8);
 });

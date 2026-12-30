@@ -8,7 +8,7 @@ import type { Port } from './connect';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
 import { cardOrigin } from '../sharedcanvas/positions';
-import { availablePosition, FLOW_GAP, MODULE_ZOOM, SESSION_WIDTH, SESSION_ZOOM } from '../sharedcanvas/layout';
+import { availablePosition, compactLayout, FLOW_GAP, MODULE_ZOOM, SESSION_WIDTH, SESSION_ZOOM } from '../sharedcanvas/layout';
 import { arrangeScene, moduleScene } from '../sharedcanvas/module-display';
 import type { ModuleScene } from '../sharedcanvas/module-display';
 import { arrangeInside } from '../sharedcanvas/module-layout';
@@ -60,7 +60,7 @@ function arrangeAll(graph: CanvasGraph, names: CanvasEditorState['displayNames']
   const shapes = projectNodes(graph, names, true, SESSION_ZOOM);
   const inner = Object.assign({}, ...groups.map(({ nodeIds }) => { const own = (id: string) => nodeIds.includes(id); const inside = { ...graph, nodes: graph.nodes.filter(node => own(node.id)), edges: graph.edges.filter(edge => own(edge.from.nodeId) && own(edge.to.nodeId)) }; return arrangeInside(inside, shapes, INSIDE_WIDTH); })) as CanvasEditorState['positions'];
   const layer = outside(graph, { positions: inner, groups }, shapes);
-  return arrangeScene(graph, layer, inner, SESSION_WIDTH / (layer.cards.length ? MODULE_ZOOM : SESSION_ZOOM));
+  return arrangeScene(graph, layer, inner, SESSION_WIDTH / (layer.cards.length ? MODULE_ZOOM : SESSION_ZOOM), compactLayout);
 }
 /**
  * 没有位置的卡找地方放：挨着连着它的那张，在线走的方向上；谁也没连，就放到最底下。

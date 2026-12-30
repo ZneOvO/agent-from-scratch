@@ -158,7 +158,10 @@ export function liveWords(archive: SessionArchive, runId: string, calls: readonl
   const kept = new Set(archive.history.groups.filter(group => group.runId === runId).map(group => group.callId)), last = calls.filter(call => call.identity.startsWith(`${runId}/`)).at(-1);
   if (!last || kept.has(callIdOf(last)) || !last.text.trim() && !last.reasoning.trim()) return null;
   const json = isFence.test(last.text) || !!rules.work && /\{\s*"/.test(last.text);
-  return { callId: callIdOf(last), text: json ? '' : last.text.trim(), reasoning: last.reasoning, writing: json ? rules.work?.name ?? '回答' : null };
+  // 第七关同一张桌上会写告示和问答。等这一段真的出现类型再说在写哪一种。
+  const kind = json && rules.notice ? /"kind"\s*:\s*"(notice|faq)"/.exec(last.text)?.[1] : undefined;
+  const name = rules.notice ? kind === 'notice' ? '告示' : kind === 'faq' ? '问答' : '回答' : rules.work?.name ?? '回答';
+  return { callId: callIdOf(last), text: json ? '' : last.text.trim(), reasoning: last.reasoning, writing: json ? name : null };
 }
 /**
  * 这次运行已经接走、还没存进会话的话：照样画出来，不然您的话会不见，要等第一次保存才回来。

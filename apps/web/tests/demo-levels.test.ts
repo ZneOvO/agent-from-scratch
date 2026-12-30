@@ -119,6 +119,7 @@ describe('演示回放：打招呼和凭印象答的两封信', () => {
     const badge = '你叫小满，在 AI 驿站接待客人。', letters = [COMPOSE_LETTERS.badge, COMPOSE_LETTERS.form].map(item => item.text), asked = [COMPOSE_INPUTS[0]!, COMPOSE_INPUTS[1]!, COMPOSE_LETTERS.form.text];
     const form = chat(`${badge}\n${COMPOSE_FORMAT}`, ...asked), replies = [...[CONNECT_LETTERS.first, CONNECT_LETTERS.second].map(item => ask(item.text)!.text!), ...letters.map(item => chat(badge, item)), chat(badge, ...asked), form];
     for (const reply of replies) expect(reply).not.toMatch(/\d+\s*(?:克|元)|[一二三四五六七八九十]+点/);
+    for (const space of ['', ' ', '　']) expect(chat(`你叫${space}DeepSeek，在 AI 驿站接待客人。`, COMPOSE_LETTERS.badge.text)).toContain('我叫DeepSeek');
     expect(MailingFormSchema.safeParse(JSON.parse(form)).success).toBe(true); expect((JSON.parse(form) as { reminders: string[] }).reminders).toHaveLength(3);
   });
   it('没有工具目录时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {
@@ -159,7 +160,7 @@ describe('演示回放：第四关的三封信', () => {
     // “新增上下文”没接上：第二次收到的还是那封信，或者只有自己的工具请求。
     expect(wanted(ask([letter, { role: 'assistant', content: '我去取。' }]))).toEqual([page.url]);
     const answer = ask([letter, call, { role: 'tool', tool_call_id: 'a', content: JSON.stringify({ sourceUrl: page.url, title: '寄信须知', textContent: '一封平信最重 20 克。' }) }]);
-    expect(answer).toEqual({ text: '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。' });
+    expect(answer).toEqual({ text: expect.stringMatching(/一封平信最重 20 克.*加 1 元.*超过 60 克.*按包裹寄/) });
     const material = readFileSync(new URL('../../../packages/levels/materials/cabinet/mailing-rules.md', import.meta.url), 'utf8');
     for (const fact of ['20 克', '四张信纸', '加 1 元']) expect(material).toContain(fact);
   });

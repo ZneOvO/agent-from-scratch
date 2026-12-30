@@ -21,14 +21,14 @@ export const levelOne: GuidedLevel = {
     {
       title: '接通电话线', stamp: ['线通了'],
       teach: 'LLM Call 就是这根电话线：您的话从左边进去，回答从右边出来。\n电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
-      learned: 'LLM Call 把您的话交给模型，再把回答拿回来。每打一次电话，都花一点话费。',
+      learned: 'LLM Call 把您的话交给模型，再把回答拿回来。用自己的 key 时，服务商按用量收费。',
       opens: [MODEL], fresh: [], meet: [MODEL],
       figure: ({ graph, connected }) => [{ box: '您的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
       steps: [
         { id: 'add-model', text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', help: { does: 'add', kinds: [MODEL] }, done: ({ graph }) => has(graph, MODEL) },
         { id: 'open-model', text: '双击 LLM Call，打开设置', hint: '选哪家的模型、用哪个 key，都在这里填。打开以后会一栏一栏地介绍。', help: { does: 'open', kind: MODEL, tab: 'configuration' }, done: ({ inspected, connected }) => inspected === MODEL || connected },
         {
-          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: `点下去会真的打一次招呼：“${GREETING}”，花一点点话费。收到回复才算接通。`, demoHint: '点下去会打一次招呼。演示不花钱，回复是预设好的。',
+          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: `点下去会真的打一次招呼：“${GREETING}”，花一点点话费。收到回复才算接通。`, demoHint: '演示里已填好，直接点“保存并连接”。回复是预设的，不花钱。',
           brief: '选服务、核对型号、贴 key。点下去会打一次招呼，花一点点话费。',
           parts: [
             '模型服务：选您有账号的那家。',
@@ -58,7 +58,7 @@ export const levelOne: GuidedLevel = {
     },
     {
       title: '再来一封', stamp: ['开业', '大吉'], run: 'final', letter: CONNECT_LETTERS.second,
-      teach: '线不用动。换一封信，走的还是同一条路。',
+      teach: '线不用动。您猜，这次模型还能看到第一封信吗？',
       learned: '模型只看得到这一次递过去的话。上一通说过什么，这次没带，它就不知道。',
       opens: [INPUT, MODEL, OUTPUT], fresh: [],
       // 运行以后才出现：上一封信不在这一通电话里。
@@ -66,8 +66,8 @@ export const levelOne: GuidedLevel = {
       steps: [
         { id: 'run', text: '点“运行”，回这封信', hint: '新来的信已经放进“本轮用户消息”。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: { label: '不看了，收好信', does: 'finish' },
-          look: { id: 'look', at: SENT, title: '只有一条消息', lines: ['就是刚才这封信。上一封信不在里面，所以她问“还是我”是哪位。模型只看得到这一次递过去的话。'] },
+          id: 'look', text: '看看模型这次收到了什么', hint: '双击 LLM Call，看“本轮详情”。找一找，第一封信还在吗？', skip: { label: '不看了，收好信', does: 'finish' },
+          look: { id: 'look', at: SENT, title: '只有一条消息', lines: ['这次只发了第二封信。模型并不知道“还是我”指的是谁。', '“到了驿站怎么寄”就在这封信里。只读这一封，也能答出寄信步骤。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: now => saw('look')(now) || now.finished,
         },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },

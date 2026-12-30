@@ -380,7 +380,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       pending.submitted = true;
       await controller.submitFor(pending.sessionId, pending.text, pending.kind, 'teachingPreset');
       clearAccepted(pending.sessionId, pending.kind, pending.text);
-      setMessage(pending.kind === 'supplement' ? '已经替您补上了。' : '已经替您排上了。');
+      setMessage(pending.kind === 'supplement' ? '补充已发出。她读到了吗？看看对话里有没有这句话。' : '下一件已排队，等这件办完。');
     } finally { pending.checking = false; } }, true);
   }, [state]);
   /** 第十一关还没有对话也能彩排、评测，那时候会话页上没有“先接上模型”。 */
@@ -1113,7 +1113,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       {guided && guideView ? <div className="workbench-stage" title={`${guideView.name} · ${guideView.task.title}`}><span className="workbench-stage-bars" aria-hidden="true">{guided.tasks.map((task, index) => <i key={task.title} data-done={index < guideView.number} />)}</span><small>{guideView.name}</small></div>
         : <div className="workbench-stage" title={`第 ${round} / ${rounds} 轮 · ${copy.title}`}><span className="workbench-stage-bars" aria-hidden="true">{definition.rounds.map(item => <i key={item.round} data-done={item.round <= round} />)}</span><small>第 {round} / {rounds} 轮</small></div>}
       {<nav className="session-bar-tabs ui-tabs" aria-label={`${words.level}入口`} role="tablist">{tabButtons}</nav>}
-      <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId}</small>}</p>
+      <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : unsavedHelpers() ? '帮手设置还没保存' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId}</small>}</p>
       {state.activeSession && (tab !== 'sessions' || state.activeSession !== selectedId) && <button className="workbench-stop danger" aria-label="停止当前工作区任务" title="停止正在进行的运行" disabled={recovering || state.otherTab} onClick={() => action(() => controller.stop(), true)}><Icon name="stop" size={13} />停止</button>}
       <button className="icon-button" aria-label={sessionRefreshCopy.button} title={sessionRefreshCopy.buttonTitle} disabled={recovering || state.phase === 'loading'} onClick={recover}><Icon name="refresh" /></button>
       <button className="icon-button" aria-label="运行设置" title="运行设置" onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>

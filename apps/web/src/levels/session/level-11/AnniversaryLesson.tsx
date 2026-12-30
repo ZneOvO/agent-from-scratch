@@ -120,7 +120,9 @@ export function AnniversaryVerdict({ host, archive }: { host: AnniversaryHost; a
   const { now } = host, runs = new Set(archive?.reports.map(report => report.runId) ?? []), ours = (trial: AnniversaryTrial) => runs.has(trial.morning.runId) || runs.has(trial.afternoon.runId);
   if (archive?.session.topic === INTEGRATED_TOPICS.rehearsal) {
     const found = now.rehearsals.find(item => item.status === 'judged' && ours(item.trial));
-    return <section className="anniversary-verdict" aria-label="判定">{found?.status === 'judged' ? <><h4>{station(found.setId)}的这次彩排</h4><Checks checks={found.verdict.checks} />
+    return <section className="anniversary-verdict" aria-label="判定">{found?.status === 'judged' ? <><h4>{station(found.setId)}的这次彩排</h4>
+      {found.setId !== now.setId && !now.rehearsing && <p className="trial-note">已选{station(now.setId)}。下次彩排用新题，下面保留的是{station(found.setId)}的判定。</p>}
+      <Checks checks={found.verdict.checks} />
       <p>{found.verdict.success ? '8 条全绿。' : `第 ${found.verdict.checks.filter(check => !check.ok).map(check => check.id).join('、')} 条红了。`}</p></> : <p className="session-side-empty">{now.rehearsing ? '正在彩排，跑完再判。' : '这次彩排没跑完，没有判。'}</p>}</section>;
   }
   if (archive?.session.topic === INTEGRATED_TOPICS.evaluation) return <section className="anniversary-verdict" aria-label="判定"><p className="session-side-empty">这是评测开的会话。三份题怎么判的，在“交付”页。</p><button type="button" onClick={() => host.go('delivery')}>去“交付”</button></section>;

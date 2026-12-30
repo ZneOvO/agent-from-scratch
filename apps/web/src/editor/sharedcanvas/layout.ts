@@ -2,7 +2,8 @@ import type { CanvasGraph, CanvasEditorState, TeachingComponent } from '@agent-l
 import { canvasBounds } from './routing';
 import type { NodeBounds, RoutingResult } from './routing';
 import { nodeGeometry, projectNodes } from './geometry';
-import type { CanvasPoint } from './geometry';
+import type { CanvasPoint, GeometryMap } from './geometry';
+import { settleColumn } from './module-layout';
 import { clearOf } from './curves';
 import type { Box } from './curves';
 
@@ -44,21 +45,23 @@ export function availablePosition(graph: CanvasGraph, positions: CanvasEditorSta
 }
 /**
  * 在看得见的地方（seen）给几张卡找一排空位，挑离 near 最近、压着的线最少的；返回最左边那张的左上角。sizes 头一个是现在要放的，后面是接着可能要拿的，
- * 一起算进去，后拿的才挨得着。一排放不下就少算一张，连一张都放不下是 undefined。
+ * 一起算进去，后拿的才挨得着。preferred 是第一张单独放得下的预定位置，整排放得下就沿用。挪了也放不下一排时仍保留它。
  */
-export function rowSpot(bounds: readonly Box[], wires: readonly (readonly CanvasPoint[])[], sizes: readonly { width: number; height: number }[], seen: Box, near: CanvasPoint): CanvasPoint | undefined {
+export function rowSpot(bounds: readonly Box[], wires: readonly (readonly CanvasPoint[])[], sizes: readonly { width: number; height: number }[], seen: Box, near: CanvasPoint, preferred?: CanvasPoint): CanvasPoint | undefined {
   for (let count = sizes.length; count > 0; count--) {
+    if (preferred && count < sizes.length) return preferred;
     const row = sizes.slice(0, count), width = row.reduce((sum, size) => sum + size.width, 0) + (count - 1) * FLOW_GAP, height = Math.max(...row.map(size => size.height));
     const right = seen.x + seen.width - width, bottom = seen.y + seen.height - height; if (right < seen.x || bottom < seen.y) continue;
     const inside = (value: number, low: number, high: number) => value >= low && value <= high;
     const xs = [seen.x, right, ...bounds.flatMap(b => [b.x, b.x + b.width + FLOW_GAP, b.x - width - FLOW_GAP])].filter(x => inside(x, seen.x, right)), ys = [seen.y, bottom, ...bounds.flatMap(b => [b.y, b.y + b.height + ROOM, b.y - height - ROOM])].filter(y => inside(y, seen.y, bottom));
     // 左右挨着的，中间要留出走线的地方。
     const free = (p: CanvasPoint) => bounds.every(b => p.x + width + SESSION_GAP <= b.x || p.x >= b.x + b.width + SESSION_GAP || p.y + height + ROOM <= b.y || p.y >= b.y + b.height + ROOM);
+    if (preferred && inside(preferred.x, seen.x, right) && inside(preferred.y, seen.y, bottom) && free(preferred)) return preferred;
     const cost = (p: CanvasPoint) => Math.hypot(p.x - near.x, p.y - near.y) + 80 * wires.filter(line => !clearOf(line, [{ ...p, width, height }])).length;
     const best = xs.flatMap(x => ys.map(y => ({ x, y }))).filter(free).map(point => ({ point, cost: cost(point) })).sort((a, b) => a.cost - b.cost)[0];
     if (best) return best.point;
   }
-  return undefined;
+  return preferred;
 }
 /** 在 anchor 左边腾出放一张卡的位置：anchor 和它右边的一起往右挪同样远，左边的不动。本来就放得下就谁也不挪。
  * moved 是要挪的几张卡的新位置，shift 是挪了多远。 */
@@ -69,7 +72,7 @@ export function roomOnLeft(bounds: readonly NodeBounds[], anchor: NodeBounds, si
 }
 /** 会话关一列里谁在上面，数字小的在上；没写的算 4。 */
 const SESSION_LANES: Readonly<Record<string, number>> = { 'branch.tools': 0, 'llm.call': 0, 'history.loop': 0, 'module.context': -1, 'module.answer': 0, 'module.compaction': 0, 'session.readSupplements': 1, 'session.nextTask': 2, output: 3, 'session.load': 4, 'tools.define': 4, 'tools.execute': 5, 'module.tools': 5 };
-interface FlowLink { from: string; to: string; out?: string; in?: string }
+interface FlowLink { from: string; to: string; out?: string; in?: string; control?: boolean }
 /** 线还没接全时谁先谁后：和接好以后的先后一样。 */
 const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'round.context': 5, 'round.append': 5, 'session.load': 0, 'session.save': 5, 'session.readSupplements': 6, 'session.nextTask': 7, output: 8, 'tools.permissions': 3, 'module.context': 1, 'module.compaction': 2, 'module.tools': 5, 'module.answer': 5 };
 /** 自己就是源头，不等谁给数据。 */
@@ -156,19 +159,115 @@ function flowOrder(graph: CanvasGraph, links: readonly FlowLink[]) {
   return [...seen];
 }
 const groupLinks = (links: readonly FlowLink[], end: 'from' | 'to') => { const groups = new Map<string, FlowLink[]>(); for (const link of links) groups.set(link[end], [...(groups.get(link[end]) ?? []), link]); return groups; };
-/** 顺着线从左往右排：每个组件都在给它数据的组件右边，只往外给的挨着用它的那一列。一列里照端口的上下排，线少交叉。
- * 只有一张的列顶边对齐；有好几张的列整列上下挪，让接到旁边的线尽量平。跟着别的卡放的（followers）排好以后再插进去，不算张数。
- * 会话关二十来张卡，另有一套：固定最多六列，多出来的先收左边、再收右边。提示词那一段摆在外面的，多给一列。
- * 超过 maxWidth 时先收窄列和列之间的空隙；还放不下，多出来的列叠到最后一列里，最少留五列。Only explicit arrangement can move existing nodes. */
+/** 先按依赖分层。接到一半的图里也可能有环，回边不参与决定先后。 */
+function layers(graph: CanvasGraph, all: FlowLink[]) {
+  const order = flowOrder(graph, all), rank = new Map(order.map((id, i) => [id, i]));
+  const links = all.filter(link => rank.get(link.from)! < rank.get(link.to)!), into = groupLinks(links, 'to'), outOf = groupLinks(links, 'from');
+  const depth = new Map<string, number>();
+  for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
+  return { order, links, into, outOf, depth };
+}
+
+/** 改接执行线的间隙，用同一份数据的去向保留相邻位置。只影响排序，两端只要有一端已经接线就按原线走。 */
+function keepNeighbors(links: FlowLink[], kind: ReadonlyMap<string, string>) {
+  const beside = (from: string | undefined, out: string, to: string | undefined) => {
+    if (!from || !to || links.some(l => l.control && (l.to === to || l.from === from && l.out === out))) return;
+    links.push({ from, out, to, in: 'enter', control: true });
+  };
+  const data = links.filter(l => !l.control);
+  const free = [...kind.keys()].filter(id => !data.some(l => l.from === id) && ['messages.build', 'module.context'].includes(kind.get(id)!));
+  const history = [...kind.keys()].filter(id => kind.get(id) === 'history.loop' && !data.some(l => l.to === id && l.in === 'initial'));
+  if (free.length === 1 && history.length === 1) links.push({ from: free[0]!, out: 'messages', to: history[0]!, in: 'initial' });
+  // 消息直接给模型，执行线中间可能还要经过一次压缩检查。
+  const checks = [...kind.keys()].filter(id => kind.get(id) === 'module.compaction' || kind.get(id) === 'context.check');
+  const check = checks.length === 1 ? checks[0] : undefined;
+  for (const { from, to } of data) {
+    if (kind.get(to) === 'round.append') beside(from, 'next', to);
+    if (kind.get(from) === 'history.loop' && kind.get(to) === 'llm.call') {
+      beside(from, 'next', check ?? to);
+      if (check) beside(check, 'under', to);
+    }
+  }
+  for (const { from, to, out } of data) if (kind.get(to) === 'branch.tools') {
+    const peers = data.filter(l => l.from === from);
+    beside(peers.find(l => kind.get(l.to) === 'round.append')?.to, 'next', to);
+    beside(to, 'true', peers.find(l => l.out === out && l.to !== to && kind.get(l.to) !== 'branch.tools')?.to);
+    const answer = peers.find(l => kind.get(l.to) === 'module.answer')?.to;
+    const output = peers.find(l => kind.get(l.to) === 'output')?.to;
+    beside(to, 'false', answer ?? output);
+    if (answer) beside(answer, 'done', output);
+  }
+}
+/** 执行线决定读图的方向。回到“再次执行”的线属于下一圈，不把它算作起点的前置步骤。
+ * 圆口仍参与排序，比如收件夹和已组装的消息都要放在循环历史左边。 */
+function arrangeFlow(graph: CanvasGraph, projection: GeometryMap) {
+  const kind = new Map(graph.nodes.map(node => [node.id, node.kind]));
+  const forward = graph.edges.filter(edge => kind.has(edge.from.nodeId) && kind.has(edge.to.nodeId) && edge.to.port !== 'repeat');
+  // 把紫线全拆掉再接的间隙，仍然按现有数据线排。前三关的纯数据图保留原有的分步提示。
+  const loop = graph.nodes.some(n => n.kind === 'history.loop' || n.kind === 'round.append' || n.kind === 'branch.tools');
+  if (!forward.length || !loop && !forward.some(edge => edge.kind === 'control')) return;
+  const links: FlowLink[] = forward.map(edge => ({ from: edge.from.nodeId, to: edge.to.nodeId, out: edge.from.port, in: edge.to.port, control: edge.kind === 'control' }));
+  keepNeighbors(links, kind);
+  const actions = new Set(links.flatMap(link => link.control ? [link.from, link.to] : []));
+  const { order, into: incoming, outOf: outgoing, depth } = layers(graph, links);
+  // 只给数据的卡贴着第一个用到它的组件。不因“文本”早已备好，就把回信出口提到判断前面。
+  for (const id of order.toReversed()) {
+    const users = outgoing.get(id);
+    if (!actions.has(id) && users?.length) depth.set(id, Math.max(0, Math.min(...users.map(link => depth.get(link.to)!)) - 1));
+  }
+  // 试跑直线时，“本轮新增上下文”已经在收内容，却还没接到循环历史。先靠着第一张写入它的卡。
+  const firstWrite = order.find(id => kind.get(id) === 'round.append');
+  if (firstWrite) for (const id of order) {
+    if (kind.get(id) === 'round.context' && !outgoing.has(id)) depth.set(id, depth.get(firstWrite)!);
+  }
+  const columns = Array.from({ length: Math.max(...depth.values()) + 1 }, (_, i) => order.filter(id => depth.get(id) === i)).filter(column => column.length);
+  const size = (id: string) => projection.get(id)!;
+  // 窗口只决定缩放，不决定列数。先按执行口摆好主线与各分支，再把只送数据的组件放到接收口附近。
+  const socket = (id: string, name: string | undefined, side: 'input' | 'output') => size(id).ports.find(p => p.direction === side && p.name === name)?.y ?? size(id).height / 2;
+  const tops = new Map<string, number>();
+  const place = (ids: string[], want: (id: string) => number, gap: number) => {
+    for (const [id, top] of settleColumn(ids.map(id => ({ id, want: want(id), height: size(id).height })), gap)) tops.set(id, top);
+  };
+  for (const column of columns) place(column.filter(id => actions.has(id)), id => {
+    const prev = incoming.get(id)?.find(link => link.control && tops.has(link.from));
+    if (!prev) return 0;
+    const y = tops.get(prev.from)!, enter = socket(prev.from, 'enter', 'input');
+    // 分支按出口的高低分开，右边各自的后续步骤与本支入口对齐。
+    if (outgoing.get(prev.from)!.filter(link => link.control).length > 1) return y + socket(prev.from, prev.out, 'output') - enter;
+    return y + enter - socket(id, prev.in, 'input');
+  }, FLOW_GAP);
+  for (const column of columns.toReversed()) {
+    const main = column.filter(id => actions.has(id)), feeds = column.filter(id => !actions.has(id));
+    place(feeds, id => {
+      const use = outgoing.get(id)?.find(link => tops.has(link.to));
+      return use ? tops.get(use.to)! + socket(use.to, use.in, 'input') - socket(id, use.out, 'output') : 0;
+    }, ROW_GAP);
+    if (!main.length || !feeds.length) continue;
+    const bottom = Math.max(...main.map(id => tops.get(id)! + size(id).height));
+    const lift = Math.max(0, bottom + ROW_GAP - Math.min(...feeds.map(id => tops.get(id)!)));
+    for (const id of feeds) tops.set(id, tops.get(id)! + lift);
+  }
+  const top = Math.min(...tops.values()), positions: CanvasEditorState['positions'] = {};
+  let x = 40;
+  for (const column of columns) {
+    for (const id of column) positions[id] = { x, y: 40 + tops.get(id)! - top };
+    x += Math.max(...column.map(id => size(id).width)) + FLOW_GAP;
+  }
+  return positions;
+}
+
+/** 手动整理保留每一步，哪怕画布较窄。未引入执行线时仍按数据依赖排。 */
 export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(whole), maxWidth = Infinity): CanvasEditorState['positions'] {
+  return arrangeFlow(whole, projection) ?? compactLayout(whole, positions, projection, maxWidth);
+}
+
+/** 初次打开还不知道可用空间的会话及静态示意图使用紧凑排法。手动整理不会把执行链折回同一列。 */
+export function compactLayout(whole: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(whole), maxWidth = Infinity): CanvasEditorState['positions'] {
   if (!whole.nodes.length) return {};
   const under = followers(whole), dense = inSession(whole), over = dense ? plugsOver({ ...whole, nodes: whole.nodes.filter(n => ![...under.values()].flat().includes(n.id)) }) ?? compactionOver(whole) : null, following = new Set([...[...under.values()].flat(), ...over?.ids ?? []]), graph = { ...whole, nodes: whole.nodes.filter(n => !following.has(n.id)) };
   const withFollowers = (ids: readonly string[]): string[] => ids.flatMap(id => [...over?.on === id ? over.ids : [], id, ...withFollowers(under.get(id) ?? [])]);
   const leads = new Map(graph.nodes.flatMap(n => withFollowers([n.id]).map(id => [id, n.id] as const))), kindOf = new Map(whole.nodes.map(n => [n.id, n.kind]));
-  const all = flowLinks(graph, whole, id => leads.get(id) ?? id), order = flowOrder(graph, all), rank = new Map(order.map((id, i) => [id, i]));
-  const links = all.filter(link => rank.get(link.from)! < rank.get(link.to)!), into = groupLinks(links, 'to'), outOf = groupLinks(links, 'from');
-  const depth = new Map<string, number>();
-  for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
+  const { order, links, into, outOf, depth } = layers(graph, flowLinks(graph, whole, id => leads.get(id) ?? id));
   for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
   // 循环历史下面多了“划分历史”、上面叠了“上下文压缩”，第二列放不下了：工具定义挪到第一列。
   const moved = whole.nodes.some(n => n.kind === 'context.split' || n.kind === 'module.compaction') ? graph.nodes.filter(n => n.kind === 'tools.define').map(n => n.id) : []; for (const id of moved) depth.set(id, 0);

@@ -27,8 +27,8 @@ export function DelegateSlipView({ slip }: { slip: DelegateArguments }) {
 }
 /** 她收到的工具结果是帮手交回的：办完 / 没办成和原因。 */
 export function DelegateReturnView({ value }: { value: DelegateReturn }) {
-  return <div className="delegate-return" data-done={value.done} role="group" aria-label={`「${value.helper}」交回：${value.done ? '办完' : '没办成'}`}>
-    <p className="delegate-slip-head"><strong>「{value.helper}」交回 · {value.done ? '办完' : '没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 叫模型 {value.used.calls} 次、用工具 {value.used.tools} 次</span>}</p>
+  return <div className="delegate-return" data-done={value.done} role="group" aria-label={`「${value.helper}」${value.done ? '已交回' : '交回：没办成'}`}>
+    <p className="delegate-slip-head"><strong>「{value.helper}」{value.done ? '已交回' : '交回 · 没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 叫模型 {value.used.calls} 次、用工具 {value.used.tools} 次</span>}</p>
     {value.done ? <div className="delegate-return-text"><MarkdownText text={value.text} /></div> : <p>原因：{value.text}</p>}
     {!value.done && value.did.length > 0 && <p className="delegate-slip-note">做过：{value.did.join('；')}</p>}
     {value.done && value.merge !== null && <p className="delegate-slip-note">改了：{value.changed.length ? value.changed.join('、') : '没改文件'} · 合并：{value.merge}</p>}
@@ -64,11 +64,12 @@ function TimelineLine({ row, index, timeline, length, onOpen }: { row: TimelineR
 /** 点了时间线上帮手那一行：它的派活单、交回的话、每次叫模型递过去的消息。 */
 function HelperMessages({ archive, row }: { archive: SessionArchive; row: TimelineRow }) {
   const run = row.run!, requests = helperRequests(archive, run.agentId), returned = run.result ? delegateReturn(run.result) : null;
+  const calls = Math.max(run.usedModelCalls, returned?.used?.calls ?? 0);
   return <section className="helper-messages" aria-label={`${row.name}的消息`}>
     <p className="delegate-slip-note">帮手的消息一开始只有工牌、派活单和带上的记忆，看不到她和站长的对话。</p>
     <DelegateSlipView slip={{ helper: run.helper, task: run.task, memories: run.memories }} />
     {requests.map((item, index) => { const messages = capturedRequestMessages(helperRequestContent(item)); return <LazyDetails key={item.envelope.payload.envelopeId} title={`第 ${index + 1} 次叫它，递过去的东西`}>{() => messages ? <BlockList messages={messages} rules={{}} label={`第 ${index + 1} 次递给${row.name}的`} /> : <p>这一次递过去的东西读不出来了。</p>}</LazyDetails>; })}
-    {!requests.length && <p>这个帮手还没叫过模型。</p>}
+    {!requests.length && <p>{calls ? `叫了 ${calls} 次模型，这里没有可查看的消息明细。` : '这次没有模型调用记录。'}</p>}
     {returned ? <DelegateReturnView value={returned} /> : <p>{run.reason ? `${row.statusLabel}：${run.reason}` : row.statusLabel}</p>}
   </section>;
 }

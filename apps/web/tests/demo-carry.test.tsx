@@ -90,7 +90,7 @@ it('回到学习页面：空着就直接放进去，员工也带上；没说带�
   await home.receive(); expect(await store.load(WORKSPACE, LEVEL)).toBeUndefined();
   wantCarry(true); await home.receive();
   expect((await store.load(WORKSPACE, LEVEL))!.graph).toEqual(carriedGraph()); expect(home.staff.get()).toEqual({ id: 'cat', name: '小橘' });
-  expect(home.changed).toHaveBeenCalledOnce(); expect(screen.getByRole('status').textContent).toContain('重新接上电话线'); expect(readCarry()).toBeNull();
+  expect(home.changed).toHaveBeenCalledOnce(); expect(screen.getByRole('status').textContent).toContain('演示里搭好的已经放进来了。用自己的 key 连接模型，跟着右边的引导接着做。'); expect(readCarry()).toBeNull();
 });
 it('自己已经搭了东西：默认留着；勾了才换，原来那份有备份；选过的员工不换', async () => {
   const store = drafts(), home = arrive(store), mine = built({ task: 2, finished: false }, '我的信'); mine.graph = { ...mine.graph, edges: [] };

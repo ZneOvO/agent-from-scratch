@@ -23,6 +23,12 @@ export function skipsCheck(level: GuidedLevel, state: JsonObject, run: { readonl
 
 /** 草稿里和题目有关的几样。 */
 export interface TaskPosition { caseId: string | null; round: number; currentInput: string; history: Message[]; teachingState: JsonObject }
+
+/** 通关后另写一封信。原练习的历史仍保存在草稿，不能变成另一位客人的记录。 */
+export function practiceHistory(levelId: string, draft: Pick<TaskPosition, 'caseId' | 'history' | 'teachingState'>): Message[] {
+  const level = guidedLevel(levelId);
+  return level && draft.caseId === null && guideProgress(draft.teachingState, level.tasks.length).finished ? [] : draft.history;
+}
 /**
  * 第几个任务对着哪道题：要运行的任务是练习第几轮，用它自己的来信；最后一个任务是那道唯一的题。
  * 不用运行的任务借最近的练习轮占着位置，反正不发请求。题面用任务自己的信，没有就借那一轮的。

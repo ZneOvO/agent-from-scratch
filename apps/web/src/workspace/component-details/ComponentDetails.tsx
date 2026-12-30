@@ -9,7 +9,7 @@ import { componentAppearance, componentTitle, portName } from '../../editor/shar
 import { HelpTip } from '../../ui/HelpTip';
 import type { HelpTopic } from '../../ui/help-text';
 import { useShowDevInfo } from '../../ui/dev-info';
-import { Conversation, MessageList, nodeName, PortValues, ToolCallView, ToolSummary, WireList } from './learner-views';
+import { BranchChoice, Conversation, MessageList, nodeName, PortValues, ToolCallView, ToolSummary, WireList } from './learner-views';
 import type { ComponentDetailsTab } from '../../editor/sharedcanvas/visual-model';
 import { applyConfigurationCommit, configurationDraft, configurationRequest, withConnectionCommit } from './configuration';
 import type { ConfigurationCommitRequest, ConfigurationCommitResult, ConfigurationDraft, SharedConfigurationSummary, SharedSettingsSection } from './configuration';
@@ -236,6 +236,8 @@ function RunDetails({ view, turn, turnStamp, onTurn, readContent }: { view: RunD
   useEffect(() => { onTurn?.(shown); }, [shown]);
   // A model call reads best as the conversation it was; its raw ports stay in the developer view.
   const conversational = Boolean(activation && !devInfo && (activation.modelCalls.length || activation.toolCalls.length));
+  const branch = run && !devInfo && view.configuration?.node?.kind === 'branch.tools' && activation?.status === 'completed' && (activation.exit === 'true' || activation.exit === 'false')
+    ? <BranchChoice key={activation.activationId} graph={run.method.canonicalSolution} nodeId={view.configuration.node.id} exit={activation.exit} inputs={activation.inputs} /> : null;
   return <>
     {run && <div className="detail-run-meta"><strong className={`detail-run-status status-${run.status}`}>{runStatuses[run.status]}</strong>{!guidedLevel(run.levelId) && <span>{run.target.kind === 'teaching' ? `练习 · 第 ${run.target.round} 轮` : devInfo ? `正式题 · ${run.target.caseId}` : '正式题'}</span>}<span>{new Date(run.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>{view.activations.length > 1 && <span>执行了 {view.activations.length} 次</span>}</div>}
     {view.difference === 'different' && <p className="detail-notice">这是修改之前那次运行的记录。</p>}
@@ -245,7 +247,7 @@ function RunDetails({ view, turn, turnStamp, onTurn, readContent }: { view: RunD
       {view.activations.length > 1 && <div className="detail-activations" aria-label="循环中的执行">{view.activations.map(a => <button key={a.activationId} aria-pressed={a.activationId === activation.activationId} onClick={() => setSelected(a.activationId)}>第 {a.ordinal} 次 <small>{roleLabel(a.role)}</small></button>)}</div>}
       <p className="detail-activation-status">{activationStatuses[activation.status]}{devInfo ? ` · ${roleLabel(activation.role)}${activation.exit ? ` · 出口 ${activation.exit}` : ''}` : ''}</p>
       <ActualCalls key={`calls-${activation.activationId}`} activation={activation} runId={run.runId} {...(readContent ? { readContent } : {})} />
-      {!conversational && <div className="detail-io-grid" key={`io-${activation.activationId}`} data-activation-id={activation.activationId}><article><h3>收到</h3><PortValues kind={view.configuration?.node?.kind} values={activation.inputs} empty="没有收到内容。" /></article><article><h3>送出</h3>{activation.outputs === null ? <p className="detail-no-output">{activationStatuses[activation.status]}，没有送出内容。</p> : <PortValues kind={view.configuration?.node?.kind} values={activation.outputs} empty="没有送出内容。" />}</article></div>}
+      {branch ?? (!conversational && <div className="detail-io-grid" key={`io-${activation.activationId}`} data-activation-id={activation.activationId}><article><h3>收到</h3><PortValues kind={view.configuration?.node?.kind} values={activation.inputs} empty="没有收到内容。" /></article><article><h3>送出</h3>{activation.outputs === null ? <p className="detail-no-output">{activationStatuses[activation.status]}，没有送出内容。</p> : <PortValues kind={view.configuration?.node?.kind} values={activation.outputs} empty="没有送出内容。" />}</article></div>)}
       {devInfo && <details className="detail-identity"><summary>执行身份、来源与投影映射</summary><p>Run {run.runId}</p><p>Activation {activation.activationId} · 运行节点 {activation.runtimeNodeId}</p><p>证据顺序 {activation.sequence + 1} · {activation.role}</p><StructuredValue value={{ sources: activation.sources, ports: activation.ports, regionIterations: activation.regionIterations }} /></details>}
     </>}
     {run?.report?.diagnostics.length ? <section className="detail-diagnostics" aria-label="本轮诊断"><h3>运行中发现的问题</h3>{run.report.diagnostics.map((diagnostic, index) => <p key={index}>{devInfo && <><strong>{diagnostic.code}</strong> · </>}{diagnostic.message}</p>)}</section> : null}

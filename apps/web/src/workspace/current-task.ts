@@ -1,4 +1,5 @@
 import type { SessionArchive } from '@agent-learning/contracts';
+import { practiceHistory } from '../levels/canvas';
 import type { CanvasCatalog } from './canvas-api';
 import type { CanvasRunView } from './canvas-api';
 import type { RuntimeProjection } from './runtime-projection';
@@ -17,7 +18,7 @@ export function canvasTaskPresentation(level: string, draft: CanvasLearningDraft
   const requirements = [...(teachingRequirements[level] ?? [])];
   if (level === 'compose-messages' && draft.round === 3) requirements.push('整段回答是一个 JSON 对象：destination 包含码头镇；timesPerWeek 是数字 3；lettersPerTime 是数字 2；reminders 是三条不为空的文字。不要加 ``` 代码块。');
   if (level === 'build-loop') requirements.push(draft.round === 1 ? '第 1 轮：先读信里给的《寄信须知》，绕回去再叫一次模型；没有工具请求时，从“无请求”出口输出一段文字回信。' : '第 2 轮：信里只给一份资料的网址，顺着资料里写的网址再读一份；没有工具请求时，从“无请求”出口输出 JSON 资料卡。读了几份就做几张卡，sourceUrl 是这次读到的网址；《转寄单填写说明》的答案是 formDaysAhead=2、proxySubmitAllowed=false，《转寄续办办法》的答案是 renewalFee=2、renewAfterExpiryAllowed=false；title 和 notes 不能为空。一次运行总共最多 4 次工具调用。');
-  return { identity: `第 ${draft.round} 轮练习`, input: draft.currentInput, history: draft.history, requirements, expected: undefined, source: '练习用的问题' };
+  return { identity: `第 ${draft.round} 轮练习`, input: draft.currentInput, history: practiceHistory(level, draft), requirements, expected: undefined, source: '练习用的问题' };
 }
 /** Suppress only a stale launch acknowledgement, preserving errors and edit warnings. */
 export function visibleRunNotice(notice: string, status?: string) {

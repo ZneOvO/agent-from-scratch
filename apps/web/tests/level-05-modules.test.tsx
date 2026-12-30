@@ -17,7 +17,7 @@ const task = async (title: string, first: string) => { await press(`下一个任
 const id = (kind: string) => shown().find(item => item.startsWith(kind))!;
 /** 第四关一路点“帮我做这一步”，从完成页进第五关，不刷新。 */
 async function throughFour() {
-  open('build-loop'); await through('导入 完成'); await onward('导入', '下一个任务：看完再回'); await through('接执行线'); fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' }));
+  open('build-loop'); await through('导入 完成'); await onward('导入', '下一个任务：看完再回'); await through('让她说完就记'); fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' }));
   await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底'); await through('收好信'); await help('收好信');
   const over = await screen.findByRole('dialog', { name: '这一关通关了' }, { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[4]!.disabled).toBe(false), { timeout: 20_000 }); fireEvent.click(within(over).getByRole('button', { name: '进入第五关' }));
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 }); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();

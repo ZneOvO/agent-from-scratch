@@ -36,13 +36,13 @@ export const levelSevenGuide: SessionGuidedLevel = {
     {
       title: '先听听她怎么写', stamp: '', round: 1, opens: [], page: 'sessions', intro: true,
       teach: '方案是上一关的。先让她照平常那样写一张告示。',
-      seen: '告示的写法是她自己想的，递给她的东西里没有任何一份手册。',
+      seen: '她查了包裹怎么收费，告示的写法却是自己定的。',
       // 跑过就算完。导入那次的请求里没有清单，第 1 轮的判定不会把它算上。
       complete: now => tried(now, NOTICE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
         { id: 'trial', text: '用这封信跑一次', hint: '点“示例文字”，填上的就是糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
-        { id: 'context', text: '看看她收到了什么', hint: '在右边的“上下文”里。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
+        { id: 'context', text: '看看她收到了什么', hint: '在右边的“上下文”里。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['《代收包裹须知》告诉她收多少钱。写告示的手册会教她怎样排版，找找这次带上了吗？'] } },
       ],
     },
     {

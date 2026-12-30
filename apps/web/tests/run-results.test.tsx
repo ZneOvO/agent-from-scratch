@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FORWARDING, FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
 import { QUESTIONS } from '../src/levels/canvas/AnswerCards';
-import { LetterReply, LetterResults } from '../src/levels/canvas/LetterResults';
+import { letterOutcome, LetterReply, LetterResults } from '../src/levels/canvas/LetterResults';
 import { levelFour } from '../src/levels/canvas/level-04';
 import { levelThree } from '../src/levels/canvas/level-03';
 import { outputText } from '../src/levels/guide/trials';
@@ -28,6 +28,14 @@ const page = (name: string) => { const saved = library(name); return { requested
 const fetched = (value: unknown, id = 'request-1') => ({ status: 'success', tool_call_id: id, callId: 'call-1', value });
 const failed = { status: 'error', tool_call_id: 'request-1', callId: 'call-1', error: { code: 'HTTP_404', message: '网页不存在' } };
 const mailing = page('cabinet-mailing-rules');
+it('标题按实际产物区分请求、取回的资料、工具报错和回信', () => {
+  const calls = [{ response: { message: { tool_calls: [{ id: 'read' }] } } }] as never;
+  expect(letterOutcome(runOf({ result: '' }), calls).status).toBe('已提出工具请求');
+  expect(letterOutcome(runOf({ result: [fetched(mailing)] }), calls).status).toBe('已取回资料');
+  expect(letterOutcome(runOf({ result: [failed] }), calls).status).toBe('有资料没取到');
+  expect(letterOutcome(runOf({ result: '您好' })).status).toBe('回信到了');
+  expect(letterOutcome(null).status).toBe('运行完成');
+});
 /** 学习者不展开任何东西时，这几个字段都不该出现。 */
 const FIELDS = ['status', 'tool_call_id', 'callId', 'requestedUrl', 'finalUrl', 'redirectChain', 'contentDigest', 'fetchedAt'];
 /** 一份网页：标题和开头直接看得到，点一下看全文，别的字段收在“技术细节”里。 */
@@ -73,6 +81,7 @@ describe('取回的资料直接看得到', () => {
   it('运行结果和“放大看”：标题、正文直接显示，不说是模型的回复', () => {
     render(ui({ run })); expect(results().querySelector('.letter-answer > small')!.textContent).toBe('工具取回的资料'); expect(results().textContent).not.toContain('deepseek-flash'); expectPage(results());
     fireEvent.click(screen.getByRole('button', { name: '放大看' })); expectPage(dialog()!);
+    expect(dialog()!.querySelector('h2')?.textContent).toBe('工具取回的资料');
   });
   it('第三关任务 3 的对照：栏头只写“没查资料时”“查到的原文”，不替她断定猜没猜；原文那边不标模型', () => {
     const { before, after } = levelThree.tasks[3]!.compare!, was = '一般信件在 50 克以内。';
@@ -87,7 +96,7 @@ describe('取回的资料直接看得到', () => {
     const { before, after, missing, source } = levelFour.tasks[1]!.compare!, reply = runOf({ result: '一封平信最重 20 克。' }), quote = () => document.querySelector('.compare-source')!.textContent;
     const show = (was: string | null) => { cleanup(); render(<LetterReply run={reply} model="deepseek-flash" compare={{ before, after, was, missing: missing!, source: source! }} />); return [...document.querySelectorAll<HTMLElement>('.before-after-side')].map(side => side.textContent!); };
     const guessed = show('一般在 50 克以内。'); expect(guessed[0]).toContain('第三关没查那次'); expect(guessed[0]).toContain('一般在 50 克以内。'); expect(guessed[1]).toContain('这一次'); expect(guessed[1]).toContain('一封平信最重 20 克。');
-    expect(quote()).toBe('《寄信须知》里写着：一封平信最重 20 克。');
+    expect(quote()).toMatch(/《寄信须知》里写着：一封平信最重 20 克。.*超过 60 克.*按包裹寄/);
     const none = show(null); expect(none[0]).toContain('第三关那次没有留下记录'); expect(none[1]).toContain('一封平信最重 20 克。'); expect(quote()).toContain('寄信须知');
   });
   it('第四关最后的对照：导入那次存下来的是取回的资料，存的时候截断了也照样显示标题和正文', () => {

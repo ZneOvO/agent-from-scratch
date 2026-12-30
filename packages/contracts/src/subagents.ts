@@ -221,7 +221,7 @@ export interface HelperWorkspaces {
 
 export const HelperStatusSchema = z.enum(['queued', 'running', 'done', 'failed', 'stopped']);
 export type HelperStatus = z.infer<typeof HelperStatusSchema>;
-export const HELPER_STATUS_LABEL: Readonly<Record<HelperStatus, string>> = Object.freeze({ queued: '排队', running: '在干活', done: '办完', failed: '没办成', stopped: '被停下' });
+export const HELPER_STATUS_LABEL: Readonly<Record<HelperStatus, string>> = Object.freeze({ queued: '排队', running: '在干活', done: '已交回', failed: '没办成', stopped: '被停下' });
 /**
  * 一趟运行里一个帮手的记录：谁派的、派活单、什么时候排队/开始/结束、用了几次、上下文最多多大、交回了什么。
  * maxModelCalls：派活那一刻卡上写的最多叫它几次，null 是不限。

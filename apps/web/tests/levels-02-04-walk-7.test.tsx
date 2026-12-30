@@ -46,13 +46,14 @@ it('第四关：导入看的时候说“先做这一步”；三张新组件用�
   // 第 15 条：电话线早接通了，不再说“先接通电话线”；导入做完，说点哪个按钮。
   await help('点“运行”，听听她怎么答'); await why('先做这一步：找另一份资料写在哪'); await help('找另一份资料写在哪'); await read('找另一份资料写在哪'); await why('先做这一步：看看她被叫了几次');
   await help('看看她被叫了几次'); await read('她只被叫了一次'); await step('导入 完成'); await why('先做这一步：点“下一个任务：看完再回”'); await onward('导入', '下一个任务：看完再回');
-  // 第 27 条：一开头不弹；接到谁才介绍谁，一次一张。
-  await step('放上四样新组件'); await free(); expect(intro()).toBeNull(); await help('放上四样新组件'); await known('循环历史');
-  // 卡已经在画布上了，组件箱里不闪，免得以为还要再拿一张。
-  expect(find('[data-flash]')).toBeNull();
-  await help('把原来的消息交给循环历史', '让循环历史把消息递给她'); await step('把新添的几条接到后面'); expect(card('call').textContent).not.toContain('原始响应'); await known('本轮新增上下文，和更新它的组件'); await waitFor(() => expect(card('call').textContent).toContain('原始响应'));
-  await help('把新添的几条接到后面'); await step('把新添的两样加进去'); expect(intro()).toBeNull(); await through('让判断看她有没有工具请求'); await known('是否有工具请求');
-  await help('让判断看她有没有工具请求'); await step('接执行线'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '数据线和执行线' })).findByRole('button', { name: '知道了' }));
+  // 只到需要的这一步才介绍组件。看完一页，箱子里正好是现在能拿的东西。
+  await step('放上收件夹和第一张“更新”'); expect(card('call').textContent).not.toContain('原始响应'); await known('本轮新增上下文，和更新它的组件');
+  await waitFor(() => expect(card('call').textContent).toContain('原始响应'));
+  expect(find('[data-add="branch.tools"]')).toBeNull(); expect(find('[data-add="history.loop"]')).toBeNull();
+  await help('放上收件夹和第一张“更新”', '让第一张“更新”收到她的原话'); await step('让她说完就记'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '数据线和执行线' })).findByRole('button', { name: '知道了' }));
+  await through('看看记下了什么'); expect(intro()).toBeNull(); await read('记下了，她读过了吗？');
+  await step('放上“是否有工具请求”'); await known('是否有工具请求'); expect(find('[data-add="history.loop"]')).toBeNull();
+  await through('放上“循环历史”'); await known('循环历史');
   await through('任务 1 完成'); expect(intro()).toBeNull();
 }, 180_000);
 

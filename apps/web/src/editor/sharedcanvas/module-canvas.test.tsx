@@ -74,6 +74,7 @@ it('外面：四个模块一种样子，写着名字、有几样，一排里面�
   // 一样一个图标，停上去是它的名字；四张卡都不带模块自己的颜色，那句说明也不写在卡上。
   expect(cards.map(card => [...card.querySelectorAll('.canvas-folder-icons > span')].map(icon => icon.getAttribute('title')))).toEqual(cards.map(card => page.groups().find(group => group.module === card.dataset.module)!.nodeIds.map(names)));
   for (const card of cards) { expect(card.dataset.tone).toBeUndefined(); expect(card.textContent).not.toMatch(/备齐|带回来|存下答复|放不下/u); expect(card.querySelectorAll('.canvas-port-label small')).toHaveLength(0); }
+  // 答复的回线从下口返回，压缩的回线从上口返回。各自与向右的执行线分开。
   expect(['context', 'tools', 'answer', 'compaction'].map(kind => page.ports(`module-${kind}`))).toMatchInlineSnapshot(`
     [
       [
@@ -88,13 +89,13 @@ it('外面：四个模块一种样子，写着名字、有几样，一排里面�
       [
         "进入",
         "原始响应",
-        "再转一圈",
         "办完",
+        "再转一圈",
       ],
       [
         "进入",
-        "没超过",
         "压缩完",
+        "没超过",
       ],
     ]
   `);

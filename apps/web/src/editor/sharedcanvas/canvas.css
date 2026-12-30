@@ -447,6 +447,13 @@
 .canvas-folder { position:relative; display:block; box-sizing:border-box; border:1.5px solid var(--group); border-radius:14px; background:var(--group-soft); box-shadow:0 7px 0 -2px var(--group-soft),0 7px 0 -.5px var(--group-line),0 14px 0 -5px var(--group-soft),0 14px 0 -3.5px var(--group-line),0 20px 22px -8px rgb(17 24 39 / 24%); }
 .canvas-folder-title { box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:12px 12px 0 0; background:var(--group); color:var(--ink-on-accent); }
 .canvas-folder-title .ui-icon { flex:none; opacity:.85; }
+/* 小比例总览仍然突出每步的名字，不动卡片外形和端口。 */
+.canvas-surface[data-overview=true] .canvas-node .component-heading { gap:5px; padding-inline:10px; }
+.canvas-surface[data-overview=true] .canvas-node .component-icon-tile { width:32px; height:32px; }
+.canvas-surface[data-overview=true] .canvas-node .component-heading strong { font-size:28px; line-height:1.3; }
+.canvas-surface[data-overview=true] .canvas-node .component-heading-text { gap:1px; }
+.canvas-surface[data-overview=true] .canvas-folder-title strong { font-size:28px; }
+.canvas-surface[data-overview=true] .canvas-start-badge { top:-37px; font-size:20px; }
 .canvas-folder-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:22px; font-weight:650; line-height:1.3; }
 .canvas-folder-title span { flex:none; margin-left:auto; padding:1px 9px; border-radius:999px; background:color-mix(in srgb,var(--ink-on-accent) 18%,transparent); font-size:15px; line-height:1.5; white-space:nowrap; }
 .canvas-folder-icons { box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:6px 14px 0; }

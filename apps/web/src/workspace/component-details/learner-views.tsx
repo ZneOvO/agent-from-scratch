@@ -4,7 +4,7 @@ import type { CanvasEndpoint } from '@agent-learning/contracts';
 import { MODULES, moduleOfCard, modulePort } from '../../../../../packages/levels/src/modules';
 import { moduleHolding, moduleWires } from '../../../../../packages/levels/src/module-wires';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
-import { portName } from '../../editor/sharedcanvas/visual-model';
+import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
 import { selfWires, selfWireText } from '../../levels/guide/self-wire';
 import { cardNamer } from '../../levels/session/card-names';
 import { Reasoning } from '../../components/Reasoning';
@@ -48,15 +48,31 @@ export function WireList({ document, nodeId, onRemove, disabled }: { document: C
   </ul>;
 }
 
-export function MessageList({ messages, empty = '还没有消息。' }: { messages: unknown; empty?: string }) {
+/** 只在发给模型的消息里标来源。转圈时，最后一封来信后面还可能有工具请求和结果。 */
+function letterOrigin(message: Loose, index: number, current: number): string | null {
+  if (current < 0) return null;
+  if (index > current) {
+    if (message.role === 'tool') return '本轮新增 · 工具结果';
+    if (message.role === 'assistant' && Array.isArray(message.tool_calls) && message.tool_calls.length) return '本轮新增 · 原始响应';
+    return null;
+  }
+  if (index === current) return '本次来信';
+  if (message.role === 'system') return '工牌';
+  if (message.role === 'user') return '历史消息 · 来信';
+  if (message.role === 'assistant' && !(Array.isArray(message.tool_calls) && message.tool_calls.length)) return '历史消息 · 回信';
+  return null;
+}
+export function MessageList({ messages, empty = '还没有消息。', sent = false }: { messages: unknown; empty?: string; sent?: boolean }) {
   const list = Array.isArray(messages) ? messages.map(object) : [];
   if (!list.length) return <p>{empty}</p>;
-  return <ol className="detail-messages">{list.map((message, index) => <MessageItem key={index} message={message} />)}</ol>;
+  const current = sent ? list.findLastIndex(message => message.role === 'user') : -1;
+  return <ol className="detail-messages">{list.map((message, index) => <MessageItem key={index} message={message} origin={letterOrigin(message, index, current)} />)}</ol>;
 }
-function MessageItem({ message }: { message: Loose }) {
+function MessageItem({ message, origin }: { message: Loose; origin: string | null }) {
   const role = text(message.role), calls = Array.isArray(message.tool_calls) ? message.tool_calls.map(object) : [];
   return <li data-role={role}>
     <span className="detail-role">{roleNames[role] ?? role}</span>
+    {origin && <span className="detail-origin">{origin}</span>}
     <Reasoning text={text(message.reasoning_content) || text(message.reasoning)} />
     {role === 'tool' ? <ToolMessage message={message} /> : text(message.content) ? <StructuredValue value={text(message.content)} /> : !calls.length && <p className="detail-muted">（没有文字）</p>}
     {calls.map((call, index) => <p key={index} className="detail-tool-request">请求工具 {text(object(call.function).name)}：{argumentsText(object(call.function).arguments)}</p>)}
@@ -64,6 +80,19 @@ function MessageItem({ message }: { message: Loose }) {
 }
 function argumentsText(value: unknown) {
   try { const parsed = object(JSON.parse(text(value))); return text(parsed.url) || JSON.stringify(parsed); } catch { return text(value); }
+}
+
+/** 判断组件没有数据输出。按本次实际走的执行出口，沿运行时的连线找下一张卡。 */
+export function BranchChoice({ graph, nodeId, exit, inputs }: { graph: CanvasDocument['graph']; nodeId: string; exit: string; inputs: unknown }) {
+  const edge = graph.edges.find(line => line.kind === 'control' && line.from.nodeId === nodeId && line.from.port === exit);
+  const next = graph.nodes.find(node => node.id === edge?.to.nodeId);
+  const message = object(object(object(inputs).toolRequests).message);
+  return <section className="detail-conversation">
+    <h3>这次走哪条线</h3>
+    <p className="detail-notice"><strong>{portName('branch.tools', exit)}{next && ` → ${componentTitle(next.kind)}`}</strong></p>
+    <h3>收到的模型回复</h3>
+    {message.role ? <MessageList messages={[message]} /> : <PortValues kind="branch.tools" values={inputs} empty="没有收到内容。" />}
+  </section>;
 }
 
 /** 正文折起来时大约留这么多字，在段落中间不断开。 */
@@ -146,7 +175,7 @@ export function Conversation({ call }: { call: DetailActivation['modelCalls'][nu
   const cut = response.completion === 'incomplete' || response.finishReason === 'length';
   return <section className="detail-conversation">
     <h3>发给模型的消息</h3>
-    <MessageList messages={object(call.request).messages} />
+    <MessageList messages={object(call.request).messages} sent />
     <SentTools tools={object(call.request).tools} />
     <h3>模型的回复</h3>
     <MessageList messages={[reply]} empty="这次没有收到回复。" />

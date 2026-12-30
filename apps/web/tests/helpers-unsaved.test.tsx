@@ -60,8 +60,8 @@ const help = () => waitFor(() => { const button = screen.getByRole('button', { n
 
 it('“同时几个”改了不当场存：旁边写着还没保存，点“保存”才进方案、才打勾；点“不改了”就回到存着的', async () => {
   const { stored } = await open(3, { concurrency: 1, helpers: [READER] }); expect(screen.queryByText(UNSAVED)).toBeNull(); expect(screen.queryByRole('button', { name: '不改了' })).toBeNull();
-  type(count(), '3'); expect(screen.getByText(UNSAVED)).toBeTruthy(); expect((await stored()).concurrency).toBe(1); expect(step('把“同时几个”改成 3')).toBe('now');
-  await press('不改了'); expect(count().value).toBe('1'); expect(screen.queryByText(UNSAVED)).toBeNull();
+  type(count(), '3'); expect(screen.getByText(UNSAVED)).toBeTruthy(); expect(document.querySelector('.session-status')?.textContent).toContain('帮手设置还没保存'); expect((await stored()).concurrency).toBe(1); expect(step('把“同时几个”改成 3')).toBe('now');
+  await press('不改了'); expect(count().value).toBe('1'); expect(screen.queryByText(UNSAVED)).toBeNull(); expect(document.querySelector('.session-status')?.textContent).toContain('方案已保存');
   type(count(), '3'); await press('保存'); await waitFor(async () => expect((await stored()).concurrency).toBe(3)); expect(screen.getByText('存好了。')).toBeTruthy(); expect(screen.queryByText(UNSAVED)).toBeNull(); expect(step('把“同时几个”改成 3')).toBe('done');
 }, 60_000);
 

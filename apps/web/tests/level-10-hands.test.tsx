@@ -105,7 +105,7 @@ describe('第十关任务 1 的“对照”：她手里的东西', () => {
     expect(dialog.textContent).toContain('21,102 token，放不下（最多 20,000）'); expect(dialog.textContent).toContain('1,984 token');
     // 先露五条，标黄两条；点开看全。猫晒太阳那条也在里头。
     const first = left.querySelector('details')!; expect(first.open).toBe(true); expect([...left.querySelectorAll('details')].map(item => item.open)).toEqual([true, false, false]);
-    expect(first.querySelectorAll('li')).toHaveLength(5); expect(first.querySelectorAll('mark')).toHaveLength(2); expect(first.textContent).toContain('花猫天天蹲在登记台上晒太阳'); expect(first.textContent).toContain('标黄的是算进那三件事的，一共 22 条');
+    expect(first.querySelectorAll('li')).toHaveLength(5); expect(first.querySelectorAll('mark')).toHaveLength(2); expect(first.textContent).toContain('花猫天天蹲在登记台上晒太阳'); expect(first.textContent).toContain('标黄的 22 条都提到这三件事中的一件'); expect(first.textContent).toContain('亲眼见到');
     fireEvent.click(within(first).getByRole('button', { name: `还有 ${size(MATOU) - 5} 条，看全` })); expect(first.querySelectorAll('li')).toHaveLength(size(MATOU)); expect(first.querySelectorAll('mark')).toHaveLength(22);
     fireEvent.click(within(first).getByRole('button', { name: '收起' })); expect(first.querySelectorAll('li')).toHaveLength(5);
     expect(right.querySelectorAll('li')).toHaveLength(9); expect(right.textContent).toContain('下雨天包裹受潮，9 次');

@@ -106,7 +106,8 @@
 .guide-steps { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
 .guide-steps li { display:flex; gap:10px; padding:6px 8px; border-radius:var(--radius-lg); transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease); color:var(--ink-muted); }
 .guide-steps li[data-section] { flex-wrap:wrap; }
-.guide-steps .guide-section { flex:1 0 100%; margin:4px 0 -4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
+.guide-part { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-weight:600; }
+.guide-part span { flex:none; font-size:12px; color:var(--accent-ink); }
 .guide-steps li > i { display:grid; place-items:center; flex:none; width:20px; height:20px; margin-top:1px; border:1.5px solid var(--line-strong); border-radius:50%; font-size:11px; font-style:normal; }
 .guide-steps li > div { flex:1; min-width:0; }
 .guide-steps strong { font-weight:400; }
@@ -167,6 +168,10 @@
 /* 运行结果里的回信：这是最值得看的东西，放最大。 */
 .letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }
 .letter-results p { margin:0; }
+.round-log { display:grid; gap:6px; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.round-log strong { color:var(--accent-ink); }
+.round-log ol { margin:0; padding-left:1.4em; line-height:1.65; }
+.round-log p { padding-top:6px; border-top:1px solid var(--line-soft); }
 .letter-asked { color:var(--ink-muted); font-size:12px; }
 /* 刚换上来的信，还没有回信：和引导里的来信一样是信纸。 */
 .letter-arrived { padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--warning); border-radius:var(--radius-md); background:var(--bg-subtle); font-size:14px; }

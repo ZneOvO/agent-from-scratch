@@ -11,7 +11,7 @@ import { moduleOfCard } from '../../../../../packages/levels/src/modules';
 import { moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { StructuredValue } from './StructuredValue';
-import { Conversation, diagnosticText, leftoverWireHint, nodeName, PassageToFind, ToolResults, WireList } from './learner-views';
+import { BranchChoice, Conversation, diagnosticText, leftoverWireHint, nodeName, PassageToFind, ToolResults, WireList } from './learner-views';
 
 afterEach(cleanup);
 function doc(nodes: [string, string][], edges: [string, string, string, string, string, ('data' | 'control')?][]): CanvasDocument {
@@ -54,6 +54,37 @@ it('“发给模型的消息”后面写一起发过去的工具：名字和说�
   // 排在几条消息后面、回复前面；它不是消息，气泡圈的那几条还是那几条。
   expect([...view.querySelector('section')!.children].map(part => part.className || part.textContent)).toEqual(['发给模型的消息', 'detail-messages', 'detail-sent-tools', '模型的回复', 'detail-messages']); expect(view.querySelectorAll('.detail-messages')[0]!.children).toHaveLength(2);
   expect(sent([]).textContent).not.toContain('工具定义');
+});
+
+it('对照两封信：在发给模型的消息里标清本次来信、历史问答和工牌，不把工具请求或这次回信标成历史', () => {
+  const sources = (...roles: string[]) => {
+    const messages = roles.map(role => ({ role, content: '内容' }));
+    const view = render(<Conversation call={{ request: { messages }, response: { message: { role: 'assistant', content: '这次的回答' } } } as never} />);
+    return [...view.container.querySelectorAll('.detail-messages li')].map(row => row.querySelector('.detail-origin')?.textContent ?? null);
+  };
+  expect(sources('user')).toEqual(['本次来信', null]);
+  expect(sources('system', 'user', 'assistant', 'user')).toEqual(['工牌', '历史消息 · 来信', '历史消息 · 回信', '本次来信', null]);
+  expect(sources('system', 'user', 'assistant', 'tool')).toEqual(['工牌', '本次来信', null, '本轮新增 · 工具结果', null]);
+  const messages = [{ role: 'user', content: '来信' }, { role: 'assistant', tool_calls: [{ function: { name: 'read_webpage' } }] }, { role: 'tool', content: '原文' }];
+  const ui = render(<Conversation call={{ request: { messages }, response: { message: { role: 'assistant', content: '答复' } } } as never} />);
+  expect([...ui.container.querySelectorAll('.detail-origin')].map(item => item.textContent)).toEqual(['本次来信', '本轮新增 · 原始响应', '本轮新增 · 工具结果']);
+});
+
+it('判断组件按那次的执行出口和原来的线解释去向，展示请求或回信', () => {
+  const { graph } = doc([['branch', 'branch.tools'], ['fetch', 'tools.execute'], ['end', 'output']], [
+    ['ask', 'branch', 'true', 'fetch', 'enter', 'control'], ['reply', 'branch', 'false', 'end', 'enter', 'control'],
+  ]);
+  const show = (exit: string, message: object) => <BranchChoice graph={graph} nodeId="branch" exit={exit} inputs={{ toolRequests: { message: { role: 'assistant', ...message } } }} />;
+  const view = render(show('true', { tool_calls: [{ function: { name: 'read_webpage' } }] }));
+  expect(view.container.textContent).toContain('有请求 → Tool Use');
+  expect(view.container.textContent).toContain('请求工具 read_webpage');
+  view.rerender(show('false', { content: '平信最重 20 克' }));
+  expect(view.container.textContent).toContain('无请求 → 实际输出');
+  expect(view.container.textContent).toContain('平信最重 20 克');
+  expect(view.container.textContent).not.toContain('read_webpage');
+  graph.edges = [];
+  view.rerender(show('false', { content: '回答' }));
+  expect(view.container.textContent).not.toContain('实际输出');
 });
 
 it('names the line left over from level one once the messages input is used', () => {
@@ -130,5 +161,5 @@ it('在设置里断开，和在画布上删那根线，结果一模一样：第�
 });
 it('第四关的信连着格式一起数，说清哪些是格式；别的长文字照旧只说几个字', () => {
   const { text, format } = LOOP_LETTERS.moving, line = (value: string) => { cleanup(); return render(<StructuredValue value={value} />).container.querySelector('.detail-long p')!.textContent; };
-  expect(line(text)).toBe(`共 ${text.length} 个字：前面 ${format.length} 个字是给程序看的格式，客人自己写的在后面`); expect(line('长'.repeat(400))).toBe('共 400 个字');
+  expect(line(text)).toBe(`共 ${text.length} 个字：前面 ${format.length} 个字是查阅要求和资料卡格式，客人自己写的在后面`); expect(line('长'.repeat(400))).toBe('共 400 个字');
 });

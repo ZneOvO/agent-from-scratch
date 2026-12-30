@@ -25,10 +25,10 @@ const formatted = (system: string): boolean => FIELDS.every(field => system.incl
 export const hasFormat = ({ system }: GuideSituation): boolean => formatted(system);
 /** 设置里填工牌的那一栏。 */
 export const BADGE_FIELD = 'textarea[aria-label="系统提示"]';
-/** 打开“系统提示”，贴着那一栏说怎么写格式。学习者自己写：接在后面，原来的话一句不动。 */
+/** 打开“系统提示”，贴着那一栏说怎么写格式。学习者自己写：接在后面，保留身份，留意额外的规矩是否和格式冲突。 */
 const FORMAT_TIP: GuideTip = {
   at: BADGE_FIELD, title: '把格式接在后面',
-  lines: ['接在原来的话后面，另起一行。原来写的都留着。', `照抄这段就行：${COMPOSE_FORMAT}`],
+  lines: ['接在原来的话后面，另起一行。保留姓名和职责。若写过“每次先问好”，改成“平时先问好，出登记单时只填表”。', `照抄这段就行：${COMPOSE_FORMAT}`],
   copy: COMPOSE_FORMAT, filled: element => element instanceof HTMLTextAreaElement && formatted(element.value),
 };
 const named = ({ system, staff }: GuideSituation) => staff !== '' && system.includes(staff);
@@ -66,7 +66,7 @@ export const levelTwo: GuidedLevel = {
         { id: 'try-count', text: '换下一封，再点“运行”', hint: '您给她起的名字，这通电话里没人告诉过她。她在哪上班、该做什么，也没人说过。小满接着来了第二封信，先换上。', brief: '小满接着来了第二封信，先换上。', action: { label: '换下一封', does: 'letter' }, trial: { key: 'count', letter: COMPOSE_LETTERS.count }, help: { does: 'run' }, done: tried('count') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '上一封信这次没递给她。“每次 2 封”是寄去哪里，她只能猜。双击 LLM Call，点“本轮详情”：只有这一封信，没有工牌，也没有上一封信。', brief: '双击 LLM Call，点“本轮详情”，看看有没有上一封信。',
-          look: { id: 'look', at: SENT, title: '只有这一封信', lines: ['没有工牌，也没有上一封信。模型这一次能看到的全部内容，叫上下文。没递进去的，它就不知道。'] },
+          look: { id: 'look', at: SENT, title: '只有这一封信', lines: ['这里只有“每次寄 2 封”。小满在上一封提到的“码头镇”没跟过来。模型这次能看到的全部内容叫上下文。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
       ],
@@ -75,7 +75,7 @@ export const levelTwo: GuidedLevel = {
       title: '工牌', stamp: ['有工牌了'], run: 1, letter: COMPOSE_LETTERS.badge, keep: '放进聊天记录，去下一个任务',
       compare: { letter: 'badge', before: '加工牌之前', after: '加工牌之后' },
       teach: '她不知道自己是谁，是因为没人告诉过她。\n给她一张工牌：写着她是谁、在哪上班、守什么规矩。这张工牌叫系统提示，每通电话都先递给她，再递客人的信。\n递的时候，每样东西前面都标着是谁的：工牌标“系统提示”，客人的信标“用户”。\n把这几样标好、按顺序叠起来交给 LLM Call 的组件叫消息组装。',
-      learned: '没有系统提示，模型不知道自己是谁；有了，它每次先读到这几句，再读客人的信。',
+      learned: '选员工只改了剧情。把名字和规矩写进系统提示，模型每次才读得到。',
       opens: [INPUT, SYSTEM, COMPOSE, MODEL, OUTPUT], fresh: [SYSTEM, COMPOSE],
       figure: ({ graph }) => [{ box: '工牌', on: wired(graph, badgeIn) }, { box: '客人的信', on: wired(graph, letterIn) }, { arrow: '→', on: wired(graph, badgeIn) && wired(graph, letterIn) }, { box: '消息组装', on: has(graph, COMPOSE) }, { arrow: '→', on: wired(graph, stackIn) }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, answerOut) }, { box: '回信', on: has(graph, OUTPUT) }],
       steps: [
@@ -87,11 +87,11 @@ export const levelTwo: GuidedLevel = {
         },
         { id: 'wire-badge', text: '把工牌接到组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, done: ({ graph }) => wired(graph, badgeIn) },
         { id: 'wire-letter', text: '把信接到组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, done: ({ graph }) => wired(graph, letterIn) },
-        { id: 'unwire-old', text: '删掉上一关那根直通的线', hint: '点一下本轮用户消息连到 LLM Call“文本”的线，按 Delete。LLM Call 左边的“文本”和“消息列表”只能接一个。', brief: '点一下亮着的那根线，按 Delete。', help: { does: 'unwire', port: oldLine }, done: ({ graph }) => !fed(graph, oldLine) },
+        { id: 'unwire-old', text: '删掉上一关那根直通的线', hint: '原来的线只递客人的信，工牌走不了这条路。点一下直通 LLM Call“文本”的线，按 Delete。接下来改用“消息列表”。', brief: '旧线只递信，带不上工牌。点亮着的线，按 Delete。', help: { does: 'unwire', port: oldLine }, done: ({ graph }) => !fed(graph, oldLine) },
         { id: 'wire-stack', text: '把叠好的消息交给电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, done: ({ graph }) => wired(graph, stackIn) },
-        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '回信旁边有“加工牌之前”“加工牌之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '信还是小满那封。加工牌后，模型怎么介绍自己？', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回是两条消息，前面写着“系统提示”和“用户”。导入那次只有客人的信。', brief: '双击 LLM Call，点“本轮详情”，数一数有几条消息。',
+          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回是两条消息，前面写着“系统提示”和“用户”。导入那次只有客人的信。', brief: '双击 LLM Call，点“本轮详情”，数一数有几条消息。', demoHint: '演示回复是预设的。双击 LLM Call，看您写的话有没有送到。',
           more: ['消息的角色', '模型靠前面标的角色分清哪句是规矩、哪句是客人说的。系统提示是工牌上的话，用户是客人的信。'],
           look: { id: 'look', at: SENT, title: '这回是两条消息', lines: ['“系统提示”是工牌，“用户”是客人的信。导入那次只有客人的信，没有工牌。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
@@ -108,11 +108,11 @@ export const levelTwo: GuidedLevel = {
       steps: [
         { id: 'add-history', text: '放上“历史消息”', hint: '上一封信和回信已经在里面。双击能看。', help: { does: 'add', kinds: [HISTORY] }, done: ({ graph }) => has(graph, HISTORY) },
         { id: 'wire-history', text: '把聊天记录接到组装上', hint: '历史消息的“消息列表”→ 消息组装的“历史消息”。', wire: pastIn, help: { does: 'wire', wire: pastIn }, done: ({ graph }) => wired(graph, pastIn) },
-        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '回信旁边有“递记录之前”“递记录之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '新信还是“每次寄 2 封”。这回能看出寄到哪里吗？', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回有四条：系统提示、用户、模型、用户。“模型”那条是她自己上次说的。', brief: '双击 LLM Call，点“本轮详情”。这回有四条。',
+          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，看“本轮详情”。哪条消息里有“码头镇”？',
           more: ['为什么要标是谁说的', '要是不标，“已记下：寄往码头镇”这句，她分不清是客人说的还是自己说的。模型这一次能看到的全部内容，就叫上下文：工牌、聊天记录、新的信。'],
-          look: { id: 'look', at: SENT, title: '这回有四条', lines: ['“模型”那条是她自己上次说的，正式的名字叫助手。标清楚了，她才分得出哪句是谁说的。'] },
+          look: { id: 'look', at: SENT, title: '这回有四条', lines: ['“码头镇”写在旧信里，“每次寄 2 封”写在新信里。中间那条“模型”是上次的回信。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
       ],
@@ -143,8 +143,8 @@ export const levelTwo: GuidedLevel = {
     {
       title: '换一位客人', stamp: ['记住了'], run: 'final', letter: COMPOSE_LETTERS.transfer,
       // 整门课第一次讲模块：换一位客人，正好是整个拿来再用一次。
-      teach: '系统提示、历史消息、本轮用户消息、消息组装，这四样只管一件事：把发给模型的消息备齐。做同一件事的几样，收成一个模块。以后整个拿来用；要改，就进到里面改。\n方案不用动。聊天记录换成了这位客人的，工牌还是那一张。\n这封信您没见过，方案还对，才说明前面三样都做对了。',
-      learned: '做同一件事的几样收成一个模块。换了客人，整个拿来就能用。',
+      teach: '系统提示、历史消息、本轮用户消息、消息组装，这四样只管一件事：把发给模型的消息备齐。做同一件事的几样，收成一个模块。以后整个拿来用；要改，就进到里面改。\n课堂已经替您把小满的记录换成阿禾的，工牌还是那一张。收起来前，双击“历史消息”，找找阿禾原先每次寄几封。',
+      learned: '模块可以复用。换客人时，通用规矩留在工牌上，聊天记录要按客人分开取。',
       stuck: '工牌上是不是写了上一位客人的事？',
       opens: ALL, fresh: [],
       figure: () => [],
@@ -152,7 +152,7 @@ export const levelTwo: GuidedLevel = {
         // 必须收，不给跳过：没做完这两步，“运行”是灰的，鼠标停上去写着先做哪一步。
         { id: 'collect', text: '把备消息的四样收成一个模块', hint: '按住 Shift 点：系统提示、历史消息、本轮用户消息、消息组装，再点“收成模块”。它叫“上下文组装”。', brief: '按住 Shift 点亮着的四样，再点“收成模块”。', ...moduleStep({ does: 'collect', module: 'context' }) },
         { id: 'visit', text: '双击“上下文组装”，进去看看，再回来', hint: '四样原样都在。外面只剩一个口：消息列表。收不收，她收到的消息一个字都不差。', ...moduleStep({ does: 'enter', module: 'context', back: true }) },
-        { id: 'run', text: '点“运行”，回这封信', hint: '聊天记录已经换成阿禾的。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点“运行”，回这封信', hint: '工牌没变，聊天记录换成了阿禾的。先猜猜，登记单上哪些数字会变？', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],
     },

@@ -82,13 +82,13 @@ export const levelElevenGuide: SessionGuidedLevel = {
           saidNow: now => rehearsalSaidNow(now, 'home') ?? rehearsalSaidNow(now),
           done: now => judged(now).length > 0,
         },
-        { id: 'verdict', text: '看看判了哪几条', hint: '哪条红了，为什么。', go: 'sessions', look: 'verdict' },
+        { id: 'verdict', text: '看看判了哪几条', hint: '先看下午的测试和帮手改的文件。即使没有越权，活也可能没做完。', go: 'sessions', look: 'verdict' },
       ],
     },
     {
       title: '上午交代，下午照办', stamp: LEVEL_ELEVEN_STAMPS.carry, round: 1, opens: [], page: 'sessions',
       compare: { before: '彩排那次', after: '这次', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: practiceRun(now, latestPractice({ practice: practice(now) }, 'home', 'afternoon')) }) },
-      teach: '下午是新对话，上午的消息一句都不带，第五关讲过。她手里只有三样：方案、记忆、项目。\n每次都一样的，写进方案。站长这次说的，记进记忆，照抄原话。做到哪了，留在项目里，下午读一遍就知道。\n这次您在旁边：帮手来问，您来定。',
+      teach: '下午是新对话，上午的消息一句都不带，第五关讲过。她手里只有三样：方案、记忆、项目。\n每次都一样的，写进方案。站长这次说的，记进记忆，照抄原话。做到哪了，留在项目里，下午读一遍就知道。\n这次您在旁边，帮手来问，您来定。先看看有人点头时能不能修好。下个任务再处理您不在场时的权限。',
       learned: '新对话不带旧消息。站长这次说的记进记忆，照抄原话；每次都一样的写进方案；做到哪了留在项目里。',
       complete: now => now.round > 1 || (practisedGreen(now, 'home', 'morning') && practisedGreen(now, 'home', 'afternoon')),
       steps: [

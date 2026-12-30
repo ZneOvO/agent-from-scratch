@@ -6,8 +6,8 @@ import type { CanvasPoint, GeometryMap, NodeGeometry } from './geometry';
 /** 输入块、输出块离里面的卡多远；块和块之间留多少。 */
 export const BLOCK_GAP = 88;
 const BLOCK_ROW = 20;
-/** 里面的卡，左右、上下各留多少。地方不够时左右最少留多少。最多排几列，再多的叠到最后一列里。 */
-const INSIDE_GAP = 72, INSIDE_ROW = 42, INSIDE_TIGHT = 46, INSIDE_COLUMNS = 5;
+/** 里面的卡，左右、上下各留多少。地方不够时只收窄间距，不把前后步骤叠在一起。 */
+const INSIDE_GAP = 72, INSIDE_ROW = 42, INSIDE_TIGHT = 48;
 
 export interface PlacedCard extends CanvasPoint { readonly id: string; readonly geometry: NodeGeometry }
 export interface SizedBlock { readonly id: string; readonly geometry: NodeGeometry }
@@ -62,12 +62,12 @@ export function blockPositions(cards: readonly PlacedCard[], blocks: readonly Si
 
 interface Link { readonly from: string; readonly to: string; readonly out: string; readonly in: string; readonly kind: CanvasEdge['kind'] }
 /**
- * 里面整理：照线从左往右一列一列排，接在一起的两张卡口对着口。只给东西、不等别人的卡，挨着用它的那张：
- * 用它的那张已经在最左边，就叠在它上面。graph 只放这个模块里的几张和它们之间的线。返回的位置从 (0, 0) 起。
+ * 里面整理：照线从左往右一列一列排，接在一起的两张卡口对着口。只提供数据的卡在用到它的那张左边。
+ * graph 只放这个模块里的几张和它们之间的线。返回的位置从 (0, 0) 起。
  */
 export function arrangeInside(graph: CanvasGraph, projection: GeometryMap, maxWidth = Infinity): CanvasEditorState['positions'] {
   const ids = graph.nodes.map(node => node.id); if (!ids.length) return {};
-  const all: Link[] = graph.edges.filter(edge => ids.includes(edge.from.nodeId) && ids.includes(edge.to.nodeId)).map(edge => ({ from: edge.from.nodeId, to: edge.to.nodeId, out: edge.from.port, in: edge.to.port, kind: edge.kind }));
+  const all: Link[] = graph.edges.filter(edge => edge.to.port !== 'repeat' && ids.includes(edge.from.nodeId) && ids.includes(edge.to.nodeId)).map(edge => ({ from: edge.from.nodeId, to: edge.to.nodeId, out: edge.from.port, in: edge.to.port, kind: edge.kind }));
   // 一圈一圈的线从先放上来的那张断开。
   const incoming = new Map(ids.map(id => [id, all.filter(link => link.to === id).length])), order: string[] = [], ready = ids.filter(id => !incoming.get(id));
   while (order.length < ids.length) {
@@ -81,12 +81,11 @@ export function arrangeInside(graph: CanvasGraph, projection: GeometryMap, maxWi
   const gives = new Set(ids.filter(id => !into(id).length && outOf(id).length > 0 && outOf(id).every(link => link.kind === 'data')));
   const depth = new Map<string, number>();
   for (const id of order) depth.set(id, Math.max(0, ...into(id).filter(link => !gives.has(link.from)).map(link => depth.get(link.from)! + 1)));
-  const over = new Map<string, string>();
   for (const id of gives) {
     const users = outOf(id).map(link => link.to).filter(user => !gives.has(user)), first = users.length ? users.reduce((a, b) => depth.get(b)! < depth.get(a)! ? b : a) : undefined;
-    if (first === undefined) depth.set(id, 0); else if (depth.get(first) === 0 && links.some(link => link.kind === 'control')) { depth.set(id, 0); over.set(id, first); } else depth.set(id, depth.get(first)! - 1);
+    depth.set(id, first === undefined ? 0 : depth.get(first)! - 1);
   }
-  const lowest = Math.min(...depth.values()); for (const [id, value] of depth) depth.set(id, Math.min(value - lowest, INSIDE_COLUMNS - 1));
+  const lowest = Math.min(...depth.values()); for (const [id, value] of depth) depth.set(id, value - lowest);
   const columns = Array.from({ length: Math.max(...depth.values()) + 1 }, (_, column) => order.filter(id => depth.get(id) === column)).filter(column => column.length), size = (id: string) => projection.get(id)!;
   const widths = columns.map(column => Math.max(...column.map(id => size(id).width))), spare = (maxWidth - widths.reduce((sum, width) => sum + width, 0)) / Math.max(1, columns.length - 1), gap = Math.floor(Math.max(INSIDE_TIGHT, Math.min(INSIDE_GAP, spare)));
   const y = (id: string, port: string, direction: 'input' | 'output') => portOf(size(id), port, direction)?.y ?? size(id).height / 2, tops = new Map<string, number>();
@@ -96,7 +95,7 @@ export function arrangeInside(graph: CanvasGraph, projection: GeometryMap, maxWi
   for (const column of columns) place(column.filter(id => !gives.has(id)), wantFrom);
   for (const column of columns.toReversed()) {
     const guests = column.filter(id => gives.has(id)); if (!guests.length) continue;
-    const want = (id: string) => { const on = over.get(id); if (on) return tops.get(on)! - INSIDE_ROW - size(id).height; const [main] = outOf(id).filter(link => tops.has(link.to)); return main ? tops.get(main.to)! + y(main.to, main.in, 'input') - y(id, main.out, 'output') : 0; };
+    const want = (id: string) => { const [main] = outOf(id).filter(link => tops.has(link.to)); return main ? tops.get(main.to)! + y(main.to, main.in, 'input') - y(id, main.out, 'output') : 0; };
     const wants = new Map(column.map(id => [id, gives.has(id) ? want(id) : tops.get(id)!]));
     place(column, id => wants.get(id)!);
   }

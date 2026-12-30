@@ -1,8 +1,14 @@
 import { expect, it } from 'vitest';
 import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
-import { moduleGeometry, nodeGeometry, nodePortAnchor, portTargetSize } from './geometry';
+import { moduleGeometry, nodeGeometry, nodePortAnchor, portTargetSize, projectNodes } from './geometry';
 import { referenceDocument } from './harness/interaction-fixtures';
-import { projectNodes } from './geometry';
+
+it('小于 50% 只缩放全图，不再撑高卡片或扩大端口盖住相邻的线', () => {
+  for (const component of TEACHING_COMPONENTS) {
+    expect(nodeGeometry(component.ports, component.title, 0.2, component.kind)).toEqual(nodeGeometry(component.ports, component.title, 0.5, component.kind));
+  }
+  expect(portTargetSize(0.2)).toBe(portTargetSize(0.5));
+});
 
 it('each projected port lies on the body boundary with a separate 24 screen pixel target', () => {
   for (const zoom of [0.5, 0.65, 0.8, 1, 1.25, 1.5]) for (const component of TEACHING_COMPONENTS) {

@@ -58,7 +58,7 @@ export function useDemoDoor({ demo, api, bridge, levelName, leave = href => { lo
   return { entry, dialog: <Door title="把演示里搭好的带走吗？" close="继续看演示" onClose={close} actions={<><button type="button" className="primary" onClick={() => answer(true)}>带走</button><button type="button" onClick={() => answer(false)}>不带，直接退出</button></>}>
     <ul>{Object.entries(asking.carry.levels).map(([id, level]) => <li key={id}><strong>{levelName(id)}</strong><span>{built(level)}</span></li>)}
       {staff && <li><strong>员工</strong><span><StaffName choice={staff} /></span></li>}</ul>
-    <p>成绩和运行记录不带走。回去以后填上自己的 key，运行一次，通过就算通关。</p>
+    <p>成绩和运行记录不带走。回去以后用自己的 key 连接模型，跟着引导接着做。通过最后一个任务就算通关。</p>
   </Door> };
 }
 
@@ -80,7 +80,7 @@ export function useCarryIn(options: CarryInOptions): { receive(workspaceId: stri
     for (const { levelId, carried } of arrivals) await options.store.save(workspaceId, levelId, carriedDraft(carried, levelId, await options.store.load(workspaceId, levelId)));
     const hired = createStaffStore(DEMO_STORAGE.staff).get(); if (hired && !options.staff.get()) options.staff.set(hired);
     dropCarry(arrivals.map(item => item.levelId)); options.changed();
-    setNotice('演示里搭好的已经放进来了。重新接上电话线，运行一次，通过就算通关。');
+    setNotice('演示里搭好的已经放进来了。用自己的 key 连接模型，跟着右边的引导接着做。');
   };
   /** `asked` 表示是从课程目录里点的；不然只收退出时说了“带走”的。 */
   const receive = async (workspaceId: string, asked = false) => {

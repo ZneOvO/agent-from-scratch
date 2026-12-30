@@ -67,7 +67,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   const api = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { requests.push(`${init?.method ?? 'GET'} ${String(input)}`); return original(input, init); });
 
   // 退出演示直接回到闯关页，带走的方案在那里接收。
-  expect(notice()).toContain('回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。'); expect(notice()).toContain('成绩不算数。'); expect(notice()).not.toContain('按字数模拟');
+  expect(notice()).toContain('回复是预设好的，不调用真实模型。自己加的要求可能不起作用，换了题目也可能接不上。想试自己的问题，请退出演示，用自己的 key。'); expect(notice()).toContain('成绩不算数。'); expect(notice()).not.toContain('按字数模拟');
   const exits = screen.getAllByRole('link', { name: '退出演示' });
   expect(exits.length).toBe(2);
   for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/?learn');
@@ -84,7 +84,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   await step('把 LLM Call 放到画布上'); await help();
   await step('双击 LLM Call，打开设置'); await help();
   // key 那一格锁着，不让填，也不能导入凭据文件。
-  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
+  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(document.querySelector('.connection-message')?.textContent).not.toContain('填好 key'); expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
   // 存好就打一次招呼，回话是预设的。先打通，电话才响。
   await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('听得到，线路很清楚。您请说。'), { timeout: 20_000 }); expect(document.querySelector('.guide-rail')?.textContent).toContain('演示不调用真模型，这句回复是预设好的。');
   await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
@@ -118,7 +118,7 @@ it('opens the level named in the address, including level 5 without doing level 
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
   // 第五关起是同一条说明。
-  expect(notice()).toContain('您自己多写的要求，回复不会跟着变。'); expect(notice()).toContain('不想动手，就点“帮我做这一步”。');
+  expect(notice()).toContain('换了题目也可能接不上。'); expect(notice()).toContain('不想动手，就点“帮我做这一步”。');
   expect(screen.queryByRole('dialog')).toBeNull();
 }, 120_000);
 
@@ -214,7 +214,9 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
   const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '工具取回的资料' : REPLAY_FALLBACK_TEXT;
-  const draft = passedDraft(workspaceId, levelId); await store.save(workspaceId, levelId, draft);
+  const draft = passedDraft(workspaceId, levelId);
+  if (levelId === 'compose-messages') draft.history = [{ role: 'user', content: '小满寄到码头镇' }, { role: 'assistant', content: '知道了' }];
+  await store.save(workspaceId, levelId, draft);
   // 只在正式模式里能写。借演示的后端当现成的后端，页面按正式模式来渲染。
   localStorage.setItem(LEARNER_SELECTED_LEVEL, levelId); render(<WorkspaceApp services={{ ...runtime.services, demo: demoEntry(false, '/learn/') }} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
@@ -237,6 +239,15 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   await waitFor(() => expect(results()).toContain(answer), { timeout: 20_000 });
   await settle();
   expect(checks()).toBe(0); expect(flagged()).toBe(0); expect(document.body.textContent).not.toContain('没有送到');
+  if (levelId === 'compose-messages') {
+    expect(document.body.textContent).not.toContain('换了客人也没弄混');
+    expect(document.querySelector('.workbench-status')?.textContent).toContain('不核对');
+    await press('看模型收到了什么');
+    await waitFor(() => expect(document.querySelector('.detail-conversation')?.textContent).toContain(letter));
+    expect(document.querySelector('.detail-conversation')?.textContent).not.toContain('小满寄到码头镇');
+    expect((await saved()).history).toEqual(draft.history);
+    closeDetails();
+  }
 
   // 换回客人的信，再运行照常核对。
   await write(); fireEvent.click(screen.getByRole('button', { name: '换回客人的信' })); expect((await saved()).caseId).toBe(guest); close();
@@ -394,13 +405,15 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await waitFor(() => { const folded = () => pages().querySelector('.fetched-page-more[aria-expanded="false"]'); if (folded()) fireEvent.click(screen.getByRole('button', { name: '帮我做这一步' })); expect(folded()).toBeNull(); }, { timeout: 20_000, interval: 300 });
   const marked = await waitFor(() => { const found = pages().querySelector('mark')?.textContent; expect(found ?? '').toContain('《转寄单填写说明》'); expect(found).toContain('https://'); return found!; }, { timeout: 20_000 });
   await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('mark')).toBeNull(), { timeout: 20_000 }); fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
-  // 任务 1：第三关带来的两根执行线一直在；先接数据线，再接执行线，那两根自动换掉，不用先运行一次，也不再弹那张卡。
+  // 每加一张“更新”就插进原有的执行线。学过两种线了，不重复弹。
   expect(controlPort()).toBeTruthy();
-  // 一步里有好几根线的，一根按一次，直到换成下一步。
-  const each = async (text: string) => { await step(text); for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes(text); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); } };
-  await help('放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面'); await each('把新添的两样加进去'); await help('删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
-  await step('接执行线'); expect(screen.queryByRole('dialog', { name: '数据线和执行线' })).toBeNull(); expect(document.querySelector('.guide-rail')?.textContent).toContain('第三关接的那两根会自动换掉');
-  await each('接执行线'); await help('转回循环历史', '点“运行”，看她的回信');
+  await help('放上收件夹和第一张“更新”', '让第一张“更新”收到她的原话');
+  await step('让她说完就记'); expect(screen.queryByRole('dialog', { name: '数据线和执行线' })).toBeNull(); expect(document.querySelector('.guide-rail')?.textContent).toContain('直达 Tool Use 的执行线会自动换掉');
+  await help('让她说完就记', '记完请求，再去取资料', '在 Tool Use 旁再放一张', '让第二张“更新”收到资料', '取到资料就记下来', '记完资料，先照旧送到出口', '点“运行”，试试这条直线');
+  await step('看看记下了什么'); await waitFor(() => expect(document.querySelector('.round-log')?.textContent).toContain('模型调用了 1 次'), { timeout: 20_000 });
+  expect(document.querySelector('.before-after')).toBeNull(); await read('记下了，她读过了吗？');
+  await help('放上“是否有工具请求”', '让判断看她有没有工具请求', '记完她的话，先判断', '有请求才去取资料', '删掉资料直通出口的线', '把她的回信放到出口', '无请求才送出回信');
+  await help('放上“循环历史”', '先放进原来的消息', '让循环历史把消息递给她', '每次备好消息就叫她', '把刚才记下的内容接在后面', '记完资料，转回去再读', '点“运行”，看她的回信');
   // 和第三关没查资料那次并排比，下面照抄《寄信须知》里那一句。
   await waitFor(() => { const words = document.querySelector('.before-after')?.textContent; expect(words).toContain('第三关没查那次'); expect(words).toContain('100 克'); expect(words).toContain(MAILING_ANSWER); }, { timeout: 20_000 }); expect(document.querySelector('.compare-source')?.textContent).toContain('一封平信最重 20 克。');
   await help('看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');

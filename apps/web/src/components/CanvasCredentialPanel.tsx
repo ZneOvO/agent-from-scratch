@@ -162,7 +162,8 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const phase = working || state.busy ? '处理中' : props.rejected || greeting?.missed === 'credential' ? 'key 不对' : greeting?.missed ? '没打通' : state.phase === 'failed' ? '没连上' : !state.ready ? '未连接' : waiting ? '还没打招呼' : '已连接';
   const confirmed = joined && phase === '已连接', picked = serviceAt(fields.endpoint)?.provider ?? (fields.provider ? CUSTOM_SERVICE : '');
   // 还没存过时，这句话跟着表格走：选好服务，就该说下一步了。
-  const resting = greeting?.missed ? missedBefore[greeting.missed] : state.ready && greeting ? greeting.said ? ANSWERED : UNGREETED : isUnset(state.connection) && picked && state.phase === 'pending' ? '填好 key，点“保存并连接”。' : state.message;
+  const pendingHint = inDemo ? '演示里已填好，点“保存并连接”。' : isUnset(state.connection) && picked ? '填好 key，点“保存并连接”。' : state.message;
+  const resting = greeting?.missed ? missedBefore[greeting.missed] : state.ready && greeting ? greeting.said ? ANSWERED : UNGREETED : state.phase === 'pending' ? pendingHint : state.message;
   return <section ref={section} className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><button type="button" className="connection-help-link" onClick={() => { setMode('new'); tour.replay(); }}>逐栏介绍</button><span className="connection-phase" data-phase={phase}>{phase}</span></div>
     <fieldset disabled={busy} className="connection-fields">

@@ -223,7 +223,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
-    {demo?.active && <p className="app-notice demo-notice" role="status"><strong><Icon name="play" size={13} />这是演示</strong><span className="demo-notice-main">回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。</span><span className="demo-notice-more">不想动手，就点“帮我做这一步”。成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
+    {demo?.active && <p className="app-notice demo-notice" role="status"><strong><Icon name="play" size={13} />这是演示</strong><span className="demo-notice-main">回复是预设好的，不调用真实模型。自己加的要求可能不起作用，换了题目也可能接不上。想试自己的问题，请退出演示，用自己的 key。</span><span className="demo-notice-more">不想动手，就点“帮我做这一步”。成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
     {carry.notice}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
