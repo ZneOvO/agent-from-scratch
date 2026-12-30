@@ -54,15 +54,19 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
   if (passed.levelId !== definition.inherits.levelId || !passed.evaluationSnapshot.sessionSubmission) throw new Error('前一关还没有完整通过。');
   return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
 }
-/** 前一关的画布。没动过、没存过的，用第四关带过来的名字和模块，位置重新排。 */
-function canvasOf(previous: Draft | undefined): CanvasEditorState | null {
-  const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); if (canvas.success) return canvas.data;
+/** 重走这一关以前，画布摆成什么样，存在这个名字下面。后一关照通过的方案开，卡摆在哪要靠它：重走的这一份上还没有那几张。 */
+const CANVAS_BEFORE = 'canvasBeforeRestart';
+/** 前一关的画布：现在的和重走以前的，位置记得全的那一份；一样全就用现在的。只数 ids 里的，不写就全数。没动过、没存过的，用第四关带过来的名字和模块，位置重新排。 */
+function canvasOf(previous: Draft | undefined, ids?: readonly string[]): CanvasEditorState | null {
+  const placed = ({ positions }: CanvasEditorState) => ids ? ids.filter(id => positions[id]).length : Object.keys(positions).length;
+  const [canvas] = [SESSION_CANVAS_FIELD, CANVAS_BEFORE].flatMap(field => { const parsed = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[field]); return parsed.success ? [parsed.data] : []; }).sort((a, b) => placed(b) - placed(a));
+  if (canvas) return canvas;
   const four = previous && preservedCanvasFromSession(previous.editorState)?.editorState; return four ? { ...four, positions: {} } : null;
 }
 /** 前一关画布上摆的位置、改过的名字、收好的模块带过来，没收的替他收好。没有了的卡去掉；看到哪里、选中哪张不带。没有前一关的画布，位置打开时再排。 */
 function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): JsonObject {
-  const canvas = canvasOf(previous) ?? emptyCanvas().editorState, graph = foldSession(started);
-  const ids = graph.nodes.map(node => node.id), kept = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)));
+  const graph = foldSession(started), ids = graph.nodes.map(node => node.id), canvas = canvasOf(previous, ids) ?? emptyCanvas().editorState;
+  const kept = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)));
   return { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify({ ...canvas, viewport: { x: 0, y: 0, zoom: 1 }, selectedNodeIds: [], selectedEdgeIds: [], edgeCurves: {}, positions: kept(canvas.positions), displayNames: kept(canvas.displayNames), groups: gatherModules(graph, canvas.groups ?? []) })) as JsonObject };
 }
 /** 带进来时有哪几根线，存在这个名字下面。断了的，“帮我做这一步”照它接回去；第五关照第四关那张画布。 */
@@ -114,6 +118,17 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
   const previous = demo ? getSessionLevel(definition.inherits.levelId) : undefined; if (!previous) throw new Error('需要先完整通过前一关。');
   const start = await sessionLevelDraft(previous, stores, demo, staff);
   return draftFrom(definition, previous.reference(SolutionSpecSchema.parse(start.solution), lastRound(previous)), null, start);
+}
+/**
+ * 重走这一关的草稿。start 是第一次进来时的样子（sessionLevelDraft），before 是现在存着的：只从它那里拿模型连接，那不是成绩。同一个 LLM Call 接着用现在连的那家。
+ */
+export function restartedDraft(start: Draft, before: Draft | undefined): Draft {
+  if (!before) return start;
+  const using = (bindingId: string) => before.solution.bindings.find(binding => binding.kind === 'model' && binding.bindingId === bindingId);
+  const bindings = start.solution.bindings.map(binding => binding.kind === 'model' ? using(binding.bindingId) ?? binding : binding);
+  const { fieldValues } = start.editorState, connections = { ...fieldValues.canvasConnections as JsonObject | undefined, ...Object.fromEntries(Object.entries(before.editorState.fieldValues.canvasConnections as JsonObject | undefined ?? {}).filter(([id]) => using(id) && bindings.some(binding => binding.bindingId === id))) };
+  const canvas = canvasOf(before);
+  return { ...start, draftId: before.draftId, solution: { ...start.solution, bindings }, editorState: { ...start.editorState, fieldValues: { ...fieldValues, canvasConnections: connections, ...(canvas && Object.keys(canvas.positions).length ? { [CANVAS_BEFORE]: JSON.parse(JSON.stringify(canvas)) as JsonObject } : {}) } } };
 }
 /**
  * 旧接法存下的草稿：只给数据的组件排在执行线上。打开时拿下来，前后的执行线接上（关卡版本没变，草稿还是原来那份）。

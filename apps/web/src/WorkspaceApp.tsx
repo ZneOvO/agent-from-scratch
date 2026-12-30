@@ -6,6 +6,7 @@ import { CanvasWorkspaceStore } from './workspace/canvas-store';
 import { canvasApi } from './workspace/canvas-api';
 import type { PageBridge } from './workspace/page-bridge';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { VERSIONS } from '@agent-learning/contracts';
 import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry, ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
 import { SessionLevelHost } from './levels/session/SessionLevelHost';
@@ -28,6 +29,9 @@ import { DemoLink } from './demo/DemoLink';
 import { readCarry } from './demo/carry';
 import { useCarryIn, useDemoDoor } from './demo/door';
 import { useRedesignNotice } from './workspace/redesign-notice';
+import { useRestartLevel } from './workspace/restart-level';
+import { restartLosses, restartSessionLevel } from './levels/session/restart';
+import { forgetFirstTime } from './levels/first-time';
 import { courseLevels } from './levels/course-stamps';
 import { StaffProvider, createStaffStore, staffName } from './story';
 import type { MemoryStore } from './workspace/memory-store';
@@ -177,6 +181,20 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       setMessage(error instanceof ApiFailure && error.sessionCondition === 'restarted' ? '页面里的课程数据重新加载过了。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.expired ? '页面开得太久，模型连接已过期。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.code === 'NETWORK_ERROR' ? '课程数据没有读出来，请再试一次。你的画布和成绩都还在。' : messageOf(error));
     } finally { loading.current = false; setConnecting(false); }
   };
+  /** 正在换回开头的那一关：它的页面先撤下来，免得还没写完的又把旧的存回去；换好再重新打开。 */
+  const [restarting, setRestarting] = useState('');
+  const restartLevel = async (levelId: string) => {
+    const level = levels.find(item => item.id === levelId)!, page = getSessionPage(levelId), control = controls.get(levelId);
+    await Promise.all([...props.services.flushers ?? []].map(flush => flush())); await canvasStore.flush();
+    flushSync(() => setRestarting(levelId));
+    try {
+      if (page && control) {
+        const start = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active, staffName(staff));
+        await restartSessionLevel({ services: props.services, page, control, start: props.initializeDraft?.(level, start) ?? start, saved: draft => setSessionDrafts(previous => ({ ...previous, [levelId]: draft })) });
+      } else { const { workspaceId } = await canvasApi.workspace(); await canvasApi.restart(levelId); await canvasStore.startOver(workspaceId, levelId); }
+      forgetFirstTime(levelId, Boolean(demo?.active));
+    } finally { setRestarting(''); }
+  };
   const load = (create = false) => { const pending = initialize(create); initialization.current = pending; return pending; };
   useEffect(() => { void load(); }, []);
   // Canvas levels put their own controls into the top bar; other screens show the course title there.
@@ -198,7 +216,9 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     ? <DemoLink className="demo-link" to={demo.exit} title="回到你自己的学习进度">退出演示</DemoLink>
     : <DemoLink className="demo-link" to={demo.enter(selected?.id)} title="不用 API key，先在演示里走一遍。演示的成绩不算数。">看演示</DemoLink>;
   const carried = navigationOpen && demo && !demo.active ? readCarry() : null;
-  const levelEntry = <><TutorialEntry compact gate={tutorial} />{demoLink}</>;
+  const selectedPage = selected && getSessionPage(selected.id), selectedPassed = Boolean(selected && levelPassed(selected, levels.indexOf(selected)));
+  const restart = useRestartLevel({ demo: Boolean(demo?.active), locked: canvasLocked || sessionLocked || tutorial.optionalBlocked, restart: restartLevel, level: !selected || tutorial.required ? null : { id: selected.id, name: levelName(selected.id), passed: selectedPassed, canvas: !selectedPage, losses: selectedPage ? restartLosses(selectedPage, selectedPassed) : [] } });
+  const levelEntry = <><TutorialEntry compact gate={tutorial} />{restart.button}{demoLink}</>;
   return <DemoContext.Provider value={door.entry}><StaffProvider store={staff}><main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
@@ -235,14 +255,14 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     <div className={`workspace-content${selected && isCanvasLevel(selected.authoring.view.kind) ? ' graphical-workspace' : ''}`}>{upgrade && <section><h2>草稿版本需要迁移</h2><p>{upgrade.message}（{upgrade.version}）</p><button disabled={!props.migrations} onClick={() => { if (!props.migrations) return; void store.migrateDraftCopy(upgrade.draftId, props.migrations).then(result => { if (result.ok) setUpgrade(undefined); else setMessage(result.diagnostics.map(item => item.message).join('\n')); }); }}>创建当前版本副本</button>{!props.migrations && <p>当前发布没有注册此版本迁移；原稿保持不变。</p>}</section>}
     {sessionLocked && busyLevel && selected?.id !== busyLevel.id && <p className="session-readonly">第 {levels.indexOf(busyLevel) + 1} 关还有任务在运行，或者有结果没保存。它结束之前，这一关只能看，不能改。<button onClick={() => { void openLevel(busyLevel); }}>去看那个会话</button></p>}
     <fieldset className="legacy-session-lock" disabled={sessionLocked}>
-    {selected && sessionId && isCanvasLevel(selected.id) && <CanvasWorkbench key={canvasReload} barSlot={barSlot} tutorialEntry={levelEntry} tutorialBlocked={tutorial.required || tutorial.optionalBlocked} api={api} sessionId={sessionId} levelId={selected.id} {...(bridge ? { bridge } : {})} store={canvasStore} externalLocked={sessionLocked} interactionSuspended={tutorial.suspended} onTutorial={tutorial.openMore} onTutorialTransaction={setTutorialTransaction} onAvailable={(values, passed) => { setCanvasAvailable(values); setCanvasPassed(passed); if (selected.id === 'build-loop') void refreshSessionAvailability().catch(() => setSessionAvailable([])); }} onLocked={setCanvasLocked} onNext={id => { const level = levels.find(l => l.id === id); if (level) void openLevel(level); }} />}
+    {selected && sessionId && isCanvasLevel(selected.id) && !restarting && <CanvasWorkbench key={canvasReload} barSlot={barSlot} tutorialEntry={levelEntry} tutorialBlocked={tutorial.required || tutorial.optionalBlocked} api={api} sessionId={sessionId} levelId={selected.id} {...(bridge ? { bridge } : {})} store={canvasStore} externalLocked={sessionLocked} interactionSuspended={tutorial.suspended} onTutorial={tutorial.openMore} onTutorialTransaction={setTutorialTransaction} onAvailable={(values, passed) => { setCanvasAvailable(values); setCanvasPassed(passed); if (selected.id === 'build-loop') void refreshSessionAvailability().catch(() => setSessionAvailable([])); }} onLocked={setCanvasLocked} onNext={id => { const level = levels.find(l => l.id === id); if (level) void openLevel(level); }} />}
     </fieldset>
     {levels.map(level => {
       const page = getSessionPage(level.id), draft = sessionDrafts[level.id], control = controls.get(level.id), active = selected?.id === level.id;
       const next = levels.find(item => getSessionPage(item.id)?.definition.inherits.levelId === level.id);
-      return page && draft && control && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} {...getSessionPage(level.id)?.anniversary ? { course: courseOf, freeRun } : {}} finalLevel={!next} {...next ? { onNext: () => { void openLevel(next); } } : {}} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
+      return page && draft && control && restarting !== level.id && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} {...getSessionPage(level.id)?.anniversary ? { course: courseOf, freeRun } : {}} finalLevel={!next} {...next ? { onNext: () => { void openLevel(next); } } : {}} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
     })}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>
-    {door.dialog}{carry.dialog}{tutorial.snapshot && !tutorial.modalOpen && !door.dialog && !carry.dialog && redesign.dialog}
+    {door.dialog}{carry.dialog}{restart.dialog}{tutorial.snapshot && !tutorial.modalOpen && !door.dialog && !carry.dialog && redesign.dialog}
   </main></StaffProvider></DemoContext.Provider>;
 }

@@ -7,6 +7,8 @@ import { integratedLevel } from '../../../../packages/levels/src/integrated-leve
 
 const shelf = (workspace: string) => `${workspace}@${integratedLevel.version}::`;
 const key = (workspace: string, roundId: string) => `${shelf(workspace)}${roundId}`;
+/** 什么时候点的“重走这一关”。名字在 shelf 那一段外面，不会当成一轮读出来。 */
+const restarted = (workspace: string) => `restarted:${workspace}@${integratedLevel.version}`;
 
 export class RoundStore {
   private readonly db: Promise<IDBPDatabase>;
@@ -25,5 +27,12 @@ export class RoundStore {
     return rounds.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
 
-  async latest(workspace: string): Promise<AnniversaryRound | null> { return (await this.list(workspace))[0] ?? null; }
+  /** 重走这一关：以前的几轮不再当成最近一轮。都留着，毕业那一轮还要从里面找。 */
+  async restart(workspace: string, at: string): Promise<void> { await (await this.db).put('rounds', at, restarted(workspace)); }
+
+  /** 最近一轮。重走这一关以前的不算。 */
+  async latest(workspace: string): Promise<AnniversaryRound | null> {
+    const since: unknown = await (await this.db).get('rounds', restarted(workspace)), [round] = await this.list(workspace);
+    return round && !(typeof since === 'string' && round.startedAt <= since) ? round : null;
+  }
 }

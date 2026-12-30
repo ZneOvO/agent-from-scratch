@@ -174,6 +174,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     if (!taskSet) throw new CanvasFault('CANVAS_LEVEL', '这一关没有正式题。', 404);
     return { canvasVersion: '2.0.0', taskSet, ...await canvas.levelState(session.id, workspaceId, levelId) };
   });
+  route('POST', '/canvas/levels/:levelId/restart', async call => { const { canvas, workspaceId } = await services(); return canvas.restartLevel(session.id, workspaceId, identifier(call, 'levelId')); });
   route('POST', '/canvas/compile', async call => { const body = parse(CanvasCompileRequestSchema, call.body); noSecret(body); return (await services()).canvas.compile(session.id, body); });
   route('POST', '/canvas/latest-run', async call => { const body = parse(CanvasCompileRequestSchema, call.body); noSecret(body); return (await services()).canvas.latest(session.id, body.workspaceId, body); });
   route('POST', '/canvas/latest-attempt', async call => (await services()).canvas.latestAttempt(session.id, parse(CanvasLatestAttemptRequestSchema, call.body)));

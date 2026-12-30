@@ -1,7 +1,8 @@
-import { AgentSessionSchema, CompactionRecordSchema, ContextUsageSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION, upgradeSubmissionWorks } from '@agent-learning/contracts';
-import type { AgentSession, ArchivedEvidence, ArchivedEvidenceEnvelope, CompactionRecord, ContextUsage, InputConsumption, RunReport, SessionArchive, SessionCheckpointBundle, SessionConfigurationSnapshot, SessionContextArchive, SessionExecutionIdentity, SessionInput, SessionSubmissionResponse } from '@agent-learning/contracts';
+import type { IDBPTransaction } from 'idb';
+import { AgentSessionSchema, CompactionRecordSchema, ContextUsageSchema, DraftSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION, upgradeSubmissionWorks } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidence, ArchivedEvidenceEnvelope, CompactionRecord, ContextUsage, Draft, InputConsumption, RunReport, SessionArchive, SessionCheckpointBundle, SessionConfigurationSnapshot, SessionContextArchive, SessionExecutionIdentity, SessionInput, SessionSubmissionResponse } from '@agent-learning/contracts';
 import { compactSessionArchive, ConfigurationRegistry, expandEvidence, isCompactEvidence, sameEvidenceEnvelope, sessionContentDigest } from '../../../../packages/authoring/src';
-import type { IndexedWorkspace } from './store';
+import type { IndexedWorkspace, WorkspaceDB } from './store';
 import { withApplied, withUsage } from './session-context';
 import { assertIdle, SESSION_TABLES } from './session-db';
 import type { LeaseRow, StoredContext, StoredRun } from './session-db';
@@ -41,6 +42,23 @@ function currentSubmission(saved: SessionSubmissionResponse): SessionSubmissionR
   const evaluation = saved.evaluationReport, material = evaluation?.snapshot.sessionSubmission;
   return { ...saved, snapshot: upgradeSubmissionWorks(saved.snapshot) as SessionSubmissionResponse['snapshot'], report: upgradeSubmissionWorks(saved.report) as SessionSubmissionResponse['report'], evaluationReport: evaluation && material ? { ...evaluation, snapshot: { ...evaluation.snapshot, sessionSubmission: upgradeSubmissionWorks(material) as NonNullable<typeof material> } } : evaluation };
 }
+type DeletingTransaction = IDBPTransaction<WorkspaceDB, (typeof SESSION_TABLES[number] | 'drafts')[], 'readwrite'>;
+/** 删掉这几个会话，连同它们的输入、对话、运行和记录。 */
+async function dropSessions(tx: DeletingTransaction, ids: ReadonlySet<string>): Promise<void> {
+  for (const id of ids) { await tx.objectStore('agentSessions').delete(id); await tx.objectStore('sessionHeads').delete(id); }
+  for (const table of ['sessionInputs', 'sessionConsumptions', 'sessionGroups'] as const) for (const row of await tx.objectStore(table).getAll()) if (ids.has(row.agentSessionId)) {
+    const key = 'inputId' in row ? row.inputId : 'consumptionId' in row ? row.consumptionId : row.messageGroupId;
+    await tx.objectStore(table).delete(key);
+  }
+  for (const row of await tx.objectStore('sessionEvidence').getAll()) if (ids.has(row.payload.agentSessionId)) await tx.objectStore('sessionEvidence').delete(row.payload.envelopeId);
+  for (const row of await tx.objectStore('sessionRuns').getAll()) if (ids.has(row.response.state.connection.agentSessionId)) await tx.objectStore('sessionRuns').delete(row.runId);
+  for (const row of await tx.objectStore('sessionCheckpoints').getAll()) if (ids.has(row.checkpoint.agentSessionId)) await tx.objectStore('sessionCheckpoints').delete(row.checkpointId);
+  // Submissions contain complete immutable evidence. Reclaim only blobs unreferenced by live sessions.
+  const referenced = new Set((await tx.objectStore('sessionGroups').getAll()).map(row => row.digest));
+  for (const envelope of await tx.objectStore('sessionEvidence').getAll()) { referenced.add(envelope.payload.contentDigest); referenced.add(configurationBlobKey(envelope.payload.configurationFingerprint)); }
+  for (const head of await tx.objectStore('sessionHeads').getAll()) for (const id of head.context?.compactionIds ?? []) referenced.add(compactionBlobKey(id));
+  for (const blob of await tx.objectStore('sessionBlobs').getAll()) if (!referenced.has(blob.digest)) await tx.objectStore('sessionBlobs').delete(blob.digest);
+}
 export class IndexedSessionStore {
   constructor(readonly workspace: IndexedWorkspace) {}
   async workspaceId(): Promise<string> {
@@ -70,26 +88,31 @@ export class IndexedSessionStore {
     } catch (e) { try { tx.abort(); } catch { /* finished */ } throw e; }
   }
   async delete(workspaceId: string, agentSessionId: string, expectedRevision: number): Promise<void> {
-    const tx = (await this.workspace.db).transaction([...SESSION_TABLES], 'readwrite'); void tx.done.catch(() => undefined);
+    const tx: DeletingTransaction = (await this.workspace.db).transaction([...SESSION_TABLES, 'drafts'], 'readwrite'); void tx.done.catch(() => undefined);
     try {
       const lease = await tx.objectStore('workspaceLeases').get(workspaceId);
       if (lease?.ownerId && lease.agentSessionId === agentSessionId) throw new Error('SESSION_WORKSPACE_ACTIVE');
       const session = await tx.objectStore('agentSessions').get(agentSessionId);
       if (!session || session.workspaceId !== workspaceId || session.revision !== expectedRevision) throw new Error('SESSION_REVISION_CONFLICT');
-      await tx.objectStore('agentSessions').delete(agentSessionId); await tx.objectStore('sessionHeads').delete(agentSessionId);
-      for (const table of ['sessionInputs', 'sessionConsumptions', 'sessionGroups'] as const) for (const row of await tx.objectStore(table).getAll()) if (row.agentSessionId === agentSessionId) {
-        const key = 'inputId' in row ? row.inputId : 'consumptionId' in row ? row.consumptionId : row.messageGroupId;
-        await tx.objectStore(table).delete(key);
-      }
-      for (const row of await tx.objectStore('sessionEvidence').getAll()) if (row.payload.agentSessionId === agentSessionId) await tx.objectStore('sessionEvidence').delete(row.payload.envelopeId);
-      for (const row of await tx.objectStore('sessionRuns').getAll()) if (row.response.state.connection.agentSessionId === agentSessionId) await tx.objectStore('sessionRuns').delete(row.runId);
-      for (const row of await tx.objectStore('sessionCheckpoints').getAll()) if (row.checkpoint.agentSessionId === agentSessionId) await tx.objectStore('sessionCheckpoints').delete(row.checkpointId);
-      // Submissions contain complete immutable evidence. Reclaim only blobs unreferenced by live sessions.
-      const referenced = new Set((await tx.objectStore('sessionGroups').getAll()).map(row => row.digest));
-      for (const envelope of await tx.objectStore('sessionEvidence').getAll()) { referenced.add(envelope.payload.contentDigest); referenced.add(configurationBlobKey(envelope.payload.configurationFingerprint)); }
-      for (const head of await tx.objectStore('sessionHeads').getAll()) for (const id of head.context?.compactionIds ?? []) referenced.add(compactionBlobKey(id));
-      for (const blob of await tx.objectStore('sessionBlobs').getAll()) if (!referenced.has(blob.digest)) await tx.objectStore('sessionBlobs').delete(blob.digest);
+      await dropSessions(tx, new Set([agentSessionId]));
       await tx.done;
+    } catch (e) { try { tx.abort(); } catch { /* finished */ } throw e; }
+  }
+  /**
+   * 重走这一关：这一版的会话、交付记录删掉，草稿换成 next 给的那一份，一次事务里做完，不会只清了一半。
+   * next 拿到现在存着的草稿（没存过是 undefined），返回刚进来时的样子。通关快照在另一张表里，不动。
+   */
+  async restart(workspaceId: string, level: { id: string; version: string }, next: (stored: Draft | undefined) => Draft): Promise<Draft> {
+    const tx: DeletingTransaction = (await this.workspace.db).transaction([...SESSION_TABLES, 'drafts'], 'readwrite'); void tx.done.catch(() => undefined);
+    try {
+      assertIdle(await tx.objectStore('workspaceLeases').getAll());
+      const sessions = (await tx.objectStore('agentSessions').getAll()).filter(item => item.workspaceId === workspaceId && item.levelId === level.id && item.levelVersion === level.version);
+      await dropSessions(tx, new Set(sessions.map(item => item.agentSessionId)));
+      for (const { snapshot } of await tx.objectStore('sessionSubmissions').getAll()) if (snapshot.workspaceId === workspaceId && snapshot.levelId === level.id) await tx.objectStore('sessionSubmissions').delete(snapshot.submissionId);
+      const stored = (await tx.objectStore('drafts').index('level').getAll([level.id, level.version])).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      // 第几次存的接着数：别的标签页里还开着旧的那份，再存就会撞上，不会把它盖回来。
+      const draft = DraftSchema.parse({ ...next(stored), revision: (stored?.revision ?? 0) + 1, updatedAt: new Date().toISOString() }); this.workspace.secrets.assertSafe(draft);
+      await tx.objectStore('drafts').put(draft); await tx.done; return structuredClone(draft);
     } catch (e) { try { tx.abort(); } catch { /* finished */ } throw e; }
   }
   async read(workspaceId: string, agentSessionId: string): Promise<SessionArchive> {

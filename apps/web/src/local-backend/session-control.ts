@@ -8,7 +8,7 @@
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { MemoryAccess, MemoryBook, MemoryNote, PermissionQuestion, ProjectAccess, ProjectRunRecord, SkillSnapshot } from '@agent-learning/contracts';
 import { isHelperAgent, ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
-import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, Draft, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
 import { sessionFeedback } from '../api/session-feedback';
@@ -316,6 +316,14 @@ export class SessionControl {
     await this.write(() => this.store.delete(this.workspaceId, sessionId, this.archive(sessionId).session.revision));
     this.archives.delete(sessionId);
     this.publish(this.state.run?.connection.agentSessionId === sessionId ? { run: null, configuration: null } : {}); this.options.lease.changed();
+  }
+  /** 重走这一关：会话、交付和方案一起换成刚进来时的样子，返回新的草稿。next 见 IndexedSessionStore.restart。有运行在进行、有结果没存上，都不行。 */
+  async restart(next: (stored: Draft | undefined) => Draft): Promise<Draft> {
+    await this.recovering?.catch(() => undefined); this.assertIdle();
+    const draft = await this.write(() => this.store.restart(this.workspaceId, this.definition.level, next));
+    this.archives.clear(); const { compaction: _old, ...rest } = this.state; this.state = rest;
+    this.clearError(); this.publish({ submissions: [], selectedSession: null, run: null, configuration: null }); this.options.lease.changed();
+    return draft;
   }
 
   // ---- 输入 ----

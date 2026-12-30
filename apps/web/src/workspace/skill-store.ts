@@ -52,6 +52,8 @@ export class SkillStore {
       return skills.map((item, position) => position === index ? { ...accepted(original), origin: 'example', example: original.name } : item);
     });
   }
+  /** 清空可用列表：重走第七关。 */
+  async clear(workspace: string): Promise<void> { await (await this.db).delete('shelves', workspace); }
   /** 移走。列表里本来就没有也不算错。 */
   remove(workspace: string, name: string): Promise<StoredSkill[]> { return this.change(workspace, skills => skills.filter(item => item.name !== name)); }
 }

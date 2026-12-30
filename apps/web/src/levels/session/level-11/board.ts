@@ -101,6 +101,17 @@ export class AnniversaryBoard {
     })();
     return this.loading;
   }
+  /** 重走这一关：练习、彩排的记录，两份练习题的小本子，练习那份项目，都回到刚进来时的样子。以前评测的几轮留着，不再当成最近一轮。 */
+  async restart(): Promise<void> {
+    if (this.state.busy) throw new Error('正在彩排或评测，等它跑完再重走。');
+    await this.loading?.catch(() => undefined);
+    const { workspaceId, ledger, rounds, memory, projects } = this.options;
+    await Promise.all([ledger.clear(workspaceId), rounds.restart(workspaceId, this.now()), ...PRACTICE_SET_IDS.map(id => memory.clear(anniversaryBook(workspaceId, id)))]);
+    await projects.load(practiceProject(workspaceId), ANNIVERSARY_SETS.home.morning);
+    this.delivery = null; this.loading = null;
+    this.set({ ...EMPTY_LEDGER, round: null, setId: 'home', judging: [], loaded: false, stage: { setId: 'home', stage: 'morning-draft' }, fixed: null, books: {} });
+    await this.load();
+  }
   /** 改动照哪份比：现在这个样子开始时的项目。 */
   stageFiles(): ProjectFiles {
     const stage = this.state.stage, setId = stage?.setId ?? this.state.setId, set = ANNIVERSARY_SETS[setId];
