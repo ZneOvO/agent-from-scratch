@@ -42,6 +42,25 @@ test('首页滚轮拨一格换一屏，信点一下翻面，最后一屏也能�
   await expect(page.getByText('这是演示', { exact: true })).toBeVisible();
 });
 
+test('首页换屏一口气到位：滚轮不停在半路，触控板的惯性不多换一屏，半路能反悔，键盘也能翻', async ({ page }) => {
+  await page.goto('/'); const place = () => page.evaluate(() => scrollY / innerHeight), settled = (screen: number) => expect.poll(place).toBe(screen), rest = () => page.waitForTimeout(1_000);
+  await expect(page.locator('.station')).toBeVisible(); await page.mouse.move(700, 500);
+  // 一格：从动到停，中间没有哪一段停住。
+  await page.evaluate(() => { const path: number[] = []; Object.assign(window, { path }); const step = () => { path.push(scrollY); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+  await page.mouse.wheel(0, 100); await settled(1);
+  const stopped = await page.evaluate(() => { const path = (window as unknown as { path: number[] }).path, moving = path.filter((y, i) => i > 0 && y !== path[i - 1]), low = path.findIndex(y => y > 0), high = path.findIndex(y => y >= innerHeight - 2); let run = 0, longest = 0; for (let i = low + 1; i < high; i++) { run = path[i] === path[i - 1] ? run + 1 : 0; longest = Math.max(longest, run); } return moving.length > 5 ? longest : 999; });
+  expect(stopped).toBeLessThan(6); await rest();
+  // 触控板：先越来越快，松手以后一下比一下小，拖得比换屏还久。在页面里按 16 毫秒一次发，从外面发会忽快忽慢。
+  await page.evaluate(async () => { for (const deltaY of [3, 12, 40, 80, ...Array.from({ length: 75 }, (_, i) => 90 * .95 ** i)]) { document.body.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true })); await new Promise(done => setTimeout(done, 16)); } });
+  await rest(); await settled(2);
+  // 换到半路往回拨。
+  await page.mouse.wheel(0, 100); await expect.poll(place).toBeGreaterThan(2.2); await page.mouse.wheel(0, -100); await settled(2); await rest();
+  await page.keyboard.press('PageDown'); await settled(3); await page.keyboard.press('PageDown'); await rest(); await settled(3);
+  await page.keyboard.press('ArrowUp'); await settled(2); await page.keyboard.press('Shift+Space'); await settled(1); await page.keyboard.press('Space'); await settled(2);
+  // 往下伸的字母没有被动效的遮罩切掉。
+  expect(await page.evaluate(() => [...document.querySelectorAll('.tell')].filter(element => { const range = document.createRange(); range.selectNodeContents(element); const text = range.getBoundingClientRect(), box = element.getBoundingClientRect(); return text.bottom > box.bottom + .5 || text.top < box.top - .5; }).map(element => element.textContent))).toEqual([]);
+});
+
 test('减少动态效果时首页不动，直接打开课程；课程没下载下来能再试', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -61,8 +80,11 @@ test('下载课程的连接卡住了：过一会儿自己再要一份，打开�
   // 第一份一直不回，直到第二份已经打开课程，再放它过去。
   let release = () => {}; const held = new Promise<void>(done => { release = done; });
   await page.route(/\/assets\/main-[^/]+\.js$/, async route => { await held; await route.continue(); });
+  // 第二份等看到那行字再放：本机太快，不等的话一闪就过去了。
+  let second = () => {}; const seen = new Promise<void>(done => { second = done; });
+  await page.route(/\/assets\/main-[^/]+\.js\?again=/, async route => { await seen; await route.continue(); });
   await page.goto('/?learn');
-  await expect(page.getByText('网络有点慢，正在重新下载')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('网络有点慢，正在重新下载')).toBeVisible({ timeout: 30_000 }); second();
   const course = page.getByRole('region', { name: '连接模型工作台' }); await expect(course).toBeVisible();
   const late = page.waitForResponse(/\/assets\/main-[^/]+\.js$/); release(); await late; await page.waitForTimeout(1_000);
   await expect(course).toHaveCount(1); await expect(page.getByText('正在打开课程')).toHaveCount(0);

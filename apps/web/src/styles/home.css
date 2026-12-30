@@ -21,7 +21,7 @@ body { margin: 0; }
   color: var(--navy);
 }
 
-/* 换屏：一屏讲一件事，滚动停下来以后由 home.ts 的 settleOnScreen 送到整屏。窗口矮或窄就是普通长页。 */
+/* 换屏：一屏讲一件事，滚轮拨一下换一屏，由 home.ts 的 turnScreens 管。窗口矮或窄就是普通长页。 */
 @media (min-width: 1000px) and (min-height: 700px) { .station .station-screen { height: 100svh; } }
 @media (prefers-reduced-motion: no-preference) { .at-home:not([data-reduce-motion]) { scroll-behavior: smooth; } }
 
@@ -103,6 +103,9 @@ body { margin: 0; }
 @keyframes tell-turn { from { rotate: -360deg; } }
 @keyframes tell-light { 45% { color: var(--accent); translate: 5px 0; } }
 @keyframes tell-tick { from { stroke-dashoffset: 1; } }
+
+/* 遮罩只画到盒子边上：g 这样往下伸的字母会被切掉，字距是负的，最后一个字母右边也会，带缩放的屏幕上左边也差一点。盒子放大一点，再用负的外边距补回来，位置不变。 */
+.station .tell { padding: .1em .1em .2em .05em; margin: -.1em -.1em -.2em -.05em; }
 
 /* 离开的那一屏往后退着淡出，下一屏接上来 */
 @supports (animation-timeline: view()) {
