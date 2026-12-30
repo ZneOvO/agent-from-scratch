@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DisplayEvent, RunReport, SessionArchive } from '@agent-learning/contracts';
-import { EmployeeFace } from '../../../story/EmployeeFace';
+import { EmployeeFace } from '../../../story';
 import { Icon } from '../../../ui/Icon';
 import { MarkdownText } from '../../../components/ModelReply';
 import { Reasoning } from '../../../components/Reasoning';
