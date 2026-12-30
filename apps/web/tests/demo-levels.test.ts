@@ -159,7 +159,7 @@ describe('演示回放：第四关的三封信', () => {
     // “新增上下文”没接上：第二次收到的还是那封信，或者只有自己的工具请求。
     expect(wanted(ask([letter, { role: 'assistant', content: '我去取。' }]))).toEqual([page.url]);
     const answer = ask([letter, call, { role: 'tool', tool_call_id: 'a', content: JSON.stringify({ sourceUrl: page.url, title: '寄信须知', textContent: '一封平信最重 20 克。' }) }]);
-    expect(answer).toEqual({ text: '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。' });
+    expect(answer).toEqual({ text: expect.stringMatching(/一封平信最重 20 克.*加 1 元.*超过 60 克.*按包裹寄/) });
     const material = readFileSync(new URL('../../../packages/levels/materials/cabinet/mailing-rules.md', import.meta.url), 'utf8');
     for (const fact of ['20 克', '四张信纸', '加 1 元']) expect(material).toContain(fact);
   });

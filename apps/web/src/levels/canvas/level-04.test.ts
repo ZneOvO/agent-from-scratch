@@ -139,12 +139,17 @@ it('第四关第 9 步“接执行线”：标题写一共几根，提示和顶�
   let situation = now(demoGraph('call-tools')); for (const task of [1, 2]) [situation] = walk(task, { ...situation, passed: false, seen: [] });
   let graph: CanvasGraph = { ...situation.graph, edges: situation.graph.edges.filter(edge => edge.kind !== 'control') };
   const current = () => { const view = guideView(four, at(2), now(graph)); return { index: view.at, step: view.steps[view.at]!.step }; };
+  const reasons = ['叫模型读消息', '记下模型的回复和请求', '判断有没有工具请求', '有请求，轮到 Tool Use', '记下工具取回的资料', '没请求，回信送到出口'];
+  const start = graph;
   for (let joined = 0; joined < LOOP_CHAIN.length; joined++) {
     const { index, step } = current(), count = `接了 ${joined} 根，还差 ${6 - joined} 根。`; expect([index, step.text]).toEqual([8, '接执行线，一共 6 根']);
-    expect(step.hint.startsWith(`${count}她说完一段，就更新一次`)).toBe(true); expect(step.brief).toBe(`${count}照着发亮的那一根接，一次接一根。`); expect(step.brief!.length).toBeLessThanOrEqual(STRIP_HINT);
+    for (const line of [step.hint, step.brief]) expect(line).toContain(`${count}${reasons[joined]}`);
+    expect(step.brief!.length).toBeLessThanOrEqual(STRIP_HINT);
     graph = connect(graph, stepWire(step, graph)!);
   }
   expect(current().step.id).toBe('chain-repeat');
+  graph = connect(start, LOOP_CHAIN[5]!);
+  expect(current().step.brief).toContain('接了 1 根，还差 5 根。叫模型读消息');
 });
 
 it('两张“更新本轮上下文”分得清：接串了不打勾，只亮说的那一张', () => {
@@ -160,9 +165,11 @@ it('两张“更新本轮上下文”分得清：接串了不打勾，只亮说�
   // 该亮的是收着她的话的那一张，不是两张都亮。
   expect(stepWire(chain, crossed)).toMatchObject({ from: { kind: 'llm.call', port: 'next' }, to: { kind: 'round.append', port: 'enter', nodeId: said } });
   // 还没有哪张收着：先亮第一张空着的；她的话接上以后，工具结果亮另一张。
-  const added = four.tasks[1]!.steps.find(step => step.id === 'wire-added')!; expect(added.hint).toContain('“原始响应”。那是她这一次回的全部东西，说的话和工具请求都在里面。');
+  const added = four.tasks[1]!.steps.find(step => step.id === 'wire-added')!;
   const bare: CanvasGraph = { ...built, edges: built.edges.filter(edge => edge.to.port !== 'content') }, first = stepWire(added, bare)!;
   expect(first.from.kind).toBe('llm.call'); const half = connect(bare, first), second = stepWire(added, half)!; expect(second.from.kind).toBe('tools.execute'); expect(second.to.nodeId).not.toBe(first.to.nodeId);
+  expect(added.tally!(now(bare))).toContain('原始响应');
+  expect(added.tally!(now(half))).toContain('工具结果');
 });
 
 it('执行线的小工具：只有一个起点、沿执行线走得到每个做事的组件才算通；只给数据的组件不用接；下一根要接的线按顺序给', () => {
@@ -195,14 +202,16 @@ it('第四关的任务对着哪道题：导入借第 1 轮跑搬家的信，两�
   expect(four.tasks[2]!.compare).toBeUndefined();
 });
 
-it('任务 1 和第三关没查资料那次并排比：同一封信，两栏下面照抄《寄信须知》里的那一句', () => {
+it('任务 1 和第三关没查资料那次并排比，摘录的每一句都能在须知里找到', () => {
   const three = guidedLevel('call-tools')!, compare = four.tasks[1]!.compare!;
-  expect(compare).toEqual({ letter: 'mailing', from: 'call-tools', before: '第三关没查那次', after: '这一次', missing: '第三关那次没有留下记录', source: { title: '寄信须知', quote: '一封平信最重 20 克。' } });
+  expect(compare).toMatchObject({ letter: 'mailing', from: 'call-tools', before: '第三关没查那次', after: '这一次', missing: '第三关那次没有留下记录', source: { title: '寄信须知' } });
   // 第三关导入记的就是这一封。
   expect(three.tasks[0]!.steps.flatMap(step => step.trial ? [step.trial.key] : [])).toEqual([compare.letter]); expect(three.tasks[0]!.letter!.text).toBe(four.tasks[1]!.letter!.text);
   // 抄的话真的写在资料里。
   const material = readFileSync(new URL('../../../../../packages/levels/materials/cabinet/mailing-rules.md', import.meta.url), 'utf8');
-  expect(material).toContain(compare.source!.title); expect(material).toContain(compare.source!.quote);
+  expect(material).toContain(compare.source!.title);
+  expect(compare.source!.quote).toMatch(/一封平信最重 20 克。.*多付钱.*超过 60 克.*按包裹寄/);
+  for (const excerpt of compare.source!.quote.split('……')) expect(material).toContain(excerpt);
 });
 
 it('第四关问题清单：导入以后三条都出现，任务 1 划掉两条，任务 2 划掉第三条；第三条在任务 1 之后多一句', () => {

@@ -66,7 +66,7 @@ export const levelThree: GuidedLevel = {
   // 执行端口到最后一个任务，看过“数据线和执行线”那张卡才露出来（experience-interview.md 第十一节第 7 条）。
   controlsFrom: FINAL,
   problems: [
-    { id: 'unread', text: '她没看过资料就答', appears: { after: INTRO }, solvedBy: FILL, notes: [{ after: FORM, text: '目录给她了，还得她会用。' }] },
+    { id: 'unread', text: '她还不会提出工具请求', appears: { after: INTRO }, solvedBy: FILL, notes: [{ after: FORM, text: '目录给她了，还得她会用。' }] },
     { id: 'fetch', text: '说了要用工具，没有工具去取', appears: { task: FILL, step: 'run' }, solvedBy: FETCH },
     { id: 'unseen', text: '取回的资料她自己没看过', appears: { task: FETCH, step: 'run' }, later: '第四关再说' },
   ],
@@ -110,7 +110,7 @@ export const levelThree: GuidedLevel = {
     },
     {
       title: '她说要用工具', stamp: ['说清了'], run: 1, letter: TOOL_LETTERS.mailing,
-      compare: { letter: 'mailing', before: '给目录之前', after: '给目录之后', empty: '她说要用工具，见本轮详情' },
+      compare: { letter: 'mailing', before: '给目录之前', after: '给目录之后', empty: '她请求用 read_webpage 读网址。程序还没去取。' },
       teach: '模型自己上不了网。它能做的，是在回答里说：要用哪个工具、网址是什么。这样的回答，正式名字叫工具请求。\n同一封信再跑一次，看看和导入那次有什么不一样。',
       learned: '模型只会提出工具请求，真去执行的是程序。',
       opens: FORM_KINDS, fresh: [],
@@ -128,7 +128,7 @@ export const levelThree: GuidedLevel = {
       title: '让工具去取', stamp: ['取回来了'], run: 2, letter: TOOL_LETTERS.mailing,
       compare: { letter: 'mailing', before: '没查资料时', after: '查到的原文' },
       teach: '她说了要用工具，没有工具去取，资料就到不了。\n真去取网页的是工具，组件叫 Tool Use：照她说的网址去资料柜，把资料原样取回来。工具拿回来的资料，正式名字叫工具结果。\n这一关取回来就直接放到实际输出，先不交回给她。',
-      learned: '工具请求交给程序执行，执行的结果叫工具结果。没有人执行，请求只是一句话。',
+      learned: '程序执行工具请求，取回的原文就是工具结果。这根线直通出口，您看到了，她还没看到。',
       opens: ALL, fresh: [USE],
       figure: ({ graph }) => [{ box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, requestOut) }, { box: '工具请求', on: wired(graph, requestOut) }, { arrow: '→', on: wired(graph, requestOut) }, { box: 'Tool Use', on: has(graph, USE) }, { arrow: '→', on: wired(graph, resultOut) }, { box: '取回的资料', on: wired(graph, resultOut) }],
       steps: [
@@ -139,7 +139,7 @@ export const levelThree: GuidedLevel = {
         { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是她导入时说的，一边是取回的《寄信须知》原文。现在说得出是哪儿写的了。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
           id: 'look', text: '看看取回了什么', hint: '双击 Tool Use，点“本轮详情”。',
-          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '取回来的原文', lines: ['上面是她的工具请求，下面是取回的《寄信须知》。是工具去取的，她还没看过。', '这里先放了开头几段，想看全文就点“看全文”。'] },
+          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '取回来的原文', lines: ['上面是她的工具请求，下面是取回的《寄信须知》。是工具去取的，她还没看过。', '点“看全文”找一找，超过 20 克能寄吗？再重到多少就得按包裹寄？'] },
           help: { does: 'open', kind: USE, tab: 'latest' }, done: saw('look'),
         },
       ],

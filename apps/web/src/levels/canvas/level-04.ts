@@ -29,7 +29,15 @@ const answerOut = line(MODEL, 'text', OUTPUT, 'text'), requestsToBranch = line(M
 const LOOP_DATA: readonly GuideWire[] = [stackToLoop, loopToModel, appendBack, responseIn, resultsIn, answerOut, requestsToBranch];
 const next = (from: string, to: string): GuideWire => line(from, 'next', to, 'enter');
 /** 任务 1 的执行线：只接做事的组件。循环历史没人接进来，它就是起点。 */
-export const LOOP_CHAIN: readonly GuideWire[] = [next(LOOP, MODEL), { from: port(MODEL, 'next'), to: said('enter') }, { from: said('next'), to: port(BRANCH, 'enter') }, line(BRANCH, 'true', USE, 'enter'), { from: port(USE, 'next'), to: got('enter') }, line(BRANCH, 'false', OUTPUT, 'enter')];
+const execution: readonly { wire: GuideWire; purpose: string }[] = [
+  { wire: next(LOOP, MODEL), purpose: '叫模型读消息。' },
+  { wire: { from: port(MODEL, 'next'), to: said('enter') }, purpose: '记下模型的回复和请求。' },
+  { wire: { from: said('next'), to: port(BRANCH, 'enter') }, purpose: '判断有没有工具请求。' },
+  { wire: line(BRANCH, 'true', USE, 'enter'), purpose: '有请求，轮到 Tool Use。' },
+  { wire: { from: port(USE, 'next'), to: got('enter') }, purpose: '记下工具取回的资料。' },
+  { wire: line(BRANCH, 'false', OUTPUT, 'enter'), purpose: '没请求，回信送到出口。' },
+];
+export const LOOP_CHAIN: readonly GuideWire[] = execution.map(item => item.wire);
 const repeat: GuideWire = { from: got('next'), to: port(LOOP, 'repeat') };
 /** 搭好以后整条执行线：六根加转回去的那根。 */
 const FULL_CHAIN: readonly GuideWire[] = [...LOOP_CHAIN, repeat];
@@ -73,7 +81,7 @@ export const levelFour: GuidedLevel = {
   tasks: [
     {
       title: '先听听她怎么答', stamp: [], intro: true, letter: LOOP_LETTERS.moving,
-      teach: '画布是上一关的方案：她提出工具请求，Tool Use 把资料取回来，原样放到出口。\n用这封搬家的信跑一次。',
+      teach: '信里请她沿新网址一直查。工具目录告诉她能怎么读网页。\n沿用上一关的方案，资料直通出口。猜猜她能读到第二份吗？',
       learned: '',
       opens: BEFORE, fresh: [],
       figure: () => [],
@@ -100,7 +108,7 @@ export const levelFour: GuidedLevel = {
       title: '看完再回', stamp: ['回信了'], run: 1, letter: LOOP_LETTERS.mailing,
       compare: {
         letter: 'mailing', from: 'call-tools', before: '第三关没查那次', after: '这一次', missing: '第三关那次没有留下记录',
-        source: { title: '寄信须知', quote: '一封平信最重 20 克。' },
+        source: { title: '寄信须知', quote: '一封平信最重 20 克。……超过 20 克的信照样能寄，只是要多付钱。……超过 60 克的，请按包裹寄，见《代收包裹须知》。' },
       },
       teach: '导入那次，资料取回来她没看过，也没人再叫她。\n这个任务让她看到取回的资料，再自己决定：还要查就再去取，不用查就回信。\n换一封短的信，读一份就够答，先把一圈接通。',
       learned: '取回的资料要接在消息后面，她下一次才看得到。有没有工具请求，决定接下来是去取资料还是回信。',
@@ -118,16 +126,23 @@ export const levelFour: GuidedLevel = {
         { section: '让资料回到她手上', meet: [LOOP], ...wire('wire-initial', '把原来的消息交给循环历史', '这是第一圈要给她的。“上下文组装”的“消息列表”→ 循环历史的“历史上下文”。', stackToLoop) },
         wire('wire-loop-model', '让循环历史把消息递给她', '循环历史的“消息列表”→ LLM Call 的“消息列表”。原来那根会被换掉。', loopToModel),
         { meet: [APPEND], ...wire('wire-update', '把新添的几条接到后面', '新添的都放在本轮新增上下文里，现在是空的。它的“新增上下文”→ 循环历史的“新增上下文”。', appendBack), brief: '本轮新增上下文的“新增上下文”→ 循环历史的“新增上下文”。' },
-        { id: 'wire-added', text: '把新添的两样加进去', hint: '一张“更新本轮上下文”收 LLM Call 的“原始响应”。那是她这一次回的全部东西，说的话和工具请求都在里面。另一张收 Tool Use 的“工具结果”。都接到“新增内容”。', brief: '“原始响应”和“工具结果”，各接一张“更新本轮上下文”的“新增内容”。', help: { does: 'chain', wires: [responseIn, resultsIn] }, done: ({ graph }) => wired(graph, responseIn) && wired(graph, resultsIn) },
+        {
+          id: 'wire-added', text: '把新添的两样加进去', hint: '接到“更新本轮上下文”的“新增内容”。两张各收一样，都放进“本轮新增上下文”。', brief: '接到“更新”的“新增内容”。',
+          tally: ({ graph }) => wired(graph, responseIn) ? '工具结果，比如取回的《寄信须知》原文。' : '原始响应，比如她说“请读《寄信须知》”。',
+          help: { does: 'chain', wires: [responseIn, resultsIn] }, done: ({ graph }) => wired(graph, responseIn) && wired(graph, resultsIn),
+        },
         { id: 'unwire-results', section: '出口换成回信', text: '删掉资料直通出口的线', hint: '出口这回要放她的回信。点一下 Tool Use 连到实际输出的线，按 Delete。', help: { does: 'unwire', port: port(OUTPUT, 'toolResults') }, done: ({ graph }) => !fed(graph, port(OUTPUT, 'toolResults')) },
         wire('wire-answer', '把她的回信放到出口', 'LLM Call 的“文本”→ 实际输出的“文本”。', answerOut),
         { section: '排先后', meet: [BRANCH], ...wire('wire-requests', '让判断看她有没有工具请求', 'LLM Call 的“工具请求”→ 是否有工具请求的“工具请求”。', requestsToBranch) },
         {
-          id: 'chain-loop', text: `接执行线，一共 ${LOOP_CHAIN.length} 根`, hint: '她说完一段，就更新一次，再看有没有工具请求。资料取回来，也更新一次。要接的那一根会发亮。', brief: '照着发亮的那一根接，一次接一根。',
+          id: 'chain-loop', text: `接执行线，一共 ${LOOP_CHAIN.length} 根`, hint: '从亮起的方口拖到另一个方口。', brief: '接亮起的两个方口。',
           lead: '有了岔路和转圈，先后得您来定。第三关接的那两根会自动换掉，不用您删。',
           // 第三关已经弹过这张卡，这里不会再弹；没看过的人（换了浏览器、从演示直接进来）补弹一次。
           card: 'wires',
-          tally: ({ graph }) => { const joined = LOOP_CHAIN.filter(item => wired(graph, item)).length; return `接了 ${joined} 根，还差 ${LOOP_CHAIN.length - joined} 根。`; },
+          tally: ({ graph }) => {
+            const missing = execution.filter(item => !wired(graph, item.wire));
+            return `接了 ${execution.length - missing.length} 根，还差 ${missing.length} 根。${missing[0]?.purpose ?? ''}`;
+          },
           help: { does: 'chain', wires: LOOP_CHAIN }, done: ({ graph }) => LOOP_CHAIN.every(item => wired(graph, item)),
         },
         { ...wire('chain-repeat', '转回循环历史', '资料加进去了，再叫她一次。收工具结果的那张“更新本轮上下文”的“继续”→ 循环历史的“再次执行”。', repeat), brief: '收工具结果的那张“更新”的“继续”→ 循环历史的“再次执行”。' },
@@ -135,7 +150,7 @@ export const levelFour: GuidedLevel = {
         {
           // 资料有没有回到她手上，只有这一步看得见。
           id: 'see-seen', text: '看看她第二次看到了什么', hint: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。',
-          lead: '同一封信。没查资料时没有依据，看过资料就说得准。',
+          lead: '对照原文看看，两次回信里哪些话有依据？超重怎么办，说全了吗？',
           look: { id: 'second-seen', at: SENT, turn: 2, title: '后面多了两条', lines: ['第 1 次她看到的，是原来的信。第 2 次，后面多了两条：她的工具请求，和工具结果，也就是取回的《寄信须知》。', '前面的一条没动，新的接在后面。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest', turn: 2 }, done: saw('second-seen'),
         },
@@ -143,8 +158,8 @@ export const levelFour: GuidedLevel = {
     },
     {
       title: '查完再查', stamp: ['转了两圈'], run: 2, letter: LOOP_LETTERS.renewal,
-      teach: '上一封信读一份就够答。这一封不够：答案有一半写在另一份里。\n她看完一份，发现还要查另一份，就再提一次工具请求，再转一圈。\n方案不用动，直接跑。',
-      learned: '这就是 Agent 的循环。下一步查什么，要看了上一步的结果才知道；所以要一圈一圈转，转到不用再查了才回信。',
+      teach: '信里只给了一个网址，也写了遇到新网址要接着读。\n现在能把原文送回去了。猜猜第二个网址会先出现在哪儿？',
+      learned: '人写了查阅要求，模型读到新网址才知道下一步查哪儿。没有新请求就回信，不必用满次数。',
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
@@ -161,7 +176,7 @@ export const levelFour: GuidedLevel = {
     {
       title: '顺着查到底', stamp: ['一件没落'], run: 'final', letter: LOOP_LETTERS.moving,
       compare: { letter: 'moving', before: '导入那次', after: '这一次' },
-      teach: '方案不用动。还是导入那封搬家的信。\n这回要顺着查三份：第一份提到第二份，第二份又提到第三份。三次取资料，一次回信，她要被叫 4 次。',
+      teach: '方案不用动。还是导入那封搬家的信。\n查三份资料，叫她 3 次够吗？第 3 次她才提出最后一个请求。还得第 4 次读完原文、写回信。',
       callsNote: finalCalls,
       learned: '同一封信，从取回一份就停，到顺着查到底再回。',
       stuck: '是不是圈数用完了？这封信要叫她 4 次：三次取资料，一次回信。她多取了一趟就不够，在“运行设置”里把模型调用次数加到 5 或 6。',

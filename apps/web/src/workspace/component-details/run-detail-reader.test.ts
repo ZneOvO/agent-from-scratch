@@ -20,6 +20,26 @@ function api(): DetailReadApi { return {
   evidence: async runId => h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, runId),
   content: async (runId, contentId) => { const content = await h.service.content(h.sessionId, FIXTURE_WORKSPACE, runId, contentId); if (!content) throw Error('missing'); return { runId, contentRef: content.ref, content: content.value! }; },
 }; }
+it('工具刚取回原文时，不能拿中途的空记录解释已经完成的结果', async () => {
+  const running = { ...first.run, status: 'running' as const };
+  let ended = false;
+  const full = deferred<CanvasEvidenceView>();
+  const reader = new RunDetailReader({ ...api(),
+    latestAttempt: async () => ({ run: ended ? first.run : running }),
+    evidence: async () => ended ? full.promise : { run: running, evidence: { ...first.evidence!, modelCalls: [], toolCalls: [] } },
+  });
+  await reader.select(scope(running));
+  expect(reader.getSnapshot().evidence?.modelCalls).toEqual([]);
+  ended = true;
+  const reading = reader.refresh();
+  await Promise.resolve();
+  const interim = reader.getSnapshot();
+  full.resolve(first); await reading;
+  expect(interim.run?.status).toBe('completed');
+  expect(interim.evidenceState).toBe('loading');
+  expect(interim.evidence).toBeNull();
+  expect(reader.getSnapshot().evidence?.modelCalls.length).toBeGreaterThan(0);
+});
 it('discards an old scope latest response after switching tasks', async () => {
   const old = deferred<{ run: CanvasRunView | null }>(), base = api(); let count = 0;
   const reader = new RunDetailReader({ ...base, latestAttempt: async request => ++count === 1 ? old.promise : base.latestAttempt(request) });

@@ -43,10 +43,27 @@ function foldedFetch(before: string, was: string): string {
   return `${before}：${titles.length > 1 ? `取回${titles.join('')}` : titles.length ? `只取回${titles[0]}一份` : '没取回资料'}`;
 }
 
+function onlyOutput(run: CanvasRunView | null): unknown {
+  const values = Object.values(run?.report?.outputs ?? {});
+  return values.length === 1 ? values[0] : undefined;
+}
+
+/** 第三关可能先拿到请求，接上工具才拿到原文。出口的实际内容优先于模型最后一次说的话。 */
+export function letterOutcome(run: CanvasRunView | null, calls?: ExecutionEvidence['modelCalls']) {
+  const output = onlyOutput(run), results = toolResults(output);
+  if (results) return results.every(result => result.status === 'success')
+    ? { title: '工具取回的资料', status: '已取回资料' }
+    : { title: '工具执行结果', status: '有资料没取到' };
+  if (calls?.at(-1)?.response.message.tool_calls?.length) return { title: '这次的工具请求', status: '已提出工具请求' };
+  return typeof output === 'string' && output.trim()
+    ? { title: '这次的回信', status: '回信到了' }
+    : { title: '这次的结果', status: '运行完成' };
+}
+
 /** 回信本身：有前后对照就两次并排放，没有就只放这一次的回信。右边的运行结果、“放大看”和任务完成页都用它。
  * narrow：右边那一栏窄，两次上下排。之前是取回的一长篇原文时，这一次的放上面，原文收成一行（第四轮走查第 4 条）。 */
 export function LetterReply(p: { run: CanvasRunView; model: string | null; modelCalls?: ExecutionEvidence['modelCalls'] | undefined; compare?: Compare | undefined; narrow?: boolean }) {
-  const outputs = p.run.report?.outputs, values = outputs && typeof outputs === 'object' ? Object.values(outputs) : [], only: unknown = values.length === 1 ? values[0] : undefined;
+  const outputs = p.run.report?.outputs, only = onlyOutput(p.run);
   const answer = typeof only === 'string' ? only : null, fetched = toolResults(only);
   const reasoning = <Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} />;
   const content = answer !== null ? <ReplyText text={answer || p.compare?.empty || '（空）'} /> : fetched ? <ToolResults key={p.run.runId} results={fetched} /> : isMessages(only) ? <MessageList messages={only} /> : null;
@@ -98,7 +115,7 @@ export function LetterResults(p: {
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
     </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{waiting ? '正在等回信' : '还没有回信'}</strong><span>{waiting ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
-    {big && answered && <CenterDialog icon="mail" className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
+    {big && answered && <CenterDialog icon="mail" className="letter-big" kicker="运行结果" title={letterOutcome(answered.run, p.modelCalls).title} close={() => setBig(false)}>
       <div className="letter-results">{asked}<LetterReply {...answered} /></div>
     </CenterDialog>}
     {p.children}

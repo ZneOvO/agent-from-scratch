@@ -51,7 +51,9 @@ export class RunDetailReader {
       // A new attempt invalidates content requests immediately, including same-scope races.
       if (this.state.run?.runId !== run.runId) this.epoch++;
       const evidenceEpoch = this.epoch;
-      const same = this.state.run && sameRunSnapshot(this.state.run, run);
+      // 同一次运行也会从进行中变成已完成。此时旧记录可能还没有最后一批工具结果。
+      const previous = this.state.run;
+      const same = previous && previous.status === run.status && previous.persistence === run.persistence && sameRunSnapshot(previous, run);
       this.update({ scope, phase: 'ready', run, evidence: same ? this.state.evidence : null, evidenceState: same && this.state.evidence ? 'available' : 'loading', message: null });
       try {
         const value = await this.api.evidence(run.runId);

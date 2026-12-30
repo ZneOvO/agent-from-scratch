@@ -68,7 +68,7 @@ import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { referencePassage } from '../levels/canvas/level-04-notes';
 import { GuestLetterText } from '../levels/canvas/GuestLetterText';
 import { GuideRail, StepNote } from '../levels/canvas/GuideRail';
-import { LetterReply, LetterResults } from '../levels/canvas/LetterResults';
+import { letterOutcome, LetterReply, LetterResults } from '../levels/canvas/LetterResults';
 import { useCanvasGuide } from '../levels/canvas/use-canvas-guide';
 import { coachSeen } from '../ui/coach-tour';
 import { runTrouble } from '../levels/canvas/trouble';
@@ -779,6 +779,7 @@ function WorkbenchView(p: ViewProps) {
   const saveGuide = (progress: GuideProgress, change: Partial<CanvasLearningDraft> = {}) => p.update({ ...change, teachingState: withGuide(change.teachingState ?? p.draft.teachingState, progress) }, Object.keys(change).length > 0);
   const greeting = useGreeting({ on: greets, said: guideAt?.greeting ?? null, demo: Boolean(demo?.active), save: said => { if (guideAt) { const { greeting: _old, ...rest } = guideAt; saveGuide(said ? { ...rest, greeting: said } : rest); } } });
   const record = outputRun && p.read.evidence?.runId === outputRun.runId ? p.read.evidence : null;
+  const outcome = letterOutcome(outputRun, record?.modelCalls);
   const guided = useCanvasGuide({
     level, missed: greeting.missed, graph: p.draft.graph, groups: p.draft.editorState.groups ?? [], teachingState: p.draft.teachingState, history: p.draft.history.length, letter: p.draft.currentInput, tool: p.draft.tool.confirmed, connected, service, authorization,
     inspected: inspectedNode && !p.inspection?.old ? inspectedNode.kind : null,
@@ -913,7 +914,7 @@ function WorkbenchView(p: ViewProps) {
   const stepFirst = guided && `先做这一步：${guided.view.steps[guided.view.at]?.step.text ?? `点“${onwardLabel(guided.level, guided.view.number, '')}”`}`;
   const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : trialStep ? trialLetter !== p.draft.currentInput ? stepFirst : '' : guided.view.task.run === undefined ? connected ? stepFirst : '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') && guided.view.steps[guided.view.at]!.step.help.does !== 'run' ? stepFirst : '');
   const saveTrouble = p.saving !== '已保存' && p.saving !== '保存中…';
-  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
+  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? outcome.status : '';
   const stepHelp = useStepHelp({
     step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, sight, root, canvas: p.canvasTransaction,
     blocked: p.locked || running || connection.busy || scenes.open || intros.open || moduleIntros.open || arrival.open || popups.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? (connected ? null : modelNodes[0]?.id ?? null),
@@ -942,7 +943,7 @@ function WorkbenchView(p: ViewProps) {
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;
   const doneDialog = guided && doneTask && doneReady && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${taskName(guided.level, doneNumber)} 完成`} stamp={doneTask.stamp} last={doneLast} learned={doneTask.learned} onward={{ label: onwardLabel(guided.level, doneNumber, nextLevel), run: guideOnward }} {...(doneLast ? { lead: <AgentProgress level={number} /> } : {})}
     compare={<>{guided.view.steps.map(({ step, note }) => note && <section key={step.id}><h3>{step.text}</h3><StepNote note={note} /></section>)}{doneLast && !demo?.active && <p className="guide-free">还想聊两句？先留在这里，双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</>}
-    {...(doneTask.run !== undefined && outputRun?.report?.outputs ? { reply: <><GuestLetterText label={ownLetter ? '您的信' : '来信'} text={currentLetter} format={letterFormat} /><LetterReply run={outputRun} model={answerModel} modelCalls={p.evidence?.modelCalls} compare={compare} /></> } : {})} close={() => setDoneOpen(null)} />;
+    {...(doneTask.run !== undefined && outputRun?.report?.outputs ? { replyTitle: outcome.title, reply: <><GuestLetterText label={ownLetter ? '您的信' : '来信'} text={currentLetter} format={letterFormat} /><LetterReply run={outputRun} model={answerModel} modelCalls={p.evidence?.modelCalls} compare={compare} /></> } : {})} close={() => setDoneOpen(null)} />;
   // 第四关导入叫人在“看全文”里找写着另一份资料的那句：只在这一步标亮它，运行结果和“本轮详情”里都标。
   const passage = guideStep?.id === 'find-reference' ? referencePassage(record) : null;
   const letterResults = <PassageToFind.Provider value={passage}><LetterResults {...(compare ? { compare } : {})} run={outputRun} label={ownLetter ? '您的信' : '来信'} letter={currentLetter} format={letterFormat} model={answerModel} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} arrived={Boolean(guided?.view.steps[guided.view.at]?.swapped)} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults></PassageToFind.Provider>;

@@ -24,7 +24,7 @@ export const GUESS = '我打不开链接。一般平信 100 克以内都行，�
 /** 换成赶船那封信，也一样只能凭印象。 */
 const GUESS_TIMETABLE = '我打不开链接。码头线我记得一天就一班，早上发车，具体您最好再问问驿站。';
 /** 第四关任务 1：看过取回的《寄信须知》再答，几个数都照资料里的写。 */
-export const MAILING_ANSWER = '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。';
+export const MAILING_ANSWER = '一封平信最重 20 克，收 1 元。超过 20 克到 60 克，每多 20 克加 1 元，零头按 20 克算。超过 60 克请按包裹寄。';
 
 const same = (a: string, b: string) => { try { return normalizeTaskUrl(a) === normalizeTaskUrl(b); } catch { return false; } };
 const text = (message: Message | undefined) => typeof message?.content === 'string' ? message.content : '';

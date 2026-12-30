@@ -25,11 +25,11 @@ const bad = runTrouble([{ code: 'CREDENTIAL_INVALID', message: '', severity: 'er
 beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
 afterEach(cleanup);
 
-it('引导、运行结果、完成弹窗里的来信：开头那段格式要求收在“附：给程序看的格式，不用读”里，默认不展开，点开是全文；没有这段的信照原样', () => {
+it('第四关来信直接写明给模型的查阅要求，展开能看完整原文，自己的信保持原样', () => {
   const { text, format } = guidedLevel('build-loop')!.tasks.at(-1)!.letter!; expect(text.startsWith(format!)).toBe(true);
   const ui = render(<GuestLetterText label="来信" text={text} format={format} />), fold = () => document.querySelector('details');
   expect(document.querySelector('.letter-asked')?.textContent).toBe(`来信：${text.slice(format!.length).trimStart()}`); expect(document.querySelector('.letter-asked')?.textContent).toContain('我下个月搬家');
-  expect(fold()!.open).toBe(false); expect(fold()!.querySelector('summary')?.textContent).toBe('附：给程序看的格式，不用读'); expect(fold()!.querySelector('p')?.textContent).toBe(format);
+  expect(fold()!.open).toBe(false); expect(fold()!.querySelector('summary')?.textContent).toContain('沿新网址查到没有新的为止'); expect(fold()!.querySelector('p')?.textContent).toBe(format);
   ui.rerender(<GuestLetterText label="您的信" text="你好" format={format} />); expect(document.querySelector('.letter-asked')?.textContent).toBe('您的信：你好'); expect(fold()).toBeNull();
 });
 it('第四关任务 1 十二步分五段：段名写在每段第一步上面，编号还是一路数下去；别的关没有段名', () => {
