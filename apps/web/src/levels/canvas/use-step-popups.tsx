@@ -58,7 +58,7 @@ export function useStepPopups({ step, ready, running = false, inside = false, ro
         // 还没切到要看的那一次：先叫他去点。指着整排按钮，气泡就在这一排的左边；只指那一个，会盖住它前面的几个。这时不拦 Esc，照旧关详情。
         : <CoachBubble key={`${look.id}-turn`} target={() => root.current?.querySelector(`${LATEST}.detail-activations:has(button:nth-of-type(${look.turn}))`) ?? null} kicker="看这里" title="先点这里" lines={[`切到“第 ${look.turn} 次”。`]} />)}
       {tip && <TipBubble key={step!.id} tip={tip} root={root} staff={staff} />}
-      {aside && <CoachBubble key={aside.said.id} above target={() => root.current?.querySelector(aside.said.at) ?? null} title={aside.said.title} lines={aside.said.lines} close={aside.close}><button type="button" className="primary" onClick={aside.close}>知道了</button></CoachBubble>}</>,
+      {aside && <CoachBubble key={aside.said.id} prefer="above" target={() => root.current?.querySelector(aside.said.at) ?? null} title={aside.said.title} lines={aside.said.lines} close={aside.close}><button type="button" className="primary" onClick={aside.close}>知道了</button></CoachBubble>}</>,
   };
 }
 

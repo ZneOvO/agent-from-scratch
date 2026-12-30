@@ -45,6 +45,11 @@ it('每个任务新出现的组件都有介绍页；介绍里说的端口，组�
   }
 });
 
+it('第六关介绍“检查用量”时区分执行线和数据线', () => {
+  render(<ComponentIntroPage kind="context.check" ports={teachingIntroPorts('context.check', 6)} />);
+  expect(document.body.textContent).toContain('只接执行线。它自己看上一次的用量，不用接数据线。');
+});
+
 it('第三、四关的 Tool Use 介绍页上没有“权限”：示意图和“收什么”都不提，第九关才有', () => {
   const page = (level: number) => { render(<ComponentIntroPage kind="tools.execute" ports={teachingIntroPorts('tools.execute', level)} />); const text = document.body.textContent!; cleanup(); return text; };
   for (const level of [3, 4]) { expect(page(level), `第 ${level} 关`).toContain('工具请求'); expect(page(level), `第 ${level} 关`).not.toContain('权限'); }

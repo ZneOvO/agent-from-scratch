@@ -33,11 +33,12 @@ const SLIM_KINDS: readonly string[] = ['round.append'], SLIM_HEADING = 50, SLIM_
 export const FOLDER_TITLE = 54, FOLDER_ICONS = 52, FOLDER_ICON_LIMIT = 7;
 /** 标题条上名字以外的几样（文件夹、“几样”和空档）占多宽；一整排图标占多宽。 */
 const FOLDER_CHROME = 128, FOLDER_ICON_ROW = FOLDER_ICON_LIMIT * 38 + 28;
+/** 画布和介绍页共用出口顺序。“压缩完”往上回到起点，“办完”平着去实际输出。done 在上方，两线不会一出门就交叉。 */
+export const moduleOutputOrder = (a: string, b: string) => Number(b === 'done') - Number(a === 'done');
 /** 模块卡：口上只写名字，一行一个。总留够一排图标的宽：往里添一张，卡不会跟着变宽。 */
 export function moduleGeometry(ports: readonly CanvasPort[], name: string, zoom = 0.8, label: (port: CanvasPort) => string = port => port.name): NodeGeometry {
   const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
-  // “压缩完”往上回到起点，“办完”平着去实际输出。两个模块都把 done 画在上方，免得两线一出门就交叉。
-  outputs.sort((a, b) => Number(b.name === 'done') - Number(a.name === 'done'));
+  outputs.sort((a, b) => moduleOutputOrder(a.name, b.name));
   const target = portTargetSize(Math.min(0.8, zoom)), labelInset = Math.max(18, Math.ceil(target / 2));
   const labelWidth = (group: readonly CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(label(p), 19) + 8));
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, textWidth(name, 22) + FOLDER_CHROME, FOLDER_ICON_ROW);

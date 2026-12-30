@@ -3,6 +3,7 @@ import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/cont
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
 import { FolderFace } from '../../editor/sharedcanvas/FolderFace';
+import { moduleOutputOrder } from '../../editor/sharedcanvas/geometry';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
 import { keptModule } from '../../editor/modules';
 import { MODULES } from '../../../../../packages/levels/src/modules';
@@ -24,19 +25,21 @@ function ModuleSpecimen({ module, ports, kinds }: { module: ModuleKind; ports: r
   </figure>;
 }
 function PortList({ heading, items, ports, none }: { heading: string; items: readonly ModuleIntroPort[]; ports: readonly ModulePort[]; none?: string | undefined }) {
-  const shown = items.flatMap(item => { const port = ports.find(port => port.id === item.port); return port ? [{ ...item, name: port.name }] : []; });
+  const shown = ports.flatMap(port => { const item = items.find(item => item.port === port.id); return item ? [{ ...item, name: port.name }] : []; });
   if (!shown.length && !none) return null;
   return <section><h3>{heading}</h3>{shown.length ? <ul>{shown.map(item => <li key={item.port}><strong>{item.name}</strong>：{item.text}</li>)}</ul> : <p>{none}</p>}</section>;
 }
 /** 一个模块一页：长什么样、管什么、输入什么、输出什么、里面有哪几样。kinds 是现在收在里面的几种，同一种有几张就写几遍。 */
 export function ModuleIntroPage({ module, ports, kinds }: { module: ModuleKind; ports: readonly ModulePort[]; kinds: readonly string[] }) {
   const intro = MODULE_INTROS[module];
+  const inputs = ports.filter(port => port.direction === 'input');
+  const outputs = ports.filter(port => port.direction === 'output').sort((a, b) => moduleOutputOrder(a.id, b.id));
   return <div className="intro-page">
-    <ModuleSpecimen module={module} ports={ports} kinds={kinds} />
+    <ModuleSpecimen module={module} ports={[...inputs, ...outputs]} kinds={kinds} />
     <section className="intro-like"><h3>管什么</h3>{intro.does.split('\n').map(line => <p key={line}>{line}</p>)}</section>
     <div className="intro-columns">
-      <PortList heading="输入什么" items={intro.takes} ports={ports.filter(port => port.direction === 'input')} none={intro.takesNone} />
-      <PortList heading="输出什么" items={intro.gives} ports={ports.filter(port => port.direction === 'output')} />
+      <PortList heading="输入什么" items={intro.takes} ports={inputs} none={intro.takesNone} />
+      <PortList heading="输出什么" items={intro.gives} ports={outputs} />
     </div>
     <section><h3>里面有哪几样</h3><ul className="intro-inside">{[...new Set(kinds)].map(kind => { const count = kinds.filter(item => item === kind).length; return <li key={kind}><ComponentIcon kind={kind} />{componentTitle(kind)}{count > 1 && `（${count} 张）`}</li>; })}</ul></section>
   </div>;

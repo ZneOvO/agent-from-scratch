@@ -28,7 +28,7 @@ export const levelFourScenes = {
       { kind: 'say', text: '信里只给了一份资料的网址。' },
       { kind: 'choose', options: [
         { text: '一份资料里不就都写着吗？', reply: '不一定。资料里常写着“详见另一份”，读了才知道。' },
-        { text: '会出什么事？', reply: '您先听听，我取回一份就停了。' },
+        { text: '会出什么事？', reply: '我取回一份就停了。' },
       ] },
       { kind: 'say', text: '您先听听我会怎么答。' },
     ],

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ReplayingRun } from './use-runtime-playback';
 import type { NodeGeometry } from './geometry';
 import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { PaperSheet } from './PaperSheet';
@@ -16,9 +18,11 @@ export function ComponentIcon({ kind }: { kind: string }) {
  * `count` 是“本轮新增上下文”里现在有几条，写在状态条上。矮一点的卡没有说明和状态条，运行时看边框；出错时在名字下面写一行。 */
 export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, unused = false, note, count }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; unused?: boolean; note?: string | undefined; count?: number | undefined }) {
   const { shape, tone, caption } = componentAppearance(kind);
-  const data = isDataOnlyKind(kind);
+  const data = isDataOnlyKind(kind), replaying = useContext(ReplayingRun);
   // 要学习者去看的两种：执行失败、需检查。矮卡片没有状态条，写在名字下面。
   const alarm = state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : null;
+  const stateText = replaying && (state === 'running' || state === 'receiving') ? '回放中' : runtimeStateLabel[state];
+  const status = count === undefined ? stateText : replaying ? `回放中 · ${count} 条` : `现在有 ${count} 条`;
   const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
   if (!geometry) return graphic;
   return <span className={`component-assembly assembly-${shape} tone-${tone} ${data ? 'assembly-data' : 'assembly-act'}`} data-component-kind={kind} data-slim={geometry.slim} style={{ width: geometry.width, height: geometry.height }}>
@@ -30,6 +34,6 @@ export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagno
         {geometry.slim ? alarm && <span className="component-caption component-alarm" data-diagnostic={state !== 'failed'}>{alarm}</span> : note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
       </span>
     </span>
-    {!geometry.slim && <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{alarm ?? (unused && state === 'idle' ? '还没接通' : count !== undefined ? `现在有 ${count} 条` : runtimeStateLabel[state])}</span>}
+    {!geometry.slim && <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{alarm ?? (unused && state === 'idle' ? '还没接通' : status)}</span>}
   </span>;
 }

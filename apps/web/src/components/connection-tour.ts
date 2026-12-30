@@ -14,7 +14,7 @@ export const connectionStops = (demo: boolean, openDocs: () => void, greets = fa
   const filled = demo ? ['演示里已经填好。'] : [];
   return [
     { key: 'service', title: '模型服务', lines: ['电话打给哪一家。DeepSeek、Kimi 这些公司都提供模型，选您有账号的那家。', '还没有账号，可以选“试过，能用”里的。', ...filled] },
-    { key: 'model', title: '模型名称', lines: ['一家有好几个模型，这里写用哪一个。', '要照那家 API 文档里的写法填，不是网页上看到的产品名。', ...filled], more: { label: API_DOCS_ENTRY.title, open: openDocs } },
+    { key: 'model', title: '模型名称', lines: ['一家有好几个模型。这里自动填好的型号可以直接用。', '要自己填或换型号，照服务商 API 文档里的名称填。网页上的产品名可能不同。', ...filled], more: { label: API_DOCS_ENTRY.title, open: openDocs } },
     { key: 'endpoint', title: '服务地址', lines: ['电话号码。程序往这个网址发消息。', '选好模型服务就自动填上，一般不用改。', ...filled] },
     { key: 'key', title: 'API key', lines: ['电话卡。那家靠它认出是您，话费也记在您账上。', demo ? '演示里放了一张占位的卡，不用填真的。' : '在那家的网站上新建一个，复制过来。它像密码，别发给别人。'] },
     { key: 'save', title: '保存并连接', lines: saveLines(demo, greets) },

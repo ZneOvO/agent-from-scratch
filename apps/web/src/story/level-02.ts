@@ -30,7 +30,7 @@ export const levelTwoScenes = {
       { kind: 'say', text: '我问她寄到哪里，她说刚才不是说过了吗。' },
       { kind: 'choose', options: [
         { text: '你怎么连自己是谁都不知道？', reply: '没人告诉过我。我每次只看得到您递来的那封信。' },
-        { text: '刚说过的也忘了？', reply: '不是忘了。上一封信，这次没人递给我。' },
+        { text: '上一封信，你这次看得见吗？', reply: '看不见。这次没人把上一封信递给我。' },
       ] },
       { kind: 'say', text: '她今天又来信了。您先听听我会怎么答。' },
     ],

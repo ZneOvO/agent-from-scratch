@@ -65,7 +65,7 @@ it('第四关任务 1 最后一步：切到“第 2 次”才算看，说清后�
 });
 /** 取回的那份资料，照运行结果里的样子画。 */
 const PASSAGE = '转寄单要在搬家前几天交，写在《转寄单填写说明》里，网址是 https://yizhan.example/notice/form-1a2b', PAGE = `${'前面讲转寄的规矩。'.repeat(30)}\n\n${PASSAGE}\n\n${'后面还有别的规矩。'.repeat(20)}`;
-const fetched = (body: string | null, find: string | null = body && PASSAGE) => <PassageToFind.Provider value={find}><ToolResults results={[body === null ? { tool_call_id: 'a', status: 'error', error: { message: '读不到' } } : { tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }]} /></PassageToFind.Provider>;
+const fetched = (body: string | null, find: string | null = body && PASSAGE) => <PassageToFind.Provider value={find ? { text: find } : null}><ToolResults results={[body === null ? { tool_call_id: 'a', status: 'error', error: { message: '读不到' } } : { tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }]} /></PassageToFind.Provider>;
 const recorded = (body: string | null) => ({ modelCalls: [], toolCalls: [{ invocation: { request: { id: 'a' } }, result: body === null ? { status: 'error' } : { status: 'success', value: { textContent: body } } }] }) as unknown as ExecutionEvidence;
 it('第四关导入：气泡就指着运行结果里的“看全文”，点开换成指着标亮的那一段；点了“看完了”才算做到', async () => {
   seen.mockClear(); render(<Page step={of('build-loop', 1, 'find-reference')} reply={false} shown="ready" record={recorded(PAGE)}><div className="letter-results">{fetched(PAGE)}</div></Page>);
