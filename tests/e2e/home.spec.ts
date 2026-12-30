@@ -80,8 +80,11 @@ test('下载课程的连接卡住了：过一会儿自己再要一份，打开�
   // 第一份一直不回，直到第二份已经打开课程，再放它过去。
   let release = () => {}; const held = new Promise<void>(done => { release = done; });
   await page.route(/\/assets\/main-[^/]+\.js$/, async route => { await held; await route.continue(); });
+  // 第二份等看到那行字再放：本机太快，不等的话一闪就过去了。
+  let second = () => {}; const seen = new Promise<void>(done => { second = done; });
+  await page.route(/\/assets\/main-[^/]+\.js\?again=/, async route => { await seen; await route.continue(); });
   await page.goto('/?learn');
-  await expect(page.getByText('网络有点慢，正在重新下载')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('网络有点慢，正在重新下载')).toBeVisible({ timeout: 30_000 }); second();
   const course = page.getByRole('region', { name: '连接模型工作台' }); await expect(course).toBeVisible();
   const late = page.waitForResponse(/\/assets\/main-[^/]+\.js$/); release(); await late; await page.waitForTimeout(1_000);
   await expect(course).toHaveCount(1); await expect(page.getByText('正在打开课程')).toHaveCount(0);
