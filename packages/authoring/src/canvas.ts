@@ -111,6 +111,14 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
       edges.push({ from: edge.from.nodeId, exit: edge.from.port, to });
       sourceMap.edges.push({ runtimeFrom: edge.from.nodeId, runtimeExit: edge.from.port, runtimeTo: to, userEdgeId: edge.id, role: 'control' });
     }
+    // 尚未搭循环也可以先沿直线更新本轮消息。独立运行从空记录开始；有循环历史时仍由每圈的入口负责清空。
+    if (round && graph.nodes.some(node => node.kind === 'round.append') && !graph.nodes.some(node => node.kind === 'history.loop')) {
+      const first = `${round.id}/empty`;
+      add({ id: first, kind: 'state.write', version: '1.0.0', config: { key: roundKey, operation: 'set' }, inputs: { value: { kind: 'constant', value: [] } } }, round.id, 'round-empty', { value: 'messages' });
+      edges.push({ from: first, exit: 'next', to: entryNodeId });
+      sourceMap.edges.push({ runtimeFrom: first, runtimeExit: 'next', runtimeTo: entryNodeId, userEdgeId: null, role: 'data-order' });
+      entryNodeId = first;
+    }
     // 排数据组件：只给数据的组件插到要用它的做事组件前面，用到两处就做两份；没人用的这次不跑。
     const arranged = arrangeDataComponents({ entryNodeId, nodes, edges }, node => isDataOnlyKind(node.kind));
     if (arranged.diagnostics.length) return { ok: false, diagnostics: arranged.diagnostics };

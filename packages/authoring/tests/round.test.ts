@@ -30,14 +30,26 @@ describe('画布上的一张，对应方案里的几块', () => {
     const graph = roundLoopCanvas(), old = { ...graph, nodes: graph.nodes.map(item => item.id === 'round' ? { ...item, kind: 'messages.appendToolResults' } : item) };
     expect(codes(compileRoundCanvas(old))).toEqual(expect.arrayContaining(['CANVAS_COMPONENT@round']));
   });
-  it('组件没有设置；没有循环历史清空过，就不能往里加', () => {
+  it('更新用的是收件夹的状态，不能另设名字', () => {
     const graph = roundLoopCanvas();
     expect(codes(compileRoundCanvas({ ...graph, nodes: graph.nodes.map(item => item.id === 'said' ? { ...item, config: { key: 'mine' } } : item) }))).toEqual(['NODE_CONFIG@said']);
+  });
+  it('还没接循环时，直线试跑先清空收件夹，再把模型响应记进去', () => {
+    const graph = roundLoopCanvas();
     const flat = { ...graph, nodes: [...graph.nodes.filter(item => ['current', 'call', 'output', 'round', 'said'].includes(item.id))], edges: [
       { id: 'a', kind: 'data' as const, from: { nodeId: 'current', port: 'text' }, to: { nodeId: 'call', port: 'text' } }, { id: 'b', kind: 'data' as const, from: { nodeId: 'call', port: 'text' }, to: { nodeId: 'output', port: 'text' } }, { id: 'c', kind: 'data' as const, from: { nodeId: 'call', port: 'response' }, to: { nodeId: 'said', port: 'content' } },
       { id: 'd', kind: 'control' as const, from: { nodeId: 'call', port: 'next' }, to: { nodeId: 'said', port: 'enter' } }, { id: 'e', kind: 'control' as const, from: { nodeId: 'said', port: 'next' }, to: { nodeId: 'output', port: 'enter' } },
     ] };
-    expect(codes(compileRoundCanvas(flat))).toEqual(['STATE_NOT_AVAILABLE@said']);
+    const trial = compileRoundCanvas(flat);
+    if (!trial.ok) throw new Error(JSON.stringify(trial.diagnostics));
+    const straight = trial.solution.agents[0]!.flow, key = 'canvas/round/round';
+    expect(straight.entryNodeId).toBe('round/empty');
+    expect(straight.nodes.find(item => item.id === straight.entryNodeId)).toMatchObject({
+      kind: 'state.write', config: { key, operation: 'set' }, inputs: { value: { kind: 'constant', value: [] } },
+    });
+    expect(straight.nodes.find(item => item.id === 'said')?.config).toEqual({ key, operation: 'append' });
+    expect(straight.edges.filter(edge => edge.from === 'call' || edge.from === 'said').map(edge => [edge.from, edge.to])).toEqual([['call', 'said'], ['said', 'output']]);
+    expect(trial.sourceMap.nodes.find(item => item.runtimeNodeId === straight.entryNodeId)).toMatchObject({ userNodeId: 'round', role: 'round-empty' });
   });
   it('还没解锁的关用不了：规则里没有就拦下', () => {
     const solution = roundSessionSolution(2), rules = sessionControlRules(5, 6, solution), locked = { ...rules, availableCapabilities: rules.availableCapabilities.filter(item => !item.id.startsWith('round.')) };

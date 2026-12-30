@@ -10,6 +10,14 @@ const shot = (page: Page, name: string) => process.env.E2E_SHOTS ? page.waitForT
 const at = (page: Page) => page.locator('.guide-announce').last(), now = (page: Page) => page.locator('.guide-steps > li[aria-current=step]'), noSkip = (page: Page) => expect(page.locator('.guide-rail').getByRole('button', { name: /跳过/ })).toHaveCount(0);
 const AGAIN = '刚才那次没跑成，不算';
 
+test('第四关从没有位置记录的进度打开，Tool Use 也在引导栏外面', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await openCourse(page); await passCanvasLevels(page); await openLevel(page, '搭建循环', 'build-loop');
+  const tool = page.locator('.canvas-node').filter({ hasText: 'Tool Use' });
+  await expect(tool).toBeInViewport({ ratio: 0.99 });
+  await tool.click({ trial: true });
+});
+
 test('第四关导入跑到一半断了：拒绝、停止、刷新都不算，说清再点一次；跑成了接着走', async ({ page, model }) => {
   test.setTimeout(120_000);
   await openCourse(page); await passCanvasLevels(page); await openLevel(page, '搭建循环', 'build-loop');

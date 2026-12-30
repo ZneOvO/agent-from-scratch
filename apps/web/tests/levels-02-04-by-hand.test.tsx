@@ -84,12 +84,18 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
 
   // 第四关：提示说的是看得见的那张模块卡，亮的也是它的口。
   await step('点“运行”，听听她怎么答'); await waitFor(() => expect(shown()).toContain('module-context')); await run(); await step('找另一份资料写在哪'); fireEvent.click(await waitFor(() => { const more = find('.letter-results .fetched-page-more'); expect(more).toBeTruthy(); return more!; })); await read('找另一份资料写在哪'); await step('看看她被叫了几次'); await look('call', '她只被叫了一次'); await close(); await onward('导入', '下一个任务：看完再回');
-  await step('放上四样新组件'); const history = await take('history.loop'), branch = await take('branch.tools'), round = await take('round.context'), said = await take('round.append'), got = await take('round.append');
-  await step('把原来的消息交给循环历史'); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('“上下文组装”的“消息列表”→ 循环历史的“历史上下文”'); await join('把原来的消息交给循环历史', '上下文组装 输出 消息列表', `${history} 输入 initial`);
-  await join('让循环历史把消息递给她', `${history} 输出 messages`, 'call 输入 messages'); await join('把新添的几条接到后面', `${round} 输出 messages`, `${history} 输入 update`); await join('把新添的两样加进去', 'call 输出 response', `${said} 输入 content`); await join('把新添的两样加进去', `${use} 输出 results`, `${got} 输入 content`);
-  await cut('删掉资料直通出口的线', 'output', '工具结果'); await join('把她的回信放到出口', 'call 输出 text', 'output 输入 text'); await join('让判断看她有没有工具请求', 'call 输出 toolRequests', `${branch} 输入 toolRequests`);
-  for (const [from, to] of [[`${history} 输出 next`, 'call 输入 enter'], ['call 输出 next', `${said} 输入 enter`], [`${said} 输出 next`, `${branch} 输入 enter`], [`${branch} 输出 true`, `${use} 输入 enter`], [`${use} 输出 next`, `${got} 输入 enter`], [`${branch} 输出 false`, 'output 输入 enter']] as const) await join('接执行线', from, to);
-  await join('转回循环历史', `${got} 输出 next`, `${history} 输入 repeat`); await step('点“运行”，看她的回信'); await run(); await step('看看她第二次看到了什么');
+  await step('放上收件夹和第一张“更新”'); const round = await take('round.context'), said = await take('round.append');
+  await join('让第一张“更新”收到她的原话', 'call 输出 response', `${said} 输入 content`); await join('让她说完就记', 'call 输出 next', `${said} 输入 enter`); await join('记完请求，再去取资料', `${said} 输出 next`, `${use} 输入 enter`);
+  await step('在 Tool Use 旁再放一张'); const got = await take('round.append');
+  await join('让第二张“更新”收到资料', `${use} 输出 results`, `${got} 输入 content`); await join('取到资料就记下来', `${use} 输出 next`, `${got} 输入 enter`); await join('记完资料，先照旧送到出口', `${got} 输出 next`, 'output 输入 enter');
+  await step('点“运行”，试试这条直线'); await run(); await step('看看记下了什么'); await read('记下了，她读过了吗？');
+  await step('放上“是否有工具请求”'); const branch = await take('branch.tools');
+  await join('让判断看她有没有工具请求', 'call 输出 toolRequests', `${branch} 输入 toolRequests`); await join('记完她的话，先判断', `${said} 输出 next`, `${branch} 输入 enter`); await join('有请求才去取资料', `${branch} 输出 true`, `${use} 输入 enter`);
+  await cut('删掉资料直通出口的线', 'output', '工具结果'); await join('把她的回信放到出口', 'call 输出 text', 'output 输入 text'); await join('无请求才送出回信', `${branch} 输出 false`, 'output 输入 enter');
+  await step('放上“循环历史”'); const history = await take('history.loop');
+  await step('先放进原来的消息'); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('“上下文组装”的“消息列表”→ 循环历史的“历史上下文”'); await join('先放进原来的消息', '上下文组装 输出 消息列表', `${history} 输入 initial`);
+  await join('让循环历史把消息递给她', `${history} 输出 messages`, 'call 输入 messages'); await join('每次备好消息就叫她', `${history} 输出 next`, 'call 输入 enter'); await join('把刚才记下的内容接在后面', `${round} 输出 messages`, `${history} 输入 update`);
+  await join('记完资料，转回去再读', `${got} 输出 next`, `${history} 输入 repeat`); await step('点“运行”，看她的回信'); await run(); await step('看看她第二次看到了什么');
   const second = async (title: string) => { await inspect('call'); fireEvent.click(await waitFor(() => { const turn = all('.component-details button').find(button => button.textContent!.includes('第 2 次')); expect(turn).toBeTruthy(); return turn!; })); await read(title); await close(); };
   await second('后面多了两条'); await onward('任务 1', '下一个任务：查完再查'); await step('点“运行”，这回信里只有一个网址'); await run(); await step('看看第二次请求的网址是哪来的'); await second('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底');
   // 两张“更新本轮上下文”长得一样：要选的那张圈着；选成另一张，说清要的是哪张。

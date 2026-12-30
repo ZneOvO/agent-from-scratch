@@ -98,10 +98,10 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   'round.append': {
     title: '本轮新增上下文，和更新它的组件',
     pair: 'round.context',
-    like: '本轮新增上下文是个收件夹：每一圈开始时是空的，自己不会往里收东西。\n往里放的是“更新本轮上下文”：走到它，就把收到的那一样放进收件夹的最后。要放几样，就摆几张。\n转回循环历史时，夹子里的都接到那叠消息后面，夹子又空了。',
+    like: '“本轮新增上下文”像个空收件夹。\n先用一张“更新本轮上下文”，把她的工具请求放进去。\n圆口告诉“更新”记什么。执行线走到它的方口时，它才会记。收件夹只管存放，不用接执行线。',
     takes: [{ port: 'content', text: '一次收一样：她这次的回话，或者工具结果。' }],
     gives: [],
-    givesNone: '“更新”不往下交东西，它只改本轮新增上下文。本轮新增上下文交出这一圈新添的几条，给循环历史。',
+    givesNone: '要看记下的内容，去看“本轮新增上下文”。每记一样，就添在最后。',
   },
   'branch.tools': {
     title: '是否有工具请求',
@@ -114,7 +114,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   'history.loop': {
     title: '循环历史',
-    like: '一叠越放越厚的消息，每次打电话都整叠递给她。她只看得到这一叠，这一叠就叫上下文。',
+    like: '第一次，递给她原来的消息。执行线转回来时，把收件夹里的新消息接在后面，腾空收件夹，再把这一叠都递给她。',
     takes: [
       { port: 'initial', text: '第一圈要给她的消息。' },
       { port: 'update', text: '这一圈新添的几条，接在后面，前面的不动。' },

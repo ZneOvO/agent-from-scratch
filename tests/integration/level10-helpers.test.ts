@@ -71,7 +71,7 @@ describe('第十关第 2 步：派活从页面一路跑通', () => {
     expect(returned).toMatchObject({ helper: '看代码的', done: true, text: 'range(6)：一周只算了 6 天，周日没算。', used: { calls: 2, tools: 1 } });
     const timeline = runTimeline(report)!;
     expect(timeline.rows.map(row => [row.name, row.bars.filter(bar => bar.kind !== 'queued').map(bar => bar.kind)])).toEqual([['她', ['model', 'tool', 'model']], ['帮手「看代码的」', ['model', 'tool', 'model']]]);
-    expect(timeline.rows[1]!.statusLabel).toBe('办完');
+    expect(timeline.rows[1]!.statusLabel).toBe('已交回');
     expect(runBudget(report, runLimits(archive, runId))).toMatchObject({ limit: 8, reserved: 2, usedModelCalls: 4, segments: [{ name: '她', modelCalls: 2, toolCalls: 1 }, { name: '「看代码的」', modelCalls: 2, toolCalls: 1 }] });
     expect(runWorkbench(archive, report, null).map(row => [row.name, row.windowTokens])).toEqual([['她', null], ['「看代码的」', 20_000]]);
     expect(herRequests(archive)).toHaveLength(2);

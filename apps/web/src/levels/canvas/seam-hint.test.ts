@@ -36,20 +36,21 @@ it('第四关导入：断了“上下文组装”那根线，先叫他接回去�
   expect(said('build-loop', 1, cut(boardOf('call-tools'), 'module-context.messages', 'call.messages'))).toEqual(['repair-stack', '把备好的消息接回电话线', '“上下文组装”的“消息列表”→ LLM Call 的“消息列表”。']);
   expect(said('build-loop', 1, boardOf('build-loop'))[0]).not.toBe('repair-stack');
 });
-it('第四关导入：断了“工具结果”到实际输出那根，先叫他接回去；带着搭好的圈进来的、任务 1 起，都不催', () => {
+it('第四关导入和直线试跑都需要“工具结果”通往实际输出，已搭好圈时不催', () => {
   const carried = boardOf('call-tools'), broken = cut(carried, 'tool.results', 'output.toolResults');
   expect(said('build-loop', 1, broken)).toEqual(['repair-result', '把取回的资料接回出口', 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。']);
   // 两根都断了，一根一根接。
   expect(said('build-loop', 1, cut(broken, 'module-context.messages', 'call.messages'))[0]).toBe('repair-stack');
-  expect(said('build-loop', 1, boardOf('build-loop'))[0]).toBe('try-moving'); expect(said('build-loop', 2, broken)[0]).toBe('add-parts'); expect(said('build-loop', 3, boardOf('build-loop'))[0]).not.toMatch(/^repair/);
+  expect(said('build-loop', 1, boardOf('build-loop'))[0]).toBe('try-moving'); expect(said('build-loop', 2, broken)[0]).toBe('repair-result'); expect(said('build-loop', 3, boardOf('build-loop'))[0]).not.toMatch(/^repair/);
 });
-it('第四关任务 1：一开头不介绍；轮到哪一步，才介绍那一步用到的；先接了后面的，接上就补上；做完了不再介绍', () => {
+it('第四关任务 1：先介绍两张配合使用的组件，有旧草稿就补介绍已放好的组件，做完了不再介绍', () => {
   const level = guidedLevel('build-loop')!, due = (board: ModuleBoard, passed = false, seen: string[] = []) => introsDue(guideView(level, { ...GUIDE_START, task: 2 }, now(board, { passed, seen })));
   const full = boardOf('build-loop'), without = (...ids: string[]): ModuleBoard => ({ ...full, graph: { ...full.graph, edges: full.graph.edges.filter(edge => !ids.includes(edge.id)) } });
-  expect(due(boardOf('call-tools'))).toEqual([]);
-  const placed = without('initial', 'history-call', 'append-history', 'results-append', 'response-append', 'call-predicate'); expect(due(placed)).toEqual(['history.loop']);
-  expect(due(without('append-history', 'results-append', 'response-append', 'call-predicate'))).toEqual(['history.loop', 'round.append']); expect(due(without('call-predicate'))).toEqual(['history.loop', 'round.append', 'branch.tools']);
-  expect(due(without('initial', 'history-call', 'append-history', 'results-append', 'response-append'))).toEqual(['history.loop', 'branch.tools']);
+  expect(due(boardOf('call-tools'))).toEqual(['round.append']);
+  const placed = without('initial', 'history-call', 'append-history', 'results-append', 'response-append', 'call-predicate');
+  for (const graph of [placed, without('append-history', 'results-append', 'response-append', 'call-predicate'), without('call-predicate'), without('initial', 'history-call', 'append-history')]) {
+    expect(due(graph)).toEqual(['round.append', 'branch.tools', 'history.loop']);
+  }
   expect(due(full, true, ['second-seen'])).toEqual([]);
   // 别的任务、别的关照旧：一进任务就介绍新来的。
   expect(introsDue(guideView(guidedLevel('compose-messages')!, { ...GUIDE_START, task: 2 }, now({ graph: demoGraph('connect-model'), groups: [] })))).toEqual(['system.prompt', 'messages.build']);

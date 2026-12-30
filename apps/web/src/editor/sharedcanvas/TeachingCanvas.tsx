@@ -1131,6 +1131,15 @@ function CanvasInner(given: TeachingCanvasProps) {
       located.current = props.location;
     }
   }, [props.location, suspended, surfaceSize.width]);
+  const arrangedBoard = () => {
+    // 照画出来的图排：模块卡当一张卡片排，排好以后里面几样跟着卡片挪。
+    const { positions: before } = value.current.editorState, layered = hasModules(value.current), rescale = Boolean(session) || layered, width = surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (layered ? MODULE_ZOOM : session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity;
+    // 缩得小的时候卡会变高：先排一遍看缩到多少，再照那个大小排。
+    const arrangedAt = (zoom: number) => arrangeScene(value.current.graph, sceneOf(value.current, zoom), before, width);
+    let positions = arrangedAt(rescale ? 1 : viewport.zoom), view = fitAt(zoom => boxesOf(sceneAt(positions, zoom)), 1);
+    for (let i = 0; rescale && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
+    return { positions, viewport: view };
+  };
   // 画布没人挪过、缩放过的时候，替他把组件都放进视野：打开时就有组件的（演示备好的那份）先摆正一次，居中；自己从空画布放起来的，照他放的。
   // 窗口、右边一栏会变，所以画布大小一变就再看一次：每张卡都露着就不动，有露不全的才重新放。自己动过视野就不管了。
   const autoView = useRef<CanvasViewport | null>(null), openedFull = useRef<boolean | null>(null), openedAt = useRef<number | null>(null);
@@ -1140,6 +1149,12 @@ function CanvasInner(given: TeachingCanvasProps) {
     openedFull.current ??= routes.bounds.length > 0;
     if (!routes.bounds.length || !sameView(now, own)) return;
     openedAt.current ??= performance.now();
+    // 旧进度有模块却没带过来任何位置。逐张排成一行会让最右边的 Tool Use 藏在引导下面。
+    // 只补一张从未摆过的外层画布，已有位置和自己挪过的视野都保留。
+    if (openedFull.current && !inside && !viewTouched.current && hasModules(value.current) && !Object.keys(value.current.editorState.positions).length) {
+      const board = arrangedBoard();
+      autoView.current = board.viewport; layout(board, 'locate'); void flow.setViewport(board.viewport); return;
+    }
     if (!(openedFull.current && performance.now() - openedAt.current < OPENING_MS) && showsAll(now)) return;
     const view = openedFull.current ? fitAt(zoom => boxesOf(sceneAt(value.current.editorState.positions, zoom)), 1) : showAll(routes.bounds, now);
     if (sameView(view, now)) return;
@@ -1236,13 +1251,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       const { next, view } = tidied(value.current, at);
       layout({ positions: next.editorState.positions, viewport: view }, 'arrange', true); void flow.setViewport(view);
     } else {
-      // 照画出来的图排：模块卡当一张卡片排，排好以后里面几样跟着卡片挪。
-      const { positions: before } = value.current.editorState, layered = hasModules(value.current), rescale = Boolean(session) || layered, width = surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (layered ? MODULE_ZOOM : session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity;
-      // 缩得小的时候卡会变高：先排一遍看缩到多少，再照那个大小排。
-      const arrangedAt = (zoom: number) => arrangeScene(value.current.graph, sceneOf(value.current, zoom), before, width);
-      let positions = arrangedAt(rescale ? 1 : viewport.zoom), view = fitAt(zoom => boxesOf(sceneAt(positions, zoom)), 1);
-      for (let i = 0; rescale && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
-      layout({ positions, viewport: view }, 'arrange', true);
+      layout(arrangedBoard(), 'arrange', true);
     }
     // 用过这个按钮了，第三关不用再提它。
     markCoachSeen(ARRANGE_USED, false);

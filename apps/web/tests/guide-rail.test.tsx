@@ -32,11 +32,13 @@ it('第四关来信直接写明给模型的查阅要求，展开能看完整原�
   expect(fold()!.open).toBe(false); expect(fold()!.querySelector('summary')?.textContent).toContain('沿新网址查到没有新的为止'); expect(fold()!.querySelector('p')?.textContent).toBe(format);
   ui.rerender(<GuestLetterText label="您的信" text="你好" format={format} />); expect(document.querySelector('.letter-asked')?.textContent).toBe('您的信：你好'); expect(fold()).toBeNull();
 });
-it('第四关任务 1 十二步分五段：段名写在每段第一步上面，编号还是一路数下去；别的关没有段名', () => {
+it('第四关一次只看当前这段的步骤、图和标题。第一段看不到判断和循环', () => {
   const four = guidedLevel('build-loop')!, steps = () => [...document.querySelectorAll<HTMLElement>('.guide-steps > li')];
   const ui = render(<GuideRail {...props({ level: four, view: guideView(four, { task: 2, finished: false }, { ...situation, graph: demoGraph('call-tools'), connected: true, hired: true, tool: true }) })} />);
-  expect(steps()).toHaveLength(12); expect(steps().flatMap((item, index) => item.hasAttribute('data-section') ? [[index + 1, item.querySelector('.guide-section')!.textContent]] : [])).toEqual([[1, '放上组件'], [2, '让资料回到她手上'], [6, '出口换成回信'], [8, '排先后'], [11, '跑一次']]);
-  ui.rerender(<GuideRail {...props()} />); expect(document.querySelector('.guide-section')).toBeNull();
+  expect(steps()).toHaveLength(4); expect(document.querySelector('.guide-part')?.textContent).toContain('第 1 / 4 段 先记下她要查什么');
+  expect(document.querySelector('.guide-announce')?.textContent).toContain('第 1 段 · 第 1 / 4 步');
+  expect(document.querySelector('.guide-steps')?.textContent).not.toMatch(/是否有工具请求|循环历史/);
+  ui.rerender(<GuideRail {...props()} />); expect(document.querySelector('.guide-part')).toBeNull();
 });
 it('引导展开着盖住详情时点“帮我做这一步”，先收回去：不然详情在底下打开了也看不见', () => {
   const run = vi.fn(); render(<GuideRail {...props({ panel: details, help: { run, busy: false } })} />); fireEvent.click(toggle()!); expect(overlay()).toBeTruthy();

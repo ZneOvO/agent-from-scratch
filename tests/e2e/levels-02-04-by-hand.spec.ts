@@ -63,12 +63,17 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   const bubble = await frame('.coach-bubble'); expect(bubble.y + bubble.height).toBeLessThan((await frame('.canvas-toolbar')).y); expect(await page.locator('.canvas-node').evaluateAll(nodes => nodes.filter(node => { const box = node.getBoundingClientRect(); return !node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }).length)).toBe(0);
   await button(page, '整理布局').click(); await expect(tidy).toHaveCount(0); await run(page); await finish(page, '第四关');
 
-  // 第四关：“上下文组装”一直收着，头一根线就从它的口接出去。
+  // 第四关：先试跑直线，最后再从收着的“上下文组装”接到循环历史。
   await said(page, '点“运行”，听听她怎么答'); await expect(module(page, 'context')).toContainText('4 样'); await run(page); await said(page, '找另一份资料写在哪'); await page.locator('.letter-results .fetched-page-more').click(); await seen(page, '找另一份资料写在哪'); await look(page, '看看她被叫了几次', 'call', '她只被叫了一次'); await next(page, '导入', '下一个任务：看完再回');
-  await take(page, 'history.loop'); await take(page, 'branch.tools'); await take(page, 'round.context'); await take(page, 'round.append'); await take(page, 'round.append');
-  await said(page, '把原来的消息交给循环历史'); await expect(page.locator('.guide-steps li[aria-current=step]')).toContainText('“上下文组装”的“消息列表”'); await expect(module(page, 'context').locator('.canvas-port')).toHaveAttribute('data-hinted', 'true');
-  for (const step of ['把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面', '把新添的两样加进去', '把新添的两样加进去']) await join(page, step);
-  await cut(page, '删掉资料直通出口的线'); await join(page, '把她的回信放到出口'); await join(page, '让判断看她有没有工具请求'); for (let i = 0; i < 6; i++) await join(page, '接执行线'); await join(page, '转回循环历史');
+  await take(page, 'round.context'); await take(page, 'round.append');
+  for (const step of ['让第一张“更新”收到她的原话', '让她说完就记', '记完请求，再去取资料']) await join(page, step);
+  await take(page, 'round.append');
+  for (const step of ['让第二张“更新”收到资料', '取到资料就记下来', '记完资料，先照旧送到出口']) await join(page, step);
+  await said(page, '点“运行”，试试这条直线'); await run(page); await said(page, '看看记下了什么'); await seen(page, '记下了，她读过了吗？');
+  await take(page, 'branch.tools'); await join(page, '让判断看她有没有工具请求'); await join(page, '记完她的话，先判断'); await join(page, '有请求才去取资料');
+  await cut(page, '删掉资料直通出口的线'); await join(page, '把她的回信放到出口'); await join(page, '无请求才送出回信');
+  await take(page, 'history.loop'); await said(page, '先放进原来的消息'); await expect(page.locator('.guide-steps li[aria-current=step]')).toContainText('“上下文组装”的“消息列表”'); await expect(module(page, 'context').locator('.canvas-port')).toHaveAttribute('data-hinted', 'true');
+  for (const step of ['先放进原来的消息', '让循环历史把消息递给她', '每次备好消息就叫她', '把刚才记下的内容接在后面', '记完资料，转回去再读']) await join(page, step);
   await said(page, '点“运行”，看她的回信'); await run(page); await look(page, '看看她第二次看到了什么', 'call', '后面多了两条', 2); await next(page, '任务 1', '下一个任务：查完再查'); await run(page); await look(page, '看看第二次请求的网址是哪来的', 'call', '第二次请求的网址', 2); await next(page, '任务 2', '下一个任务：顺着查到底');
   // 两张“更新本轮上下文”，要选的那张圈着。
   await said(page, '把 Tool Use 和它后面那张收成一个模块'); const spots = page.locator('.react-flow__node:has(.canvas-spot-tag)'); await expect(spots).toHaveCount(2); for (const id of await spots.evaluateAll(list => list.map(node => (node as HTMLElement).dataset.id!))) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });

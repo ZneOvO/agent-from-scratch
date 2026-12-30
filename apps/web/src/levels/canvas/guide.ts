@@ -79,8 +79,8 @@ export type GuideHelp =
   | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' | 'results' };
 export interface GuideStep {
   readonly id: string;
-  /** 步骤多的任务分成几段：写在每一段的第一步上，引导里显示在它上面。 */
-  readonly section?: string;
+  /** 当前一段要解决的问题。写在该段第一步上，随步骤切换说明、图和组件箱，任务进度仍沿用原来的编号。 */
+  readonly section?: Pick<GuideTask, 'title' | 'teach' | 'opens' | 'fresh' | 'figure'>;
   /** 一步只写一个动作。 */
   readonly text: string; readonly hint: string;
   /** 演示里换成这句提示。正式模式里说花钱的话，演示里不成立。 */
@@ -282,6 +282,8 @@ export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject =
 
 export interface GuideView {
   readonly task: GuideTask; readonly number: number;
+  /** 只展示眼前这一段，保留全任务下标供接线、核验和补步使用。end 不含在内。 */
+  readonly section?: { title: string; number: number; count: number; start: number; end: number };
   /** 先讲的一段，连上跟着运行设置变的那一小段。 */
   readonly teach: string;
   readonly steps: readonly { readonly step: GuideStep; readonly done: boolean; /** 做到以后写在这一步下面的那段。 */ readonly note?: GuideNote | null; /** 这一步的信已经换上了，还没跑：按钮收起来，写“已换好”。 */ readonly swapped?: boolean }[];
@@ -348,7 +350,19 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   const letter = task.steps.find(step => step.action?.does === 'letter' && step.trial?.letter?.text === now.letter)?.trial?.letter ?? task.letter;
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   const teach = task.callsNote && now.maxModelCalls ? `${task.teach}\n${task.callsNote(now.maxModelCalls)}` : task.teach;
-  return { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
+  const view: GuideView = { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
+  const starts = steps.flatMap(({ step }, index) => step.section ? [{ index, section: step.section }] : []);
+  if (!starts.length || at < 0) return view;
+  const part = starts.findLastIndex(item => item.index <= at);
+  if (part < 0) {
+    // 插步只展示修补提示。仍保留后面的运行步骤，修复之前不能绕过引导提前运行。
+    const next = starts[0]!.section;
+    return { ...view, task: { ...task, opens: next.opens, fresh: [] }, figure: [], teach: '',
+      section: { title: '先补上这一步', number: 1, count: starts.length, start: 0, end: starts[0]!.index } };
+  }
+  const { index: start, section } = starts[part]!;
+  return { ...view, task: { ...task, opens: section.opens, fresh: section.fresh }, teach: section.teach, figure: section.figure(now),
+    section: { title: section.title, number: part + 1, count: starts.length, start, end: starts[part + 1]?.index ?? steps.length } };
 }
 
 /** 现在该介绍哪几种组件：进这个任务要介绍的，加上轮到了的那一步用到的。先动手接了后面的，接上就补上。看过的由介绍那边跳过；任务做完就不再介绍。 */

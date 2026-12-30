@@ -159,8 +159,6 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
   const announce = page.locator('.guide-announce'); await announce.waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
-  // 执行线一步接一根，同一句话要按好几次，直到换成下一步。
-  const again = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); for (let i = 0; i < 12 && (await announce.textContent())?.includes(step); i++) { await button(page, '帮我做这一步').first().click(); await page.waitForTimeout(200); } await expect(announce).not.toContainText(step); };
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：第三关的方案，工具只取回一份就停了，资料原样放到出口。
   await help('点“运行”，听听她怎么答'); await expect(announce).toContainText('找另一份资料写在哪', { timeout: 60_000 });
@@ -176,14 +174,28 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await help('看看她被叫了几次'); await read(page, '她只被叫了一次');
   await done('导入', '下一个任务：看完再回');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
-  // 任务 1：第三关带来的两根执行线一直在；先接数据线。
-  for (const step of ['放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面']) await help(step);
-  // 两张“更新本轮上下文”，她的工具请求和工具结果各接一张，一根一根接。
-  await expect(page.locator('.canvas-node').filter({ hasText: '更新本轮上下文' })).toHaveCount(2); await again('把新添的两样加进去');
-  for (const step of ['删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求']) await help(step);
-  await expect(announce).toContainText('接执行线');
-  // 演示直接打开第四关，没看过那张讲两种线的卡，补弹一次；再一根根接上，第三关那两根自动换掉，正好 7 根。
-  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click(); await again('接执行线'); await help('转回循环历史'); await expect(page.locator('.react-flow__edge[aria-label^="控制"]')).toHaveCount(7); await help('点“运行”，看她的回信');
+  // 先把两张“更新”各自插进第三关的执行线，试跑以后才引入判断和循环。
+  const shelfPart = (name: string) => page.locator(`[data-add="${name}"]`), executionEdges = page.locator('.react-flow__edge[aria-label^="控制"]');
+  await expect(page.locator('.guide-part')).toContainText('先记下她要查什么');
+  await expect(shelfPart('history.loop')).toHaveCount(0); await expect(shelfPart('branch.tools')).toHaveCount(0);
+  await help('放上收件夹和第一张“更新”'); await expect(page.locator('.canvas-node').filter({ hasText: '更新本轮上下文' })).toHaveCount(1);
+  await help('让第一张“更新”收到她的原话');
+  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click();
+  for (const step of ['让她说完就记', '记完请求，再去取资料']) await help(step);
+  await expect(executionEdges).toHaveCount(3); await expect(page.locator('.guide-part')).toContainText('再记下取回的资料');
+  for (const step of ['在 Tool Use 旁再放一张', '让第二张“更新”收到资料', '取到资料就记下来', '记完资料，先照旧送到出口']) await help(step);
+  await expect(page.locator('.canvas-node').filter({ hasText: '更新本轮上下文' })).toHaveCount(2); await expect(executionEdges).toHaveCount(4);
+  await help('点“运行”，试试这条直线');
+  const log = page.getByRole('region', { name: '本轮新增上下文' });
+  await expect(log).toContainText('本轮新增上下文 · 2 条', { timeout: 60_000 }); await expect(log).toContainText('模型调用了 1 次');
+  await expect(log.locator('li')).toHaveText(['模型的工具请求 · read_webpage', '工具结果《寄信须知》']);
+  await expect(page.locator('.before-after')).toHaveCount(0); await expect(shelfPart('branch.tools')).toHaveCount(0);
+  await read(page, '记下了，她读过了吗？');
+  await expect(shelfPart('branch.tools')).toBeEnabled(); await expect(shelfPart('history.loop')).toHaveCount(0);
+  for (const step of ['放上“是否有工具请求”', '让判断看她有没有工具请求', '记完她的话，先判断', '有请求才去取资料', '删掉资料直通出口的线', '把她的回信放到出口', '无请求才送出回信']) await help(step);
+  await expect(shelfPart('history.loop')).toBeEnabled();
+  for (const step of ['放上“循环历史”', '先放进原来的消息', '让循环历史把消息递给她', '每次备好消息就叫她', '把刚才记下的内容接在后面', '记完资料，转回去再读']) await help(step);
+  await expect(executionEdges).toHaveCount(7); await help('点“运行”，看她的回信');
   // 对照须知里的限制条件，再看两次实际走过哪根线。
   const versus = page.getByRole('region', { name: '前后对照' }).first(); await expect(versus).toContainText('第三关没查那次', { timeout: 60_000 }); await expect(versus).toContainText('100 克以内'); await expect(versus).toContainText('一封平信最重 20 克'); await expect(page.locator('.compare-source').first()).toContainText('《寄信须知》里写着');
   await expect(page.locator('.compare-source').first()).toContainText('超过 60 克');

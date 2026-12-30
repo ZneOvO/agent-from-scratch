@@ -828,7 +828,11 @@ function WorkbenchView(p: ViewProps) {
   const doneTask = guided && taskDone && doneOpen === doneNumber ? guided.view.task : null;
   const doneReady = !p.tutorialBlocked && !reading && !settings && !scenes.open && !intros.open && !moduleIntros.open && !arrival.open;
   // 步骤上的卡片和“看这里”的气泡（guide-popups-spec.md）。别的弹窗都关了、没在运行才出。
-  const seeStep = (id: string) => { if (guided && !guided.progress.seen?.includes(id)) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], id] }); };
+  const seeStep = (id: string) => {
+    if (guided && !guided.progress.seen?.includes(id)) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], id] });
+    // 本段试跑已经看完，让出右边一栏，显示下一段为什么要改线。
+    if (guided?.view.section && guideStep?.help.does === 'results') setResultsOpen(false);
+  };
   const written = useWritten();
   // 要看的那块开着没有：运行结果，或者那种组件的“本轮详情”。记录还在读就再等等。
   const lookShown = !guideStep?.look ? null : guideStep.help.does === 'results' && resultsShown ? outputRun?.report ? 'ready' : null
@@ -938,7 +942,9 @@ function WorkbenchView(p: ViewProps) {
   const earlier = compareSpec && compareFrom && earlierState?.level === compareFrom ? trialRun(earlierState.state, compareSpec.letter) : null;
   // 那一关没有，就看这一关的草稿里备没备：演示里直接点进第四关时有。
   const before = earlier ?? (compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null);
-  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}), ...(compareSpec.source ? { source: compareSpec.source } : {}) } : undefined;
+  // 第四关先用同一封信试跑直线。取回的原文不和第三关的回信作对照。
+  const logging = outputRun?.method.levelId === 'build-loop' && readTrials(p.draft.teachingState)['round-log']?.runId === outputRun.runId;
+  const compare = compareSpec && outputRun && !logging && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}), ...(compareSpec.source ? { source: compareSpec.source } : {}) } : undefined;
   const answerModel = outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null;
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;
   const doneDialog = guided && doneTask && doneReady && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${taskName(guided.level, doneNumber)} 完成`} stamp={doneTask.stamp} last={doneLast} learned={doneTask.learned} onward={{ label: onwardLabel(guided.level, doneNumber, nextLevel), run: guideOnward }} {...(doneLast ? { lead: <AgentProgress level={number} /> } : {})}
@@ -946,7 +952,7 @@ function WorkbenchView(p: ViewProps) {
     {...(doneTask.run !== undefined && outputRun?.report?.outputs ? { replyTitle: outcome.title, reply: <><GuestLetterText label={ownLetter ? '您的信' : '来信'} text={currentLetter} format={letterFormat} /><LetterReply run={outputRun} model={answerModel} modelCalls={p.evidence?.modelCalls} compare={compare} /></> } : {})} close={() => setDoneOpen(null)} />;
   // 第四关导入叫人在“看全文”里找写着另一份资料的那句：只在这一步标亮它，运行结果和“本轮详情”里都标。
   const passage = guideStep?.id === 'find-reference' ? referencePassage(record) : null;
-  const letterResults = <PassageToFind.Provider value={passage}><LetterResults {...(compare ? { compare } : {})} run={outputRun} label={ownLetter ? '您的信' : '来信'} letter={currentLetter} format={letterFormat} model={answerModel} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} arrived={Boolean(guided?.view.steps[guided.view.at]?.swapped)} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults></PassageToFind.Provider>;
+  const letterResults = <PassageToFind.Provider value={passage}><LetterResults {...(compare ? { compare } : {})} run={outputRun} record={record} label={ownLetter ? '您的信' : '来信'} letter={currentLetter} format={letterFormat} model={answerModel} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} arrived={Boolean(guided?.view.steps[guided.view.at]?.swapped)} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults></PassageToFind.Provider>;
   // 画布上给这个组件标了“需检查”或“执行失败”的那几条，打开详情就列出来：是哪条、怎么改（experience-interview.md 第四节第 9 条）。
   const inspectedIssues: ComponentIssue[] = !p.inspection || p.inspection.old ? [] : visibleDiagnostics.filter(d => d.nodeId === p.inspection!.nodeId && d.severity === 'error').map(d => {
     if (d.source === 'configuration' || d.source === 'solution') return { run: false, judged: resultIsCurrent && Boolean(p.run?.evaluation) && p.diagnostics.includes(d), text: diagnosticText(d, p.draft) };

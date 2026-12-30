@@ -114,7 +114,7 @@ it('“能提出工具请求”那一项：没勾提醒，勾上就收', async (
   render(<Page step={of('call-tools', 2, 'capability')} reply={false}><label data-coach="toolCalls"><input type="checkbox" />能提出工具请求</label></Page>);
   await waitFor(() => expect(title()).toBe('勾上这一项')); fireEvent.click(screen.getByRole('checkbox')); await waitFor(() => expect(title()).toBeNull());
 });
-it.each([['call-tools', 5, 'chain-tool'], ['build-loop', 2, 'chain-loop']] as const)('%s 接执行线之前先讲两种线：没看过才弹，关掉就记下，第二次不再弹', (levelId, task, id) => {
+it.each([['call-tools', 5, 'chain-tool'], ['build-loop', 2, 'chain-said']] as const)('%s 接执行线之前先讲两种线：没看过才弹，关掉就记下，第二次不再弹', (levelId, task, id) => {
   const step = of(levelId, task, id), view = render(<Page step={step} reply={false} />); expect(title()).toBe('数据线和执行线');
   const words = screen.getByRole('dialog').textContent!; for (const line of ['管“接下来轮到谁”', '以前先后是系统看着数据线替您排的', '只有做事的组件接执行线', '别的只给数据，不用排先后。']) expect(words).toContain(line);
   expect(coachSeen('card-wires', false)).toBe(false); press('知道了'); expect(title()).toBeNull(); expect(coachSeen('card-wires', false)).toBe(true);
