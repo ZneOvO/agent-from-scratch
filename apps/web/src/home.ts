@@ -22,7 +22,7 @@ export function showHome(root: HTMLElement): void {
     if (id === 'how') station.querySelectorAll<HTMLElement>('.feature').forEach((feature, index) => setTimeout(() => act(feature), 500 + index * 160));
     if (id === 'begin') void host?.cheer(3200);
   });
-  settleOnScreen([...station.querySelectorAll('.station-screen')], still);
+  turnScreens([...station.querySelectorAll('.station-screen')], still);
   // 地址里带着 #why 这样的位置：浏览器找它的时候这一页还没放进来，补一次。
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
   for (const letter of station.querySelectorAll<HTMLButtonElement>('.letter')) turnable(letter);
@@ -96,30 +96,74 @@ function screens(station: HTMLElement, arrive: (id: string) => void) {
   for (const screen of all) for (const observer of [middle, near, gone]) observer.observe(screen);
 }
 
+/** 换一屏放多久。 */
+const TURN_MS = 720;
+/** 一动手就有反应，收尾慢慢停稳。 */
+const glide = (time: number) => 1 - (1 - time) ** 3.4 * (1 + 2.2 * time);
+const KEYS: Readonly<Record<string, 1 | -1>> = { PageDown: 1, ArrowDown: 1, PageUp: -1, ArrowUp: -1 };
+
 /**
- * 滚动停下来以后，轻轻送到整屏。不拦滚轮：先照常滚，停了才送，朝哪边滚就送到哪边。
- * 没用浏览器自带的 scroll-snap：一屏一停时，滚轮拨一两格会被它弹回原位，像翻不动。
- * 窗口矮或窄、减少动态效果、浏览器不会说“滚完了”，就是普通长页。
+ * 滚轮拨一下、按一下翻页键，就换一屏，一口气到位。
+ * 滚轮的默认滚动要拦下来：先照常滚、停了再送过去，中间会顿一下；浏览器自带的 scroll-snap 拨一两格又会弹回原位。
+ * 拖滚动条、用手指滑、按 Tab 走到别的屏，还是照常滚，停下以后送到整屏。
+ * 窗口矮或窄、减少动态效果，就是普通长页，什么都不拦。
  */
-function settleOnScreen(all: readonly Element[], still: () => boolean) {
-  if (!('onscrollend' in window)) return;
-  const roomy = matchMedia('(min-width: 1000px) and (min-height: 700px)');
-  let from = Math.round(scrollY / innerHeight), last = scrollY, down = true, wheel = { down: true, at: -Infinity };
-  addEventListener('scroll', () => { if (scrollY !== last) { down = scrollY > last; last = scrollY; } }, { passive: true });
-  // 送到半路又往回拨，浏览器会把这一格并进正在放的滚动里，单看位置还是在往前。所以刚拨过滚轮就听滚轮的。
-  addEventListener('wheel', event => { if (event.deltaY) wheel = { down: event.deltaY > 0, at: event.timeStamp }; }, { passive: true });
-  addEventListener('scrollend', event => {
-    if (!roomy.matches) return;
-    if (event.timeStamp - wheel.at < 900) down = wheel.down;
-    const place = scrollY / innerHeight, near = Math.round(place);
-    if (Math.abs(place - near) * innerHeight < 2) { from = near; return; }
-    if (still()) return;
-    const passed = down ? Math.floor(place) : Math.ceil(place), beyond = Math.abs(place - passed);
-    // 从停稳的那一屏出发，动一点就算要翻；一口气已经翻过一屏的，多出来一点不算要再翻。
-    const target = beyond > (Math.abs(place - from) > 1 ? .35 : .04) ? passed + (down ? 1 : -1) : passed;
-    scrollTo({ top: Math.min(Math.max(target, 0), all.length - 1) * innerHeight, behavior: 'smooth' });
+function turnScreens(all: readonly Element[], still: () => boolean) {
+  const roomy = matchMedia('(min-width: 1000px) and (min-height: 700px)'), active = () => roomy.matches && !still();
+  // from：上次停稳在哪一屏。goal：正要去哪一屏。flight：正在换屏就不是 0。
+  let from = Math.round(scrollY / innerHeight), goal = from, flight = 0;
+  const jump = (top: number) => scrollTo({ top, behavior: 'instant' });
+  const fly = (screen: number) => {
+    goal = Math.min(Math.max(screen, 0), all.length - 1);
+    const start = scrollY, began = performance.now();
+    cancelAnimationFrame(flight);
+    if (Math.abs(goal * innerHeight - start) < 1) { flight = 0; return; }
+    const frame = (now: number) => {
+      const time = Math.min(1, Math.max(0, now - began) / TURN_MS);
+      jump(start + (goal * innerHeight - start) * glide(time));
+      flight = time < 1 ? requestAnimationFrame(frame) : 0;
+    };
+    flight = requestAnimationFrame(frame);
+  };
+  /** 往下或往上换一屏。换到半路反悔，就回到出发的那一屏；还朝原来的方向，等这次放完。 */
+  const turn = (way: 1 | -1) => {
+    const place = scrollY / innerHeight;
+    if (flight && Math.sign(goal - place) === way) return;
+    fly((way > 0 ? Math.floor(place + .02) : Math.ceil(place - .02)) + way);
+  };
+
+  // 触控板松手以后还会送来一长串越来越小的滚动，那不是又拨了一下。鼠标一格一格的，大小都一样。
+  let size = 0, at = -Infinity, way: 1 | -1 = 1, armed = false, pushed = 0;
+  addEventListener('wheel', event => {
+    if (!active() || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.preventDefault();
+    const now = Math.abs(event.deltaY) * (event.deltaMode ? 40 : 1), toward = event.deltaY > 0 ? 1 : -1;
+    const notch = now >= 40 && Math.abs(now - size) < 1, fresh = event.timeStamp - at > 220 || toward !== way || notch || now > size * 1.5 + 10;
+    if (fresh && !armed) { armed = true; pushed = 0; }
+    size = now; at = event.timeStamp; way = toward;
+    if (!armed || (pushed += now) < 8) return;
+    armed = false; turn(way);
+  }, { passive: false });
+  addEventListener('keydown', event => {
+    const target = event.target instanceof Element ? event.target : null, space = event.key === ' ' && !target?.closest('a, button');
+    const toward = space ? event.shiftKey ? -1 : 1 : KEYS[event.key];
+    if (!toward || !active() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault(); turn(toward);
   });
-  addEventListener('resize', () => { if (roomy.matches && !still()) scrollTo({ top: from * innerHeight, behavior: 'instant' }); });
+
+  // 别的滚法：停下来以后送到整屏，朝哪边滚就送到哪边。浏览器不会说“滚完了”，就停在哪算哪。
+  let last = scrollY, down = true;
+  addEventListener('scroll', () => { if (scrollY !== last) { down = scrollY > last; last = scrollY; } }, { passive: true });
+  addEventListener('scrollend', () => {
+    if (flight || !roomy.matches) return;
+    const place = scrollY / innerHeight, near = Math.round(place);
+    if (Math.abs(place - near) * innerHeight < 2) { from = goal = near; return; }
+    if (still()) return;
+    const passed = down ? Math.floor(place) : Math.ceil(place);
+    // 从停稳的那一屏出发，动一点就算要换；一口气已经过了一屏的，多出来一点不算要再换。
+    fly(Math.abs(place - passed) > (Math.abs(place - from) > 1 ? .35 : .04) ? passed + (down ? 1 : -1) : passed);
+  });
+  addEventListener('resize', () => { if (!active()) return; cancelAnimationFrame(flight); flight = 0; jump(goal * innerHeight); });
 }
 
 /** 点一下翻到回信，再点一下翻回来。移上去不翻：换屏的时候鼠标常常正停在信上，会先看到背面。 */
