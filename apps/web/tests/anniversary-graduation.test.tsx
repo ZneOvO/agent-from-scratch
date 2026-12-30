@@ -85,6 +85,13 @@ describe('毕业作品卡', () => {
     }
     // 多放了很多张也看得清：放进图框要缩到多小，不小于六成。
     expect(Math.min(540 / width, 340 / height)).toBeGreaterThan(0.6);
+    if (names.length) {
+      const card = (kind: string) => boxes.find(box => box.id === diagram.nodes.find(node => node.kind === kind)!.id)!;
+      const tools = card('module.tools'), answer = card('module.answer'), output = card('output');
+      expect(tools.y + tools.height).toBeLessThan(answer.y);
+      expect(output.x).toBeGreaterThan(answer.x + answer.width);
+      expect(output.y).toBeGreaterThan(tools.y + tools.height);
+    }
     for (const point of [...boxes, ...wires.flatMap(wire => wire.points)]) expect(point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height).toBe(true);
   });
   it('多放没接线的卡不改变主图的走线，额外的卡也在图框内', () => {

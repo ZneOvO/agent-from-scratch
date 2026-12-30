@@ -52,8 +52,17 @@ function open(level: number, graph: CanvasGraph) {
 const overlaps = (boxes: readonly Box[]) => boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap(b => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y ? [] : [`${a.id} 压着 ${b.id}`]));
 
 describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, build) => {
-  it('外面：没有一张压着另一张，一屏看得全，字不小于 60%', () => {
-    const page = open(level, build()); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.zoom()).toBeGreaterThanOrEqual(0.6);
+  it('外面按执行步骤横排，整张图可见，没有重叠', () => {
+    const page = open(level, build()), boxes = page.boxes();
+    expect(overlaps(boxes)).toEqual([]); expect(page.offscreen()).toEqual([]);
+    if (level >= 5) {
+      const path = ['module-context', 'history', ...(level >= 6 ? ['module-compaction'] : []), 'call', 'said', 'predicate', 'module-answer', 'output'];
+      for (const [index, id] of path.slice(1).entries()) {
+        const before = boxes.find(box => box.id === path[index])!;
+        expect(boxes.find(box => box.id === id)!.x, id).toBeGreaterThan(before.x + before.width);
+      }
+      expect(page.zoom()).toBeGreaterThan(0.4);
+    }
     // 第五节：第十关一打开是 11 张。
     if (level === 10) expect(page.boxes()).toHaveLength(11);
   });
@@ -62,7 +71,11 @@ describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, bui
     for (const { module } of page.doc().editorState.groups!) {
       act(() => void page.handle.enterModule(module!)); page.tidy();
       const boxes = page.boxes(), block = (id: string) => id.startsWith(`module-${module!}:`), cards = boxes.filter(box => !block(box.id)), wires = moduleWires({ graph: page.doc().graph, groups: page.doc().editorState.groups! }).wires.filter(wire => wire.inside === module);
-      expect(overlaps(boxes), module).toEqual([]); expect(page.offscreen(), module).toEqual([]); expect(page.zoom(), module).toBeGreaterThanOrEqual(0.6);
+      expect(overlaps(boxes), module).toEqual([]); expect(page.offscreen(), module).toEqual([]);
+      for (const wire of wires) {
+        const from = cards.find(card => card.id === wire.from.nodeId), to = cards.find(card => card.id === wire.to.nodeId);
+        if (from && to && wire.to.port !== 'repeat') expect(to.x, from.id + ' → ' + to.id).toBeGreaterThan(from.x + from.width);
+      }
       const left = Math.min(...cards.map(box => box.x)), right = Math.max(...cards.map(box => box.x + box.width)), inputs = boxes.filter(box => block(box.id) && box.x < left), outputs = boxes.filter(box => block(box.id) && box.x >= right);
       expect(inputs.length + outputs.length + cards.length, module).toBe(boxes.length); expect(new Set(inputs.map(box => box.x)).size, module).toBeLessThanOrEqual(1); expect(new Set(outputs.map(box => box.x)).size, module).toBeLessThanOrEqual(1);
       expect(inputs.every(box => wires.every(wire => `module-${module!}:${wire.to.port}` !== box.id || wire.to.nodeId !== `module-${module!}`)), module).toBe(true);

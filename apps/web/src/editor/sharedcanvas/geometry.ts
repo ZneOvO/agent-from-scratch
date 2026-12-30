@@ -1,7 +1,7 @@
 import type { CanvasGraph, CanvasPort, CanvasEditorState } from '@agent-learning/contracts';
 import { CANVAS_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { portName, portTaught } from './visual-model';
-import { editableZoom } from './viewport';
+import { EDIT_ZOOM, editableZoom } from './viewport';
 
 export const PORT_TARGET_PX = 24;
 export const NODE_WIDTH = 264;
@@ -36,6 +36,8 @@ const FOLDER_CHROME = 128, FOLDER_ICON_ROW = FOLDER_ICON_LIMIT * 38 + 28;
 /** 模块卡：口上只写名字，一行一个。总留够一排图标的宽：往里添一张，卡不会跟着变宽。 */
 export function moduleGeometry(ports: readonly CanvasPort[], name: string, zoom = 0.8, label: (port: CanvasPort) => string = port => port.name): NodeGeometry {
   const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
+  // “压缩完”往上回到起点，“办完”平着去实际输出。两个模块都把 done 画在上方，免得两线一出门就交叉。
+  outputs.sort((a, b) => Number(b.name === 'done') - Number(a.name === 'done'));
   const target = portTargetSize(Math.min(0.8, zoom)), labelInset = Math.max(18, Math.ceil(target / 2));
   const labelWidth = (group: readonly CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(label(p), 19) + 8));
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, textWidth(name, 22) + FOLDER_CHROME, FOLDER_ICON_ROW);
@@ -75,8 +77,8 @@ export function nodePortAnchor(position: CanvasPoint, geometry: NodeGeometry, na
   const port = geometry.ports.find(p => p.name === name && p.direction === direction);
   return port ? { x: position.x + port.x, y: position.y + port.y } : undefined;
 }
-/** Every allowed view has a 24 screen px target without moving logical anchors. */
-export function portTargetSize(zoom: number) { return Math.ceil(PORT_TARGET_PX / editableZoom(zoom) * 64) / 64; }
+/** 编辑时保留 24 像素的点击范围。缩到全图后保持卡片比例，避免接口互相盖住或卡片突然变高。 */
+export function portTargetSize(zoom: number) { return Math.ceil(PORT_TARGET_PX / Math.max(EDIT_ZOOM, editableZoom(zoom)) * 64) / 64; }
 
 /** Actual socket outer edge; state decoration stays inside it, never moves a wire. */
 export const PORT_SOCKET_RADIUS = 5;

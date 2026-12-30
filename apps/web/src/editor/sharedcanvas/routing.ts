@@ -13,6 +13,8 @@ export interface RoutingResult { edges: Map<string, RoutedEdge>; bounds: NodeBou
 const CLEARANCE = 14, STUB = 22, WIRE_CLEARANCE = 6;
 /** The short level stretch beside each socket. */
 export const WIRE_LEAD = 16;
+/** 回线离两端卡片的距离。右端还要让开工具和“更新”之间的两条短线。 */
+export const LOOP_TURN = { out: 36, into: 26 } as const;
 const equal = (a: CanvasPoint, b: CanvasPoint) => a.x === b.x && a.y === b.y;
 const distance = (a: CanvasPoint, b: CanvasPoint) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export function canvasBounds(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(graph)): NodeBounds[] {
@@ -113,6 +115,8 @@ const pick = (candidates: Iterable<Curve>, boxes: NodeBounds[]) => { for (const 
 export function routeCanvas(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves'>, projection: GeometryMap = projectNodes(graph)): RoutingResult {
   const bounds = canvasBounds(graph, editor.positions, projection), boxes = bounds.map(expanded), walls = bounds.map(r => inflate(r, WIRE_CLEARANCE)), byId = new Map(bounds.map(r => [r.id, r]));
   const result = new Map<string, RoutedEdge>(), budget = { remaining: 32_000, used: 0 }, used: CanvasPoint[][] = [];
+  const previous = new Map(graph.edges.filter(e => e.kind === 'control' && e.to.port === 'enter').map(e => [e.to.nodeId, e.from]));
+  const singleLoop = graph.edges.filter(e => e.kind === 'control' && e.to.port === 'repeat').length === 1;
   const groups = new Map<string, number>(), outgoing = new Map<string, number>(), incoming = new Map<string, number>(); let backLane = 0;
   const route = (id: string, curve: Curve, reason?: string) => { result.set(id, { curve, points: flatten(curve), path: curvePath(curve), degraded: Boolean(reason), ...(reason ? { reason } : {}) }); };
   for (const edge of [...graph.edges].sort((a,b)=>a.id.localeCompare(b.id))) {
@@ -124,7 +128,7 @@ export function routeCanvas(graph: CanvasGraph, editor: Pick<CanvasEditorState, 
     const back = to.x <= from.x, lane = 6 + ordinal * 7 + (back ? backLane++ % 6 * 8 : 0);
     const sourceLane = outgoing.get(source!.id) ?? 0, targetLane = incoming.get(target!.id) ?? 0;
     outgoing.set(source!.id,sourceLane+1); incoming.set(target!.id,targetLane+1);
-    const room = (point: CanvasPoint, own: string, direction: 1 | -1) => Math.min(Infinity, ...bounds.filter(box => box.id !== own && point.y > box.y && point.y < box.y + box.height)
+    const room = (point: CanvasPoint, own: string, direction: 1 | -1) => Math.min(Infinity, ...bounds.filter(box => box.id !== own && point.y > box.y - CLEARANCE && point.y < box.y + box.height + CLEARANCE)
       .map(box => direction === 1 ? box.x - point.x : point.x - box.x - box.width).filter(gap => gap >= 0));
     const manual = (editor.edgeCurves[edge.id] ?? []).slice(0,8);
     // A short straight lead keeps the arrow level and the wire square to its socket.
@@ -133,6 +137,45 @@ export function routeCanvas(graph: CanvasGraph, editor: Pick<CanvasEditorState, 
     // Cards almost touching leave a lead shorter than the usual clearance: keep their own walls behind it.
     const near = walls.map((wall, i) => wall.id === source!.id || wall.id === target!.id ? inflate(bounds[i]!, Math.max(0, Math.min(WIRE_CLEARANCE, leadOut - 0.5, leadIn - 0.5))) : wall);
     const leads = (curve: Curve) => joined(straight(from, out), curve, straight(into, to));
+    // 工具和压缩从上沿返回，答复从下沿返回。手摆成上下两张的，走两卡之间的缝。
+    // 手调过拐点或这些路径被挡住时，交给下方的通用寻路。
+    if (back && !manual.length) {
+      const branch = previous.get(edge.from.nodeId);
+      const shortLoop = !singleLoop && branch?.nodeId === edge.to.nodeId;
+      const repeat = edge.kind === 'control' && edge.to.port === 'repeat' && (singleLoop || shortLoop || branch?.port === 'true' || branch?.port === 'false');
+      const bottom = source!.y + source!.height, gap = target!.y - bottom;
+      if (repeat || source!.x === target!.x && gap >= 2 * CLEARANCE && gap <= 80 && ordinal < 2) {
+        const control = edge.kind === 'control';
+        const turnOut = !singleLoop && branch?.port === 'false' ? 24 : LOOP_TURN.out;
+        const right = from.x + Math.min(repeat ? turnOut : control ? 30 : 20, ahead * 0.6);
+        const turnIn = !singleLoop && branch?.port === 'true' ? 44 : LOOP_TURN.into;
+        const left = to.x - Math.min(repeat ? turnIn : control ? 20 : 30, behind * 0.6);
+        let across = bottom + gap * (control ? 0.64 : 0.36);
+        if (repeat) {
+          const span = bounds.filter(b => b.x <= right && b.x + b.width >= left);
+          // 工具执行和答复处理都接回同一入口时，各自沿本分支的外侧返回。
+          across = !singleLoop && branch?.port === 'false'
+            ? Math.max(...span.map(b => b.y + b.height)) + 48
+            : Math.min(...span.map(b => b.y)) - (shortLoop ? 40 : 64);
+        }
+        const corners = [out, { x: right, y: from.y }, { x: right, y: across }, { x: left, y: across }, { x: left, y: to.y }, into];
+        const turn = pick([64, 28, 10].map(radius => rounded(corners, radius)), near);
+        if (turn) { route(edge.id, leads(turn)); continue; }
+      }
+    }
+    // 下路的回信从判断下面送出；如果还要经过答复处理，就连它一起绕过。
+    if (!manual.length && !back && edge.kind === 'data' && edge.to.port === 'text') {
+      const last = previous.get(edge.to.nodeId), via = last && previous.get(last.nodeId);
+      const branch = last?.port === 'false' ? byId.get(last.nodeId) : via?.port === 'false' ? byId.get(via.nodeId) : undefined;
+      if (branch && (from.y < branch.y || via?.port === 'false') && to.y > branch.y + branch.height && branch.x > from.x) {
+        const x = from.x + Math.min(48, (branch.x - from.x) * 0.72), before = last && byId.get(last.nodeId);
+        const y = Math.max(to.y, before && before !== branch ? before.y + before.height + 22 : to.y);
+        const left = to.x - Math.min(24, behind * 0.35);
+        const corners = [out, { x, y: from.y }, { x, y }, ...(y === to.y ? [] : [{ x: left, y }, { x: left, y: to.y }]), into];
+        const under = pick([80, 36, 12].map(radius => rounded(corners, radius)), near);
+        if (under) { route(edge.id, leads(under)); continue; }
+      }
+    }
     const simple = manual.length ? pick([1, 0.7, 0.4].map(tension => through([out, ...manual, into], tension)), near) : pick([1, 0.72, 1.4, 0.5, 0.3].map(reach => cable(out, into, reach)), near);
     if (simple) { route(edge.id, leads(simple)); continue; }
 

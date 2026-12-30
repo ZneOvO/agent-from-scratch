@@ -8,7 +8,8 @@ import { foldSession } from '../../../editor/session-canvas/fold';
 import { clearOf, curvePath, flatten, rounded } from '../../../editor/sharedcanvas/curves';
 import type { Box } from '../../../editor/sharedcanvas/curves';
 import { projectNodes } from '../../../editor/sharedcanvas/geometry';
-import type { CanvasPoint, NodeGeometry } from '../../../editor/sharedcanvas/geometry';
+import type { CanvasPoint } from '../../../editor/sharedcanvas/geometry';
+import { settleColumn } from '../../../editor/sharedcanvas/module-layout';
 import { arrangeCanvas } from '../../../editor/sharedcanvas/layout';
 import { moduleScene } from '../../../editor/sharedcanvas/module-display';
 import { componentTitle } from '../../../editor/sharedcanvas/visual-model';
@@ -31,7 +32,7 @@ export function cardDiagram(solution: DraftSolution): CardDiagram {
 // ---- 卡片 ----
 
 /** 字多大、一行多高、四边留多少；一列和一列之间、一行和一行之间留多宽走线。图框放不下就整张缩小。 */
-const FONT = 13, LINE = 17, PAD = 8, COLUMN = 30, ROW = 20;
+const FONT = 13, LINE = 17, PAD = 8, COLUMN = 15, ROW = 20;
 /** 一行最多几个字：再长就换行，名字不截断。 */
 const WRAP = 5.5;
 const wide = (text: string) => [...text].reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.62), 0);
@@ -59,20 +60,25 @@ function place({ nodes, edges }: CardDiagram, ratio: number): DiagramBox[] {
   const cards = nodes.map(compactBox);
   const wired = new Set(edges.flatMap(edge => [edge.from.nodeId, edge.to.nodeId])), main = cards.filter(card => wired.has(card.id));
   const graph: CanvasGraph = { version: CANVAS_VERSION, entryNodeId: null, bindings: [], edges, nodes: nodes.filter(node => wired.has(node.id)).map(({ id, kind }) => ({ id, kind, version: CANVAS_VERSION, config: {} })) };
-  const at = arrangeCanvas(graph, {}, new Map(main.map(({ id, width, height }): [string, NodeGeometry] => [id, { width, height, bodyHeight: height, headingHeight: 0, labelInset: 0, ports: [] }])), 1);
+  const geometry = projectNodes(graph), at = arrangeCanvas(graph, {}, geometry);
+  const center = (card: (typeof cards)[number]) => at[card.id]!.y + geometry.get(card.id)!.height / 2;
   const columns = [...new Set(main.map(card => at[card.id]!.x))].sort((a, b) => a - b).map(x => main.filter(card => at[card.id]!.x === x).sort((a, b) => at[a.id]!.y - at[b.id]!.y));
   const widths = columns.map(column => Math.max(...column.map(card => card.width))), total = widths.reduce((sum, width) => sum + width + COLUMN, -COLUMN);
   const loose = looseRows(cards.filter(card => !wired.has(card.id)), Math.max(total, 480));
   if (!columns.length) return loose.boxes;
-  // 最高的那一列撑满图框，别的列照它的行距排，行就对得齐。
-  const tall = columns.reduce((a, b) => b.length > a.length ? b : a), height = Math.max(tall.reduce((sum, card) => sum + card.height + ROW, -ROW), total * ratio - loose.height);
-  const pitch = tall.length > 1 ? (height - tall.at(-1)!.height) / (tall.length - 1) : 0;
-  return [...loose.boxes.map(box => ({ ...box, y: box.y + height + ROW })), ...columns.flatMap((column, index) => column.map((card, row): DiagramBox => {
-    // 各列的第一行对齐。只有两张卡的列，也用到最下面的走线空间。
-    const slot = column.length > 1 ? Math.round(row * (tall.length - 1) / (column.length - 1)) : 0;
-    const x = widths.slice(0, index).reduce((sum, width) => sum + width + COLUMN, 0) + (widths[index]! - card.width) / 2;
-    return { ...card, x, y: slot * pitch + (tall[slot]!.height - card.height) / 2 };
-  }))];
+  // 对齐接线页上同一路的组件。按列压缩留白，各列同时保留分支相对高度。
+  const tall = Math.max(...main.map(b => b.height)), top = Math.min(...main.map(center)), bottom = Math.max(...main.map(center));
+  const height = total * ratio - loose.height;
+  const span = Math.max(1, bottom - top), scale = Math.max(0, (height - tall) / span);
+  let left = 0;
+  const placed = columns.flatMap((column, i) => {
+    const ys = settleColumn(column.map(card => ({ id: card.id, height: card.height, want: (center(card) - top) * scale - card.height / 2 })), ROW);
+    const x = left + widths[i]! / 2;
+    left += widths[i]! + COLUMN;
+    return column.map(card => ({ ...card, x: x - card.width / 2, y: ys.get(card.id)! }));
+  });
+  const lower = Math.max(...placed.map(box => box.y + box.height)) + ROW;
+  return [...loose.boxes.map(box => ({ ...box, y: box.y + lower })), ...placed];
 }
 /** 一行一行往右排，排满 most 那么宽就换行。 */
 function looseRows(cards: readonly Omit<DiagramBox, 'x' | 'y'>[], most: number): { boxes: DiagramBox[]; height: number } {

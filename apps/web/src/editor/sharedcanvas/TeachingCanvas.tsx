@@ -25,7 +25,7 @@ import { useShowDevInfo } from '../../ui/dev-info';
 import { ARRANGE_USED, markCoachSeen } from '../../ui/coach-tour';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
 import { ARROW_STROKE_WIDTH, PORT_SOCKET_RADIUS, nodeGeometry, portTargetSize, projectNodes } from './geometry';
-import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, ZOOM_STEPS, editableViewport, canvasPointFromScreen, nextZoom } from './viewport';
+import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, EDIT_ZOOM, ZOOM_STEPS, editableViewport, canvasPointFromScreen, nextZoom } from './viewport';
 import type { CanvasViewport } from './viewport';
 import type { CardSkirt } from './layout';
 import type { CanvasPoint, NodeGeometry } from './geometry';
@@ -237,6 +237,8 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
   const interaction = useInteraction();
   const { zoom } = useViewport();
   const markerId = `canvas-arrow-${useId().replaceAll(':', '')}`;
+  // 全图缩到 50% 以下时仍然看得清箭头，实线和执行虚线至少有一个屏幕像素。
+  const scale = Math.max(1, EDIT_ZOOM / zoom);
   const visible = visibleCurve(data?.route.curve ?? [], zoom), settling = useSettledWire(visible.curve), path = settling ?? visible.path;
   if (!data) return null;
   const points = data.route.points;
@@ -248,8 +250,8 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
   const source = points[0] ?? { x: sourceX, y: sourceY }, target = points.at(-1) ?? { x: targetX, y: targetY };
   // 要删的线不放“加拐点”的把手：这一步是删它，不是挪它。
   const handles = data.manual.length ? data.manual.map((point, index) => ({ point, index })) : data.cut ? [] : [{ point: center, index: -1 }];
-  return <><OpenArrow id={markerId} color={color} /><path className="canvas-wire-halo" d={path} style={{ opacity: data.opacity }} />{data.cut && <><path className="canvas-cut-stem" d={`M ${data.cut.on.x},${data.cut.on.y} L ${data.cut.at.x},${data.cut.at.y}`} /><path className="canvas-wire-cut" d={path} /></>}
-    <BaseEdge id={id} className={data.passed ? 'canvas-wire-passed' : ''} path={path} markerEnd={`url(#${markerId})`} interactionWidth={portTargetSize(zoom)} style={{ opacity: data.opacity, stroke: color, strokeWidth: data.cut ? 4 : selected ? 2.5 : 2, strokeLinecap: 'round', ...(data.control ? { strokeDasharray: '7 4' } : {}) }} />
+  return <><OpenArrow id={markerId} color={color} scale={scale} /><path className="canvas-wire-halo" d={path} style={{ opacity: data.opacity }} />{data.cut && <><path className="canvas-cut-stem" d={`M ${data.cut.on.x},${data.cut.on.y} L ${data.cut.at.x},${data.cut.at.y}`} /><path className="canvas-wire-cut" d={path} /></>}
+    <BaseEdge id={id} className={data.passed ? 'canvas-wire-passed' : ''} path={path} markerEnd={`url(#${markerId})`} interactionWidth={portTargetSize(zoom)} style={{ opacity: data.opacity, stroke: color, strokeWidth: (data.cut ? 4 : selected ? 2.5 : 2) * scale, strokeLinecap: 'round', ...(data.control ? { strokeDasharray: `${7 * scale} ${4 * scale}` } : {}) }} />
     {data.cut && <EdgeLabelRenderer><button type="button" className="canvas-cut-tag nodrag nopan" data-cut={id} style={{ transform: `translate(-50%, -50%) translate(${data.cut.at.x}px, ${data.cut.at.y}px) scale(${tagScale(zoom)})` }} onClick={event => { event.stopPropagation(); interaction.selectWire(id); }}>{selected ? '选中了，按 Delete 删掉' : '点这根，再按 Delete'}</button></EdgeLabelRenderer>}
     {selected && <EdgeLabelRenderer>
       {!data.rerouted && handles.map(({ point, index }) => <button key={index} aria-label={`调整曲线 ${id}${index >= 0 ? ` 控制点 ${index + 1}` : ''}`} data-curve={id} data-point-index={index} className="canvas-curve nodrag nopan" style={{ minWidth: portTargetSize(zoom), minHeight: portTargetSize(zoom), transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)` }} onClick={event => event.stopPropagation()} onPointerDown={event => interaction.dragCurve(id, index, point, event)} onKeyDown={event => {
@@ -261,8 +263,8 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
     </EdgeLabelRenderer>}
   </>;
 }
-function OpenArrow({ id, color }: { id: string; color: string }) {
-  return <defs><marker id={id} markerWidth="12" markerHeight="10" viewBox="-10 -5 12 10" refX="0" refY="0" orient="auto" markerUnits="userSpaceOnUse"><path d="M -8,-3 L 0,0 L -8,3" fill="none" style={{ stroke: color }} strokeWidth={ARROW_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" /></marker></defs>;
+function OpenArrow({ id, color, scale }: { id: string; color: string; scale: number }) {
+  return <defs><marker id={id} markerWidth={12 * scale} markerHeight={10 * scale} viewBox="-10 -5 12 10" refX="0" refY="0" orient="auto" markerUnits="userSpaceOnUse"><path d="M -8,-3 L 0,0 L -8,3" fill="none" style={{ stroke: color }} strokeWidth={ARROW_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" /></marker></defs>;
 }
 const nodeTypes = { teaching: CanvasNodeView, moduleCard: ModuleCardView, moduleBlock: ModuleBlockView };
 const edgeTypes = { curve: CurveEdge };
@@ -325,17 +327,6 @@ function CanvasInner(given: TeachingCanvasProps) {
   // 右边浮着的一栏盖住的那一条不算：下面所有“看得见的画布有多宽”都用这个数。
   const sideInset = Math.max(0, props.sideInset ?? 0);
   const surfaceSize = useMemo(() => sideInset && measuredSurface.width ? { width: Math.max(1, measuredSurface.width - sideInset), height: measuredSurface.height } : measuredSurface, [measuredSurface, sideInset]);
-  useLayoutEffect(() => {
-    const element = surface.current;
-    if (!element) return;
-    const measure = () => setSurfaceSize(previous => {
-      const next = { width: element.clientWidth, height: element.clientHeight };
-      return previous.width === next.width && previous.height === next.height ? previous : next;
-    });
-    measure();
-    const observer = new ResizeObserver(measure); observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   /** 在模块里面时，左上角多一行“第几关 › 模块名”。 */
   const portFaults = useContext(ModulePortFaults);
   /** 这个模块外面接错了的几根线，那几句话。只接了一头的，左上角那一行已经写着。 */
@@ -376,6 +367,20 @@ function CanvasInner(given: TeachingCanvasProps) {
   const [inspect, setInspect] = useState<string | null>(null), [layer, setLayer] = useState<Layer>('all');
   const [dropReady, setDropReady] = useState(false);
   const [shelfCollapsed, setShelfCollapsed] = useState(false);
+  useLayoutEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    // 组件箱的宽度有过渡动画。和工具栏用同一个最终边距，展开前就一次留够位置。
+    const area = element.parentElement, inset = Number.parseFloat(getComputedStyle(element).getPropertyValue('--shelf-inset'));
+    const measure = () => {
+      const width = area && area.clientWidth > inset ? area.clientWidth - inset : element.clientWidth;
+      const height = element.clientHeight;
+      setSurfaceSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure); observer.observe(element);
+    return () => observer.disconnect();
+  }, [shelfCollapsed, viewOnly]);
   const [tipsOpen, setTipsOpen] = useState(false);
   // 要闪的组件先让组件箱打开、滚到看得见的地方。
   const flashing = props.flashKinds?.join(' ') ?? '';
@@ -711,37 +716,38 @@ function CanvasInner(given: TeachingCanvasProps) {
     const loose = graph.nodes.filter(node => !session?.brought.includes(node.id) && !on.scene.graph.edges.some(edge => edge.from.nodeId === node.id || edge.to.nodeId === node.id)).map(node => node.id), last = bounds.findLast(b => loose.includes(b.id));
     const beside = !last ? [] : [{ x: last.x + last.width + FLOW_GAP, y: last.y }, { x: last.x, y: last.y + last.height + skirt.top + ROOM }, { x: last.x - size.width - FLOW_GAP, y: last.y }, { x: last.x, y: last.y - size.height - skirt.bottom - cardSkirt(last.width, on.zoom, false).top - ROOM }].filter(free);
     const planned = last ? undefined : plannedPosition(component.kind, size, skirt, on)?.point, close = [...beside, ...(planned ? [planned] : [])].find(visible);
-    if (close) return spot(close, true);
+    if (close && last) return spot(close, true);
     if (still && surfaceSize.width) {
       const plans = props.placements?.[component.kind], near = last ?? ([] as CanvasPlacement[]).concat(plans as CanvasPlacement[] ?? []).map(plan => anchorOf(plan, bounds, true)).find(Boolean) ?? { x: part.x + part.width / 2, y: part.y + part.height / 2 };
       const whole = { width: size.width + 2 * skirt.side, height: size.height + skirt.top + skirt.bottom }, next = components.filter(item => item.kind !== component.kind && teachingQuantity(graph, item.kind, limits).canAdd).map(item => { const { width, height } = sizeFor(item, on.zoom); return { width: width + 2 * skirt.side, height: height + skirt.top + skirt.bottom }; });
-      const row = rowSpot(bounds, [...routesOf(on.scene).edges.values()].map(route => route.points), [whole, ...next], part, near);
+      // 第一张按预定位置能放下，也要看看它右边能不能接着放完这一排。
+      if (close && !next.length) return spot(close, true);
+      const preferred = close && { x: close.x - skirt.side, y: close.y - skirt.top };
+      const row = rowSpot(bounds, [...routesOf(on.scene).edges.values()].map(route => route.points), [whole, ...next], part, near, preferred);
       if (row) return spot({ x: row.x + skirt.side, y: row.y + skirt.top }, true);
     }
     return spot(beside[0] ?? plannedPosition(component.kind, size, skirt, on)?.point ?? { x: Math.min(...bounds.map(b => b.x)) + skirt.side, y: Math.max(...bounds.map(b => b.y + b.height)) + ROOM + skirt.top }, false);
   };
   /** 把这几张卡都放进看得见的地方，居中，不放大过 maxZoom。缩到最小还放不下，就从最左边露起。 */
-  const fitAll = (boxes: readonly Box[], maxZoom: number) => {
+  const fitAll = (boxes: readonly Box[], maxZoom: number, minZoom = EDIT_ZOOM) => {
     if (!surfaceSize.width || !boxes.length) return value.current.editorState.viewport;
     const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), width = Math.max(...boxes.map(b => b.x + b.width)) - left, height = Math.max(...boxes.map(b => b.y + b.height)) - top;
     // 在模块里面，左上角那一行底下才摆。
-    const head = room.current.module ? headroom(room.current.module) : FIT_SIDE, across = surfaceSize.width - 2 * FIT_SIDE, down = Math.max(1, surfaceSize.height - FIT_INSET.bottom - head - FIT_SIDE), zoom = Math.max(CANVAS_ZOOM.min, Math.min(maxZoom, across / width, down / height));
+    const head = room.current.module ? headroom(room.current.module) : FIT_SIDE, across = surfaceSize.width - 2 * FIT_SIDE, down = Math.max(1, surfaceSize.height - FIT_INSET.bottom - head - FIT_SIDE), zoom = Math.max(Math.min(minZoom, maxZoom), Math.min(maxZoom, across / width, down / height));
     return { x: FIT_SIDE + Math.max(0, (across - width * zoom) / 2) - left * zoom, y: head + Math.max(0, (down - height * zoom) / 2) - top * zoom, zoom };
   };
   /** 画布上的卡片和线各占多大一块。线会绕到卡片外面，也要看得见。 */
   const sceneBoxes = (scene: typeof routes): Box[] => [...scene.bounds, ...[...scene.edges.values()].map(({ points }) => { const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; })];
   /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
-  /**
-   * 会话关二十来张卡，要缩到六七成才放得下，那时端口的行距会变大，卡会变高。照缩到的那个大小重新量，量到不用再缩为止。收了模块的也一样。
-   * 前四关没收模块时不用：没缩到那么小。
-   */
-  const fitAt = (boxesAt: (zoom: number) => readonly Box[], maxZoom: number) => {
-    let view = fitAll(boxesAt(maxZoom), maxZoom);
-    for (let i = 0; (session || hasModules(value.current)) && i < 6; i++) { const next = fitAll(boxesAt(view.zoom), view.zoom); if (next.zoom > view.zoom - 0.002) return next; view = next; }
+  // 执行链展开后，即使没收模块，也可能缩到端口行距变大的比例。照缩放后的实际高度重新量。
+  const rescaleFor = (doc: Pick<CanvasDocument, 'graph' | 'editorState'>) => Boolean(session) || hasModules(doc) || doc.graph.edges.some(edge => edge.kind === 'control');
+  const fitAt = (boxesAt: (zoom: number) => readonly Box[], maxZoom: number, minZoom = EDIT_ZOOM) => {
+    let view = fitAll(boxesAt(maxZoom), maxZoom, minZoom);
+    for (let i = 0; rescaleFor(value.current) && i < 6; i++) { const next = fitAll(boxesAt(view.zoom), view.zoom, minZoom); if (next.zoom > view.zoom - 0.002) return next; view = next; }
     return view;
   };
   /** 缩到这么大的时候，这份摆法画出来是什么样。 */
-  const sceneOf = ({ graph, editorState: editor }: Pick<CanvasDocument, 'graph' | 'editorState'>, zoom: number): ModuleScene => { const rescale = Boolean(session) || hasModules({ editorState: editor }); return draw(graph, editor, rescale ? projectNodes(graph, editor.displayNames, controlsTaught, zoom, portLevel) : projection, rescale ? zoom : viewport.zoom, { module: room.current.module }); };
+  const sceneOf = ({ graph, editorState: editor }: Pick<CanvasDocument, 'graph' | 'editorState'>, zoom: number): ModuleScene => { const rescale = rescaleFor({ graph, editorState: editor }); return draw(graph, editor, rescale ? projectNodes(graph, editor.displayNames, controlsTaught, zoom, portLevel) : projection, rescale ? zoom : viewport.zoom, { module: room.current.module }); };
   const sceneAt = (positions: CanvasDocument['editorState']['positions'], zoom: number) => sceneOf({ graph: value.current.graph, editorState: { ...value.current.editorState, positions } }, zoom);
   const boxesOf = (scene: ModuleScene) => sceneBoxes(routesOf(scene)), cardsOf = ({ graph, positions, projection }: ModuleScene) => canvasBounds(graph, positions, projection);
   /** 这几块照这个视野是不是都露着：左右、左上角那一行底下、工具条上面，一点都没盖住。 */
@@ -1058,7 +1064,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const positions = arrangeInside({ ...graph, nodes: graph.nodes.filter(node => ids.includes(node.id)), edges: graph.edges.filter(edge => ids.includes(edge.from.nodeId) && ids.includes(edge.to.nodeId)) }, projectNodes(graph, editorState.displayNames, controlsTaught, zoom, portLevel), surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / SESSION_ZOOM - BLOCK_COLUMNS : Infinity);
     return { ...doc, editorState: { ...editorState, positions: { ...editorState.positions, ...Object.fromEntries(Object.entries(positions).map(([id, point]) => [id, { x: point.x + origin.x, y: point.y + origin.y }])) } } };
   };
-  const viewOf = (doc: CanvasDocument) => fitAt(zoom => boxesOf(sceneOf(doc, zoom)), 1);
+  const viewOf = (doc: CanvasDocument) => fitAt(zoom => boxesOf(sceneOf(doc, zoom)), 1, room.current.module ? CANVAS_ZOOM.min : EDIT_ZOOM);
   /** 排好、量好缩到多少，再照那个大小排一遍。 */
   const tidied = (doc: CanvasDocument, module: ModuleKind) => {
     let next = tidyInside(doc, module, 1), view = viewOf(next);
@@ -1133,11 +1139,14 @@ function CanvasInner(given: TeachingCanvasProps) {
   }, [props.location, suspended, surfaceSize.width]);
   const arrangedBoard = () => {
     // 照画出来的图排：模块卡当一张卡片排，排好以后里面几样跟着卡片挪。
-    const { positions: before } = value.current.editorState, layered = hasModules(value.current), rescale = Boolean(session) || layered, width = surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (layered ? MODULE_ZOOM : session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity;
+    const { positions: before } = value.current.editorState, layered = hasModules(value.current), rescale = rescaleFor(value.current);
+    // 纯数据画布保持常用间距。有执行线的画布按依赖分列，测完回线再适配窗口。
+    const minZoom = layered ? MODULE_ZOOM : session ? SESSION_ZOOM : EDIT_ZOOM;
+    const width = surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / minZoom : Infinity;
     // 缩得小的时候卡会变高：先排一遍看缩到多少，再照那个大小排。
     const arrangedAt = (zoom: number) => arrangeScene(value.current.graph, sceneOf(value.current, zoom), before, width);
-    let positions = arrangedAt(rescale ? 1 : viewport.zoom), view = fitAt(zoom => boxesOf(sceneAt(positions, zoom)), 1);
-    for (let i = 0; rescale && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
+    let positions = arrangedAt(rescale ? 1 : viewport.zoom), view = fitAt(zoom => boxesOf(sceneAt(positions, zoom)), 1, CANVAS_ZOOM.min);
+    for (let i = 0; rescale && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1, CANVAS_ZOOM.min), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
     return { positions, viewport: view };
   };
   // 画布没人挪过、缩放过的时候，替他把组件都放进视野：打开时就有组件的（演示备好的那份）先摆正一次，居中；自己从空画布放起来的，照他放的。
@@ -1155,8 +1164,11 @@ function CanvasInner(given: TeachingCanvasProps) {
       const board = arrangedBoard();
       autoView.current = board.viewport; layout(board, 'locate'); void flow.setViewport(board.viewport); return;
     }
-    if (!(openedFull.current && performance.now() - openedAt.current < OPENING_MS) && showsAll(now)) return;
-    const view = openedFull.current ? fitAt(zoom => boxesOf(sceneAt(value.current.editorState.positions, zoom)), 1) : showAll(routes.bounds, now);
+    const opening = openedFull.current && performance.now() - openedAt.current < OPENING_MS;
+    if (!opening && showsAll(now)) return;
+    // 组件箱展开或窗口变窄时，只收小自动摆好的视野。卡片原位不动，手动放大、平移过的视野在上面就返回了。
+    const view = fitAt(zoom => boxesOf(sceneAt(value.current.editorState.positions, zoom)),
+      opening ? 1 : Math.min(1, now.zoom), opening ? EDIT_ZOOM : CANVAS_ZOOM.min);
     if (sameView(view, now)) return;
     markView(false); autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended, inside]);
@@ -1255,7 +1267,9 @@ function CanvasInner(given: TeachingCanvasProps) {
     }
     // 用过这个按钮了，第三关不用再提它。
     markCoachSeen(ARRANGE_USED, false);
-    markView(false); if (at) autoView.current = value.current.editorState.viewport; setNotice('已整理布局，可以撤销。连线没有变。');
+    // 进入接线页后主动点过整理，就结束开场居中。下一次量宽时不能再把全图放大到开场比例。
+    openedFull.current = false;
+    markView(false); autoView.current = value.current.editorState.viewport; setNotice('已整理布局，可以撤销。连线没有变。');
   };
   const fitCanvas = () => {
     if (suspendedRef.current) return;
@@ -1314,7 +1328,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       <button ref={deleteAction} className="icon-button" aria-label="删除所选" title="删除所选（Delete）" data-action="delete-selection" disabled={locked || (!props.editorState.selectedNodeIds.length && !props.editorState.selectedEdgeIds.length)} onClick={() => remove()}><Icon name="trash" /></button>
       {(props.level >= MODULES_TAUGHT || props.moduleHint) && !inside && <button className="canvas-module-collect" title="选中做同一件事的几样，收成一个模块。只改画面，运行结果不变。" disabled={suspended || !props.editorState.selectedNodeIds.length} onClick={() => collectAction(value.current.editorState.selectedNodeIds)}>收成模块{props.moduleHint?.label && <span className="canvas-spot-tag" aria-hidden="true">{props.moduleHint.label}</span>}</button>}
       <span className="canvas-toolbar-divider" /></>}
-      <button className="canvas-arrange" aria-label="整理布局" title="整理布局：顺着线从左往右排（可一步撤销）" onClick={arrange}><Icon name="layout" />整理</button>
+      <button className="canvas-arrange" aria-label="整理布局" title="按执行顺序从左往右排，数据放在用到它的组件旁边（可一步撤销）" onClick={arrange}><Icon name="layout" />整理</button>
       <button className="icon-button" aria-label="适配画布" title="在50%–150%内居中适配；大图可平移查看" onClick={fitCanvas}><Icon name="fit" /></button>
       <span className="canvas-toolbar-divider" />
       <button className="icon-button" aria-label="缩小画布" title="缩小" disabled={viewport.zoom <= CANVAS_ZOOM.min + 0.001} onClick={() => stepZoom(-1)}><Icon name="minus" size={14} /></button>
@@ -1361,7 +1375,7 @@ function CanvasInner(given: TeachingCanvasProps) {
           <Icon name="book" size={16} />搭建小提示<Icon name="chevronRight" size={14} />
         </button>
       </div></aside>
-      <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} {...(inside ? { 'data-inside': inside, 'data-tone': MODULES[inside].color } : {})} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
+      <div ref={surface} data-editable-surface data-overview={viewport.zoom < 0.45} className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} {...(inside ? { 'data-inside': inside, 'data-tone': MODULES[inside].color } : {})} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) markView(true); layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'moduleCard') visit(node.data.card.module); else if (node.type === 'teaching') inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.

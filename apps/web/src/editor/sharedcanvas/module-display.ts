@@ -124,8 +124,8 @@ export function moduleScene(graph: CanvasGraph, editor: ModuleEditor, projection
   };
 }
 /** 整理：照画出来的图排，模块卡当一张卡片排，排好以后里面几样跟着卡片挪。返回每一样的新位置。 */
-export function arrangeScene(graph: CanvasGraph, scene: Pick<ModuleScene, 'graph' | 'positions' | 'projection' | 'cards'>, before: CanvasEditorState['positions'], maxWidth: number): CanvasEditorState['positions'] {
-  const arranged = arrangeCanvas(scene.graph, scene.positions, scene.projection, maxWidth), result = { ...before }, all = placed(graph, before);
+export function arrangeScene(graph: CanvasGraph, scene: Pick<ModuleScene, 'graph' | 'positions' | 'projection' | 'cards'>, before: CanvasEditorState['positions'], maxWidth: number, layout = arrangeCanvas): CanvasEditorState['positions'] {
+  const arranged = layout(scene.graph, scene.positions, scene.projection, maxWidth), result = { ...before }, all = placed(graph, before);
   for (const [id, point] of Object.entries(arranged)) {
     const card = scene.cards.find(item => item.id === id);
     if (!card) { result[id] = point; continue; }
