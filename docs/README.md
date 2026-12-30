@@ -49,6 +49,7 @@
 | --- | --- |
 | [学习体验规范](plans/learner-experience/standards.md) | 学习者看到的用语（术语表）、教学内容的写法、哪些信息不给学习者看 |
 | [体验优化访谈记录](plans/learner-experience/experience-interview.md) | 项目负责人提的体验问题和已定的事（2026-12-17 起） |
+| [初学者走查怎么做](plans/learner-experience/walkthrough-method.md) | 给接手走查的人：同一位初学者从首页走到毕业，全程录像、只查不改，怎么准备、怎么核对、清单怎么写，负责人定过哪些不算毛病。[给初学者的交代](plans/learner-experience/walkthrough-brief.md)是现成的模板，工具在 `scripts/walkthrough/` |
 | [第五关起换成前四关那张画布](plans/learner-experience/session-canvas-spec.md) | 第四、五关做完了（2026-12-23）：第五关的接线页换成同一张画布，新组件自己拿；旧的“本轮新增上下文”换成只放东西的同名组件和“更新本轮上下文”，第四关一起改；整页怎么摆、引导写短的新旧对照、怎么算接对、第六到十一关怎么往后推；有样图，分五步做 |
 | [第六到第十一关跟着前五关改哪些](plans/learner-experience/later-levels-spec.md) | 已定（2026-12-23），第 1 到 6 步做完了（2026-12-24）：先重排会话页，再做第六到第十一关，分七步；第六关的压缩换成四样组件，压缩完接着转；第六关动手时要试的清单；和 Pi、Codex、Claude Code 逐条比 |
 | [第六关的页面](plans/learner-experience/level-06-canvas-spec.md) | 已实现（2026-12-24，还没用真实模型跑过，画面没看过），任务书里的细案乙：引导新旧对照、四样组件的介绍、卡住了给多少、十六种接错的真的会怎样和怎么说、双击打开什么、“整理”以后怎么摆；有十一张真页面的样图 |
