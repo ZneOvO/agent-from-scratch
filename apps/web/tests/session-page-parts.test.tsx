@@ -73,6 +73,11 @@ describe('右边一栏', () => {
     rerender(<Side tabs={['changes', 'helpers', 'context']} wanted="helpers" step="2" />); expect(on()).toBe('上下文'); expect(screen.getByRole('button', { name: '上下文' }).getAttribute('data-look-open')).toBe('side');
     rerender(<Side tabs={['changes', 'helpers', 'context']} wanted="helpers" step="3" />); expect(on()).toBe('帮手');
   });
+  it('同一个会话又开始跑，“这次动了什么”不能继续拿上一次的改动和测试当作答案', () => {
+    render(<SessionChanges archive={archive({ reports: [{ runId: 'previous' }] })} now={{} as SessionGuideNow} running />);
+    expect(screen.getByText('跑完，这里就写着她动了哪些文件。')).toBeTruthy();
+    expect(screen.queryByText('最后一次测试')).toBeNull();
+  });
   it('还没跑过：“这次动了什么”“判定”都说怎么才会有', () => {
     render(<SessionChanges archive={archive()} now={{} as SessionGuideNow} />); expect(screen.getByText('还没跑过。跑一次，这里就写着她动了哪些文件。')).toBeTruthy(); cleanup();
     // 她正在跑头一次：不说“还没跑过”。

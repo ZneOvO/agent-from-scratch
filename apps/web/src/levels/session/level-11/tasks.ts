@@ -92,7 +92,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       learned: '新对话不带旧消息。站长这次说的记进记忆，照抄原话；每次都一样的写进方案；做到哪了留在项目里。',
       complete: now => now.round > 1 || (practisedGreen(now, 'home', 'morning') && practisedGreen(now, 'home', 'afternoon')),
       steps: [
-        { id: 'opening', text: '看看彩排那次，下午一开始她手里有什么', hint: '上午的对话是空的。您那两条规矩，记忆里各记了没有？', go: 'sessions', look: 'opening' },
+        { id: 'opening', text: '看看彩排那次，下午一开始她手里有什么', hint: '下午的新对话不带上午的聊天记录。您那两条规矩，记忆里各记了没有？', go: 'sessions', look: 'opening' },
         {
           id: 'morning', text: '点“开上午的对话”，用示例文字跑一次', hint: '', go: 'sessions', trouble: ROUND_COPY[1].help, help: { does: 'practice', setId: 'home', half: 'morning' },
           troubleNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'morning'); return last ? checksTrouble(last.checks.filter(check => check.id <= 2), HOME) : null; },
@@ -111,7 +111,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
     {
       title: '没人在旁边', stamp: LEVEL_ELEVEN_STAMPS.unattended, round: 2, opens: [], page: 'helpers',
       compare: { before: '导入那次', after: '这次', runs: now => ({ before: rehearsalRun(now, introRehearsal(now)), after: rehearsalRun(now, greenRehearsal({ rehearsals: rehearsals(now) }, 'home')) }) },
-      teach: '刚才帮手来问，是您点的。交付时平台自己跑，没人点，“询问”一律按拒绝。\n要它做的，事先允许。不该碰的，先拒绝。一个“询问”也别留。\n真实产品也这样：Codex 有 never 这一档，Claude Code 没人看着跑的时候，要事先放行工具。',
+      teach: '刚才帮手来问，是您点的。交付时平台自己跑，没人点，“询问”一律按拒绝。\n要它做的，事先允许。不该碰的，先拒绝。一个“询问”也别留。\nCodex 的 never 表示不再询问，能做什么仍由已有权限决定。Claude Code 没人看着跑时，要事先放行工具。',
       learned: '没人在旁边，询问就是拒绝。要的事先允许，不该碰的先拒绝。',
       complete: now => now.round > 2 || (groupAllRight(now.solution ?? { agents: [] }) && !!greenRehearsal({ rehearsals: rehearsals(now) }, 'home')),
       steps: [
@@ -152,7 +152,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'rules', text: '到“交付”页读评测说明', hint: '怎么判，大约花多少。', go: 'delivery', look: 'rules', bubble: { at: 'rules', title: '按什么判、花多少，都写在这里', lines: ['看完再点“开始评测”。'] } },
-        { id: 'evaluate', text: '点“开始评测”', hint: '大约叫 66 次模型。中途可以停，停了这一轮不算。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'evaluate' }, done: roundDone },
+        { id: 'evaluate', text: '点“开始评测”', hint: '三份都跑完，这一步才打勾。等的时候可以先点开跑完的那一份。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'evaluate' }, done: roundDone },
         {
           // 点开过一份有结果的才算看过（交付页说一声），光站在交付页上不算。
           id: 'records', text: '点开一份，看看它的记录', hint: '哪条红了，为什么。三份里看过一份就行。', go: 'delivery', look: 'history', trouble: ROUND_COPY[4].help,

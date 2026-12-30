@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { skillListText } from '@agent-learning/contracts';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
-import { contextUsage, skillBodyName, splitSkillList } from '../src/context/context-usage';
+import { contextUsage, readSkillBody, skillBodyName, splitSkillList } from '../src/context/context-usage';
 
 const SKILLS = [{ name: 'notice-card', description: '把资料写成告示。' }, { name: 'faq-card', description: '把资料写成问答。' }], list = skillListText(SKILLS);
 const request = (messages: Message[]): ModelRequest => ({ bindingId: 'model', messages, maxOutputTokens: 100, tools: [], requiredCapabilities: [] });
@@ -36,6 +36,8 @@ describe('Skill 清单', () => {
 describe('Skill 正文', () => {
   it('read_skill 的结果标出是哪一份，不混进工具结果', () => {
     expect(labels([system, user, asks('s1', 'p1'), body('s1'), page])).toEqual(['系统提示', 'Skill 清单', '用户消息', '模型回答', '工具结果', 'Skill 正文：notice-card']);
+    expect(readSkillBody(body('s1'))).toEqual({ skill: 'notice-card', body: '# 写告示\n\n先读资料。' });
+    expect(readSkillBody({ role: 'tool', tool_call_id: 's1', content: '{"skill":"x","body":"正文","extra":0}' })).toBeNull();
     expect(skillBodyName(body('s1'))).toBe('notice-card'); expect(skillBodyName(page)).toBeNull(); expect(skillBodyName(user)).toBeNull();
     expect(skillBodyName({ role: 'tool', tool_call_id: 'x', content: '不是 JSON' })).toBeNull();
     expect(skillBodyName({ role: 'tool', tool_call_id: 'x', content: JSON.stringify({ error: { code: 'SKILL_NOT_FOUND' } }) })).toBeNull();

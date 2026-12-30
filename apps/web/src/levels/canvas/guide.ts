@@ -83,11 +83,13 @@ export interface GuideStep {
   readonly section?: Pick<GuideTask, 'title' | 'teach' | 'opens' | 'fresh' | 'figure'>;
   /** 一步只写一个动作。 */
   readonly text: string; readonly hint: string;
+  /** 演示已预填连接，步骤标题也应对应学员实际要做的动作。 */
+  readonly demoText?: string;
   /** 演示里换成这句提示。正式模式里说花钱的话，演示里不成立。 */
   readonly demoHint?: string;
   /** 引导缩成顶条时放得下的短句。提示超过 STRIP_HINT 个字才要写。 */
   readonly brief?: string;
-  /** 这一步里要填好几栏时，一栏一条。不单独打勾。 */
+  /** 正式模式里要自己填写的各栏，一栏一条。不单独打勾。 */
   readonly parts?: readonly string[];
   /** 折叠着的补充：标题和内容。 */
   readonly more?: readonly [summary: string, text: string];

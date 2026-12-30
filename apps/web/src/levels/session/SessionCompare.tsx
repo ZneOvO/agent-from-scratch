@@ -31,8 +31,11 @@ function Card({ block, mark, parts, chat }: { block: RequestBlock; mark?: string
 }
 const gap = <p className="compare-gap">这边没有</p>;
 function Row({ row, chat }: { row: CompareRow; chat: Chat }) {
-  if (row.kind === 'same') return <details className="compare-same"><summary>这 {row.blocks.length} 段两边一样<span>展开</span></summary>{row.blocks.map(block => <Card key={block.id} block={block} chat={chat} />)}</details>;
-  if (row.kind === 'both') return <div className="compare-row" data-kind="both"><Card block={row.left} mark="两边不一样" parts={row.leftParts} chat={chat} /><Card block={row.right} mark="两边不一样" parts={row.rightParts} chat={chat} /></div>;
+  if (row.kind === 'same') return <details className="compare-same"><summary>这 {row.blocks.length} 段两边一样<span className="compare-expand">展开</span><span className="compare-collapse">收起</span></summary>{row.blocks.map(block => <Card key={block.id} block={block} chat={chat} />)}</details>;
+  if (row.kind === 'both') {
+    const mark = row.timeOnly ? '测试结果相同，只有用时不同' : '两边不一样';
+    return <div className="compare-row" data-kind={row.timeOnly ? 'timing' : 'both'}><Card block={row.left} mark={mark} parts={row.leftParts} chat={chat} /><Card block={row.right} mark={mark} parts={row.rightParts} chat={chat} /></div>;
+  }
   const only = `只有${row.kind === 'left' ? '左' : '右'}边有`, cards = row.line !== null && row.blocks.length > 1
     ? <details className="compare-card compare-group" data-kind="tool"><summary><strong>工具</strong><small>{only}</small><p>{row.line}</p></summary>{row.blocks.map(block => <Card key={block.id} block={block} chat={chat} />)}</details>
     : <div>{row.blocks.map(block => <Card key={block.id} block={block} mark={only} chat={chat} />)}</div>;

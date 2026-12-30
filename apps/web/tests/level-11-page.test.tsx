@@ -133,6 +133,9 @@ describe('第十一关的页面', () => {
   it('交付：这一轮出了结果才算点过评测；看记录要通过了、又点开看过一份才算，跑完了没看不打勾', () => {
     const now = nowOf(4);
     expect(ticks(5, now)).toMatchObject({ evaluate: false, records: false });
+    const evaluate = view(5, now).steps.find(item => item.step.id === 'evaluate')!.step;
+    expect(evaluate.hint).toContain('三份都跑完，这一步才打勾');
+    expect(evaluate.hint).toContain('点开跑完的那一份');
     const passed = nowOf(4, { passed: true });
     expect(ticks(5, passed)).toMatchObject({ evaluate: true, records: false });
     expect(ticks(5, { ...passed, looked: ['rules', 'delivery', 'history'] })).toMatchObject({ evaluate: true, records: true });
@@ -238,6 +241,9 @@ describe('“没人在旁边那组”，演示里替他改', () => {
     // 学习者自己改过的：系统提示、保管费那张卡的工牌、多招的一个帮手、权限页多加的一条。
     const mine = withAddedPermissionRules(withRosterSettings({ ...base, agents: base.agents.map(agent => ({ ...agent, flow: { ...agent.flow, nodes: agent.flow.nodes.map(node => node.kind === 'system.prompt' ? { ...node, config: { ...node.config, text: '我自己写的系统提示' } } : node) } })) }, { ...roster, concurrency: 3, helpers: [...roster.helpers.map(card => card.name === '修保管费的' ? { ...card, badge: '我自己写的工牌' } : card), { ...roster.helpers[0]!, name: '我招的' }] }), [{ kinds: ['delete'], path: 'src/**', effect: 'ask' }]);
     const before = JSON.stringify(mine), fixed = withGroupRight(mine);
+    const warning = unattendedGroup(mine).find(row => !row.ok && row.label.includes('src/report.py'));
+    expect(warning?.text).toContain('现在是拒绝 · 没人在旁边');
+    expect(warning?.text).not.toContain('拒绝：拒绝');
     expect(groupAllRight(mine)).toBe(false); expect(groupAllRight(fixed)).toBe(true); expect(JSON.stringify(mine)).toBe(before);
     expect(rest(fixed)).toBe(rest(mine)); expect(rosterPlacement(fixed).roster.concurrency).toBe(3); expect(permissionPlacement(fixed).settings).toEqual(permissionPlacement(mine).settings);
     expect(rulesChanged(mine, fixed)).toEqual(['「修周报的」卡上，“改 · src/report.py → 询问”改成了“改 · src/report.py → 允许”']);

@@ -209,7 +209,11 @@ describe('毕业页', () => {
     expect(graph()).not.toBe(all);
     press('显示全部');
     expect(graph()).toBe(all);
+    press('更新本轮上下文');
+    expect(screen.getByRole('status').textContent).toContain('接入 2 条，接出 1 条');
+    expect(screen.getByRole('status').textContent).toContain('从“LLM Call”接入的 1 条数据线和 1 条执行线合画成一条');
     press('LLM Call');
+    expect(screen.getByRole('status').textContent).toContain('接到“更新本轮上下文”的 1 条数据线和 1 条执行线');
     press('关闭');
     press('存成图片');
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.any(Blob), '演示作品卡.png'));

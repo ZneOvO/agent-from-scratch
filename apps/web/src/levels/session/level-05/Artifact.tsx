@@ -6,6 +6,23 @@ import { outputSourceLabel, outputVersionLabel } from '../presentation';
 import type { SessionWork } from '../page';
 import { useShowDevInfo } from '../../../ui/dev-info';
 
+/** 只解释对话里没排成卷子的那一份，不改评测。没有读出题数时不猜。 */
+export function quizFormatHint(raw: string): string {
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch {
+    return '请让她只发一份完整的 JSON，前后不加说明，也不用代码块包起来。';
+  }
+  if (value && typeof value === 'object') {
+    if ('questions' in value && Array.isArray(value.questions) && value.questions.length !== 4) {
+      return `这份有 ${value.questions.length} 道题。每份卷子都要有 4 道选择题，每题配一个答案。`;
+    }
+    if ('answers' in value && Array.isArray(value.answers) && value.answers.length !== 4) {
+      return `这份有 ${value.answers.length} 个答案。4 道题要各配一个答案。`;
+    }
+  }
+  return '打开“随手查”，对照卷子的格式要求看看。';
+}
+
 /** 卷子本身：题目，和收起来的答案。作品页和对话里都用它。格式不对就什么都不画。 */
 export function ArtifactBody({ raw }: { raw: string }) {
   const view = useMemo(() => { const artifact = parseSessionArtifact(raw); return artifact.ok ? sessionArtifactView(artifact.value) : null; }, [raw]);

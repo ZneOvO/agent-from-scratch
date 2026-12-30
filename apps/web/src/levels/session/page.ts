@@ -176,6 +176,8 @@ export interface AnniversaryLesson {
 }
 /** 对话里的作品卡：title 是标题，Body 是标题底下那些。认不认得出来看 work.parses。 */
 export interface SessionChatRules extends ChatRules {
+  /** 作品卡没排出来时，给一句这次可以怎么改。 */
+  readonly formatHint?: (raw: string) => string;
   readonly card?: { title(raw: string): string | null; readonly Body: ComponentType<{ raw: string }> };
 }
 /** 会话页右边一栏的几样：上下文、这次动了什么（第九关起）、帮手（第十关起）、判定（第十一关）。 */
@@ -210,6 +212,8 @@ export interface SessionLevelPage {
     /** 从存档里认出作品。 */
     read(archive: SessionArchive): SessionWork[];
     readonly View: ComponentType<{ value: SessionWork; preferred?: boolean }>;
+    /** 评测要求该会话只能有这一次运行。旧会话可以回看，不能在里面重交。 */
+    readonly freshSession?: boolean;
   };
   /** 会话页的对话怎么画：您的话里哪一截是格式要求，她写的哪些是作品。不写就都当普通的话。 */
   readonly chat?: SessionChatRules;
@@ -256,7 +260,6 @@ export function sessionTexts(page: SessionLevelPage) {
     nextLevel: `第${numerals[page.number + 1] ?? page.number + 1}关`,
     /** 只有一个主题时不重复写主题。 */
     sessionLabel: (session: { name: string; topic: string }) => several ? `${session.name}（${topicTitle(session.topic)}）` : session.name,
-    shortTopic: (id: string) => topics.find(item => item.id === id)?.title ?? id,
     nameOf: (id: string) => { const topic = topics.find(item => item.id === id); return topic?.letter ?? topic?.title ?? id; },
     progress: several ? `${letters} 的进度` : '这一轮的进度',
     nextRoundLocked: '做完这个任务，接线也没有问题，才能进入下一个任务。',
@@ -274,7 +277,8 @@ export function sessionTexts(page: SessionLevelPage) {
     checked: page.checked ? `查了这些：${page.checked}` : null,
     /** 完成小窗里“看前后对照”后面的小字。改程序的关（第九关起）先比她做了什么，不写。 */
     compareNote: page.project ? null : '比的是递给她的东西',
-    repair: several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的${papers ?? made}都要重做。` : `没改方案的话，重做一次再评测。改了方案，${made}要重做。`,
+    revisit: page.works.freshSession ? '回看这次会话' : '去这个会话修改',
+    repair: page.works.freshSession ? '要重做，请新建一个会话，用给定的原文只跑一次，再来评测。' : several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的${papers ?? made}都要重做。` : `没改方案的话，重做一次再评测。改了方案，${made}要重做。`,
     kept: several ? `您通过的方案和${count}份作品都保存好了。` : '您通过的方案和作品都保存好了。',
     choose: several ? `给 ${letters} 各选${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。` : `选好${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。`,
     missingWorks: several ? `请给 ${letters} 都选好${works}。` : `请选好${works}。`,

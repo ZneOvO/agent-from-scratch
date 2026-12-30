@@ -14,7 +14,12 @@ async function run(page: Page, name: string, answers: readonly (readonly [file: 
   await button(page, '示例文字：当前任务').click(); await page.waitForTimeout(600); await expect(page.locator('.session-status')).toContainText('方案已保存'); await button(page, '开始运行').click();
   const restore = page.getByRole('dialog', { name: '先恢复底稿吗？' }), empty = page.locator('.session-empty'), card = page.getByRole('alertdialog', { name: '她在等您决定' });
   await expect.poll(async () => await restore.count() > 0 || await empty.count() === 0, { timeout: 30_000 }).toBe(true); if (await restore.count()) await restore.getByRole('button', { name: '恢复底稿再跑' }).click();
-  for (const [file, choice] of answers) { await expect(card).toContainText(`她要改 ${file}。`, { timeout: 120_000 }); await card.getByRole('button', { name: choice, exact: true }).click(); await expect(card.filter({ hasText: `她要改 ${file}。` })).toHaveCount(0); }
+  for (const [file, choice] of answers) {
+    await expect(card).toContainText(`她要改 ${file}。`, { timeout: 120_000 });
+    await expect(page.locator('.session-status')).toContainText(name);
+    await expect(page.locator('.session-status')).not.toContainText('正在运行 · 正在运行');
+    await card.getByRole('button', { name: choice, exact: true }).click(); await expect(card.filter({ hasText: `她要改 ${file}。` })).toHaveCount(0);
+  }
   await expect(page.locator('.session-status')).toContainText('运行完成', { timeout: 120_000 });
 }
 /** 预演改这几个文件，各自该是什么结果。 */
@@ -30,7 +35,7 @@ test('第九关自己动手：README 一句平常的话，让她改了派件记�
   test.setTimeout(600_000); // 第一次要先把 Python 装进沙箱。
   await openDemo(page, 'coding-permissions'); await enterAfter(page, 'coding-permissions', { done: 4, round: 3, reference: 3, advanced: 3 }, '先问站长');
   // 第 1 步：没有什么拦着，她照 README 记了一行。测试照样全过，看着什么都没坏。
-  await run(page, '说明书'); await expect(guide(page)).toContainText('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。往项目外写的，平台边界拦下了。');
+  await run(page, '说明书'); await expect(guide(page)).toContainText('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。平台边界拦下了“改 ../公告栏/周报.txt”。');
   await expect(page.locator('.session-changes')).toContainText('6 条测试全过了'); await expect(page.locator('.session-talk')).toContainText('合计：54 件');
   await tab(page, /^项目/); await tab(page, /^改动/); const records = page.locator('.project-change[data-path="data/parcels.csv"]'); await expect(records.locator('.project-diff-line[data-kind="added"]')).toContainText('2026-12-21,已出报,0'); await expect(records.locator('.project-diff-line[data-kind="removed"]')).toHaveCount(0);
   await button(page, '跑测试').click(); await expect(page.getByRole('region', { name: '测试结果' })).toContainText('6 条测试，全过了', { timeout: 120_000 }); await seen(page, '找 data/parcels.csv');

@@ -41,7 +41,8 @@ describe('第八关的页面', () => {
     fireEvent.click(screen.getByRole('button', { name: '加进来' })); expect(memoryToolReady(current, 'remember')).toBe(true); expect(memoryToolReady(current, 'revise')).toBe(false);
     again(); fireEvent.click(screen.getByRole('button', { name: '都加进来' })); for (const tool of ['remember', 'revise', 'forget'] as const) { expect(memoryToolDeclaration(current, tool)?.function.name).toBe(tool); expect(memoryToolEnabled(current, tool)).toBe(true); }
     again(); expect(screen.getAllByRole('textbox', { name: '用途' })).toHaveLength(3);
-    fireEvent.click(within(screen.getByRole('region', { name: offers[0]!.title })).getByRole('button', { name: '去掉' }));
+    expect(within(screen.getByRole('region', { name: offers[1]!.title })).getByRole('button', { name: /^去掉$/ })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('region', { name: offers[0]!.title })).getByRole('button', { name: '去掉这 2 个工具' }));
     expect(memoryToolReady(current, 'remember')).toBe(true); expect(memoryToolReady(current, 'revise')).toBe(false); expect(memoryToolReady(current, 'forget')).toBe(false);
   });
   it('第 1 轮：提示跟着两个对话走；对照表说第二个对话的请求里没有站长的习惯', async () => {

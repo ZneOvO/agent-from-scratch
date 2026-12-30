@@ -7,7 +7,7 @@ import { LookupDialog } from '../levels/guide/LookupDialog';
 import type { AskLine, TurnAsk } from '../levels/session/help-asks';
 import { HelpTip } from '../ui/HelpTip';
 import { MessageList, ToolSummary } from '../workspace/component-details/learner-views';
-import { contextUsage, formatShare, formatTokens, runUsage } from './context-usage';
+import { contextUsage, formatShare, formatTokens, readSkillBody, runUsage } from './context-usage';
 import type { ContextPart } from './context-usage';
 import './context.css';
 
@@ -75,10 +75,26 @@ export function ContextView({ calls, run = null, window, actions, at, children, 
     {children}
   </section>;
 }
+/** 手册保留原有的分行。切到原文时仍按这次工具结果原样显示，包括 JSON 的转义符。 */
+function SkillMessages({ messages }: Pick<ContextPart, 'messages'>) {
+  const [raw, setRaw] = useState(false);
+  return <div className="context-skills">
+    <p>工具只带回手册的名称和正文。<button type="button" onClick={() => setRaw(!raw)}>{raw ? '看分行正文' : '看原始 JSON'}</button></p>
+    {messages.map((message, index) => {
+      const entry = readSkillBody(message);
+      if (!entry || message.role !== 'tool') return <MessageList key={index} messages={[message]} />;
+      return <section key={index}>
+        <strong>{entry.skill}</strong>
+        <pre>{raw ? message.content : entry.body}</pre>
+      </section>;
+    })}
+  </div>;
+}
+
 function Part({ part, share, tools }: { part: ContextPart; share: string; tools: readonly unknown[] }) {
   const [open, setOpen] = useState(false);
   return <details data-part={part.id} {...(part.id === 'skillList' ? { 'data-look': 'skillList' } : {})} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary><i aria-hidden="true" data-part={part.id} /><span>{part.label}</span><span>约 {formatTokens(part.tokens)}</span><span>{share}</span></summary>
-    {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : part.id === 'reasoning' ? part.messages.map((message, index) => <pre key={index} className="detail-text">{message.role === 'assistant' && reasoningText(message)}</pre>) : <MessageList messages={part.messages} />}</div>}
+    {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : part.id === 'skillBody' ? <SkillMessages messages={part.messages} /> : part.id === 'reasoning' ? part.messages.map((message, index) => <pre key={index} className="detail-text">{message.role === 'assistant' && reasoningText(message)}</pre>) : <MessageList messages={part.messages} />}</div>}
   </details>;
 }

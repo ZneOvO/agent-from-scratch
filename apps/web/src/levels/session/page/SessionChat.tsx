@@ -80,7 +80,7 @@ export function SessionChat(props: SessionChatProps) {
     {empty && <p className="session-empty">{props.children ?? '这里还没有对话。'}</p>}
     {saved.slice(0, cut).map(draw)}
     {taken.map(draw)}
-    {lost.length > 0 && <section className="chat-unsaved" aria-label="没存进会话的">{lost.map(draw)}<p><Icon name="alert" size={16} />这一段没有存进会话。下次她看不到；刷新以后，您也看不到。</p></section>}
+    {lost.length > 0 && <section className="chat-unsaved" aria-label="没存进会话的">{lost.map(draw)}<p><Icon name="alert" size={16} />这一段没有存进会话，下次她看不到。再跑一次或刷新页面后，您也看不到了。</p></section>}
     {live && (live.text || live.reasoning.trim()) && <article className="chat-hers" aria-label={`${name}正在说`}><small><EmployeeFace still />{name}</small><Reasoning text={live.reasoning} thinking={!live.text && !writing} />{live.text && <div className="chat-bubble"><MarkdownText text={live.text} /></div>}</article>}
     {doing && <p className="chat-doing" role="status">{doing}{way && <button type="button" className="chat-link" onClick={way.go}>{way.label}</button>}</p>}
     {saved.slice(cut).map(draw)}

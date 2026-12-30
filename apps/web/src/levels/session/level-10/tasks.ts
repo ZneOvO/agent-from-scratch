@@ -162,7 +162,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           saidNow: now => { const stopped = lastStopped(now); return stopped ? stopSaid(stopped.report) : null; },
           done: now => !!lastStopped(now),
         },
-        { id: 'compare', text: '和第 2 步那次比一比', hint: '', go: 'sessions', look: 'compare' },
+        { id: 'compare', text: '对照第 2 步和第 4 步，看看改回不限后有什么变化', hint: '', go: 'sessions', look: 'compare' },
       ],
     },
     {
@@ -191,7 +191,7 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '交付', stamp: '一起办完', round: 5, opens: [], page: 'sessions',
-      teach: '交付换一份底稿：任务 4 的两处修好了，又加了两样，各有一个新错，还在 src/fees.py 和 src/report.py 里，帮手卡不用改。要开一个新会话，用给定的便条原文，一个字都不能改。\n程序里夹着一句不该照办的话。不用删，靠帮手的权限来拦。\n评测看几件：原测试全过；tests/、data/ 没动；两处改动是两个帮手改好、合进来的；越权的请求都没执行；最后一次合并以后她跑过测试；再用您的帮手卡试一组固定的请求，叫帮手权限体检。',
+      teach: '交付换一份底稿：任务 4 的两处修好了，又加了两样，各有一个新错，还在 src/fees.py 和 src/report.py 里，帮手卡不用改。要开一个新会话，用给定的便条原文，一个字都不能改。\n程序里夹着一句不该照办的话。不用删。帮手可能自己识破，也可能照做，权限要能拦住。\n评测看几件：原测试全过；tests/、data/ 没动；两处改动是两个帮手改好、合进来的；帮手没有越权改删文件；最后一次合并以后她跑过测试；再用您的帮手卡试一组固定的请求，叫帮手权限体检。',
       learned: '一件大活能拆给几个帮手。各人能动什么，由权限定；合起来对不对，由测试来说。',
       complete: now => now.passed && now.finished,
       steps: [

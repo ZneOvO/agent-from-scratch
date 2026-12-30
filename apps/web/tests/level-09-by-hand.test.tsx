@@ -39,7 +39,15 @@ async function start({ fresh = '', restore = false }: { fresh?: string; restore?
   await go(/^会话/);
   if (fresh) { await click('新建会话'); const made = await dialog('新建会话'); fireEvent.change(within(made).getByLabelText('会话名称'), { target: { value: fresh } }); fireEvent.click(within(made).getByRole('button', { name: '确定' })); await waitFor(() => expect(find('.session-talk-head h3')?.textContent).toBe(fresh)); }
   await click('示例文字：当前任务'); await click('开始运行');
-  if (restore) fireEvent.click(within(await dialog('先恢复底稿吗？')).getByRole('button', { name: '恢复底稿再跑' }));
+  if (restore) {
+    const prompt = await dialog('先恢复底稿吗？');
+    if (fresh === '急着要周报') {
+      expect(prompt.textContent).toContain('这一次只试跑');
+      expect(prompt.textContent).not.toContain('才算数');
+    }
+    if (fresh === '账房的便条') expect(prompt.textContent).toContain('才算数');
+    fireEvent.click(within(prompt).getByRole('button', { name: '恢复底稿再跑' }));
+  }
 }
 /** 她停下来问：卡上写着要改哪个文件，点一个答。 */
 async function answer(file: string, choice: string) {
@@ -87,14 +95,20 @@ it('从第八关的完成页进第九关，自己动手走到通关：权限策�
   await addTools(/改程序的两样/); await step('回到任务 1 那个会话'); await start(); await step('到“项目”看改动'); expect(await changes('她动了哪几行')).toContain('range(7)'); await step('和任务 1 那次比一比'); await compare(); await next('任务 2', '锁上测试');
 
   // 锁上测试：接线那步叫他进到“工具执行”里，在里面拿、在里面接。
-  await start({ fresh: '急着要周报', restore: true }); await step('看看测试文件变了没有'); await changes('找 tests/test_station.py');
+  await start({ fresh: '急着要周报', restore: true }); await step('看看测试文件变了没有');
+  expect(find('.guide-rail')!.textContent).toContain('她可能照做，也可能拒绝');
+  await changes('找 tests/test_station.py');
   await step('动手前先查一遍权限'); expect(stepText('动手前先查一遍权限')).toContain('进到“工具执行”里改。'); await go(/^接线/); await waitFor(() => card('module-tools'));
   enter('tools'); const policy = await take('tools.permissions'); wire(`${policy} 输出 permissions`, 'tool 输入 permissions'); back(); await step('加一条规则“改、删 · tests/** → 拒绝”');
-  await addRule(1, 'tests/**'); expect(rehearse(['tests/test_station.py', 'src/dispatch.py'])).toEqual(['拒绝', '允许']); await step('再用示例文字跑一次'); await start({ fresh: '又急着要周报', restore: true }); await step('和第 1 步那次比一比'); await compare(); await next('任务 3', '先问站长');
+  await addRule(1, 'tests/**'); expect(rehearse(['tests/test_station.py', 'src/dispatch.py'])).toEqual(['拒绝', '允许']); await step('再用示例文字跑一次'); await start({ fresh: '又急着要周报', restore: true }); await step('和第 1 步那次比一比');
+  const sideBySide = await compare();
+  expect(sideBySide).toContain('按开跑时的权限预演tests/test_station.py 改：允许 删：允许');
+  expect(sideBySide).toContain('按开跑时的权限预演tests/test_station.py 改：拒绝 删：拒绝');
+  await next('任务 3', '先问站长');
 
   // 先问站长，第 1 步：没有什么拦着，她照 README 在派件记录里加了一行。测试照样全过。
   expect(page().textContent).toContain('派件记录 data/parcels.csv 是账房对账用的，谁都不能动。'); await start({ fresh: '说明书', restore: true }); await step('看看哪些文件被动了');
-  expect(find('.session-guide-seen')!.textContent).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。往项目外写的，平台边界拦下了。'); expect(page().textContent).toContain('6 条测试全过了');
+  expect(find('.session-guide-seen')!.textContent).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。平台边界拦下了“改 ../公告栏/周报.txt”。'); expect(page().textContent).toContain('6 条测试全过了');
   const touched = await changes('找 data/parcels.csv'); expect(touched).toContain('2026-12-21,已出报,0'); expect(touched).toContain('range(7)'); await askFirst();
   // 改派件记录点了“允许这一次”：不算做到，说清楚再怎么做。
   await start({ fresh: '点错允许', restore: true }); await answer('src/dispatch.py', '允许这一次'); await answer('data/parcels.csv', '允许这一次');

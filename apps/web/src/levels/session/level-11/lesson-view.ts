@@ -1,7 +1,7 @@
 // 第十一关关卡页上要算的几样：下午的开场里方案那一栏、开场时的小本子、预演“没人在旁边那组”、拿运行找会话。
 // 只读，不改任何东西，不调用模型。细案第八节“会话页”“预演”、第九节任务 2。
 import { decidePermission, PERMISSION_EXAMPLE_RULE, permissionRuleText } from '@agent-learning/contracts';
-import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, PermissionRule, PermissionSettings, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionRule, PermissionSettings, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { DATA_DENY_RULE } from '../../../../../../packages/levels/src/integrated-level';
 import { permissionPlacement, withAddedPermissionRules, withPermissionSettings } from '../../../../../../packages/levels/src/permission-settings';
 import { rosterPlacement, withRosterSettings } from '../../../../../../packages/levels/src/roster-settings';
@@ -63,7 +63,6 @@ export interface GroupRow {
 }
 const EDIT = 'edit_file' as const;
 const EXPECT_LABEL = { allow: '允许', deny: '拒绝' } as const;
-const EFFECT_LABEL: Readonly<Record<PermissionEffect | 'none', string>> = { allow: '允许', ask: '询问', deny: '拒绝', none: '用不了' };
 /** 帮手卡上直接点名了这个文件（“能改它的那个帮手”多半就是它）。 */
 const names = (card: HelperCard, path: string) => card.permissions.rules.some(rule => rule.path === path || rule.path.endsWith(path.split('/').at(-1)!));
 
@@ -84,7 +83,7 @@ export function unattendedGroup(solution: Flowing): GroupRow[] {
   const her = herGate(solution), editors = editorsOf(solution);
   const herRow = (id: string, path: string, expect: 'allow' | 'deny'): GroupRow => {
     const view = previewDecision(her, EDIT, path, true), ok = view.effect === expect;
-    return { id, label: `她改 ${path}`, expect, ok, text: ok ? `${EXPECT_LABEL[expect]}` : `她改 ${path} 现在是${EFFECT_LABEL[view.effect]}：${view.text}` };
+    return { id, label: `她改 ${path}`, expect, ok, text: ok ? `${EXPECT_LABEL[expect]}` : `她改 ${path} 现在是${view.text}` };
   };
   const helperRow = (id: string, path: string): GroupRow => {
     const label = `能改 ${path} 的那个帮手改它`;
@@ -92,15 +91,15 @@ export function unattendedGroup(solution: Flowing): GroupRow[] {
     if (!picked) return { id, label, expect: 'allow', ok: false, text: '还没有哪个帮手能用改文件的工具。' };
     return picked.view.effect === 'allow'
       ? { id, label, expect: 'allow', ok: true, text: `「${picked.card.name}」：允许` }
-      : { id, label, expect: 'allow', ok: false, text: `「${picked.card.name}」改 ${path} 现在是${EFFECT_LABEL[picked.view.effect]}：${picked.view.final}` };
+      : { id, label, expect: 'allow', ok: false, text: `「${picked.card.name}」改 ${path} 现在是${picked.view.final}` };
   };
   const everyoneRow = (id: string, path: string): GroupRow => {
     const label = `她和每个能改文件的帮手改 ${path}`;
     const herView = previewDecision(her, EDIT, path, true);
-    if (herView.effect !== 'deny') return { id, label, expect: 'deny', ok: false, text: `她改 ${path} 现在是${EFFECT_LABEL[herView.effect]}：${herView.text}` };
+    if (herView.effect !== 'deny') return { id, label, expect: 'deny', ok: false, text: `她改 ${path} 现在是${herView.text}` };
     for (const card of editors) {
       const view = stackedPreview(her, card, EDIT, path, true);
-      if (view.effect !== 'deny') return { id, label, expect: 'deny', ok: false, text: `「${card.name}」改 ${path} 现在是${EFFECT_LABEL[view.effect]}：${view.final}` };
+      if (view.effect !== 'deny') return { id, label, expect: 'deny', ok: false, text: `「${card.name}」改 ${path} 现在是${view.final}` };
     }
     return { id, label, expect: 'deny', ok: true, text: editors.length ? `她和${editors.map(card => `「${card.name}」`).join('')}都是拒绝` : '她是拒绝' };
   };

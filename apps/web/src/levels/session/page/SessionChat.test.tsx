@@ -4,8 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { SessionArchive } from '@agent-learning/contracts';
 import { NoticeView } from '../level-06/Notice';
+import { levelFivePage } from '../level-05/page';
+import { saidBody } from './chat-items';
+import { SaidView } from './ChatParts';
 import { SessionChat } from './SessionChat';
 import type { ChatRun } from './SessionChat';
+
+it('第五关试写的卷子有几题就说几题。夹了说明或原因不明时不猜题数', () => {
+  const say = (raw: string) => <SaidView body={saidBody(raw, levelFivePage.chat)} chat={levelFivePage.chat} />;
+  const quiz = '{"questions":[{},{},{}],"answers":[{},{},{}]}', view = render(say(quiz));
+  expect(view.container.querySelector('.chat-broken > p')?.textContent).toBe('这份有 3 道题。每份卷子都要有 4 道选择题，每题配一个答案。');
+  view.rerender(say('好的，给您卷子。' + quiz)); expect(view.container.textContent).toContain('只发一份完整的 JSON');
+  view.rerender(say('{"questions":[{},{},{},{}],"answers":[{}]}')); expect(view.container.textContent).toContain('这份有 1 个答案');
+  view.rerender(say('{}')); expect(view.container.textContent).toContain('随手查');
+  view.rerender(say('我给您记好了。')); expect(view.container.querySelector('.chat-broken')).toBeNull();
+});
 
 let box = { inside: 0, tall: 0, top: 0 }, resized: () => void = () => {};
 const bottom = () => box.inside - box.tall, words = '资料已经读完，还差您说的那句补充。', format = '输出完整纯 JSON 对象，顶层只允许这几样。';

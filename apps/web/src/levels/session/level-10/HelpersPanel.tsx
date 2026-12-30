@@ -124,7 +124,7 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
             {options.map(option => <label key={option.key} data-disabled={option.reason ? true : undefined}><input type="checkbox" disabled={!editable || !!option.reason} checked={draft.keys.includes(option.key)} onChange={event => change({ keys: event.target.checked ? [...draft.keys, option.key] : draft.keys.filter(key => key !== option.key) })} />{option.label}<code>{option.key}</code>{option.reason && <small className="permission-note">{option.reason}</small>}</label>)}
             <small className="permission-note">只列她自己能用的。</small>
           </fieldset>
-          <fieldset className="helpers-gate"><legend>权限</legend>
+          <fieldset className="helpers-gate"><legend>权限 · {title}</legend>
             <p className="permission-precedence">{STACK_NOTE}</p>
             <div className="permission-mode-choices" role="radiogroup" aria-label="帮手卡的档位">{MODE_ROWS.map(row => <label key={row.mode}><input type="radio" name="helper-mode" disabled={!editable} checked={draft.mode === row.mode} onChange={() => change({ mode: row.mode })} />{row.label}</label>)}</div>
             {looser && <p className="helpers-looser">{LOOSER_NOTE}</p>}
@@ -184,7 +184,7 @@ function HelperPreview({ roster, her, files, onPreview, previewAsks, unattendedS
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
   return <section ref={whole} data-look="preview" aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
-    <p className="permission-note">选一个帮手、一件事，马上看两边的权限各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限策略还没接上，她那边只有平台边界。' : ''}</p>
+    <p className="permission-note">在这里单独选一位帮手，试试两边的权限合起来怎么判。预演用的是已保存的卡，不调用模型，不花钱。{her === null ? '她的权限策略还没接上，她那边只有平台边界。' : ''}</p>
     {!card ? <p className="permission-note">先存一张帮手卡。</p> : <>
       <div className="permission-preview-form">
         <label>帮手<select aria-label="预演哪个帮手" value={card.name} onChange={event => setName(event.target.value)}>{roster.helpers.map(item => <option key={item.name} value={item.name}>「{item.name}」</option>)}</select></label>

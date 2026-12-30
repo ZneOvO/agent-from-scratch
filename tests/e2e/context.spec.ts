@@ -73,8 +73,13 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   model.answer = () => ({ text: JSON.stringify({ formatVersion: '1.0.0', title: '公告', audience: '普通客人', firstBrokenLine: '山脚线', allRecoveredAt: '02:35', compensationDays: 3, timeline: [], signature: '驿站' }) });
   await run(); model.answer = undefined; await deliver(page); await expect(page.getByRole('heading', { name: '还没通过', exact: true })).toBeVisible();
   await expect(page.locator('.session-work:visible')).toContainText('补偿天数不对'); await expect(employee).toContainText('公告退回来了');
-  await select(page, '暴雨夜'); await run(); await deliver(page);
+  await select(page, '暴雨夜'); await run(); await tab(page, '作品与评测');
+  const lastResult = page.getByRole('region', { name: '作品评测结果' });
+  await expect(lastResult).toContainText('之前提交的版本');
+  await expect(lastResult).toContainText('与当前选择不同');
+  await deliver(page);
   await expect(page.getByRole('heading', { name: '作品通过了' })).toBeVisible();
+  await expect(lastResult).not.toContainText('与当前选择不同');
   // 收好信才算这一关做完，感谢信这时才来。
   await guide.getByRole('button', { name: '收好信' }).click();
   const letter = page.getByRole('dialog', { name: /感谢信/ }); await expect(letter).toBeVisible(); await letter.getByRole('button', { name: '跳过' }).click(); await expect(entry).toHaveAttribute('data-state', 'passed');

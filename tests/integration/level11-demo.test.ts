@@ -40,7 +40,7 @@ async function open(round: number) {
   const projects = new ProjectStore(`project-${crypto.randomUUID()}`), memory = sessionMemory(), routes = new AnniversaryRoutes(browser.workspaceId), permissions = new PermissionPrompts();
   const asked: string[] = []; permissions.subscribe(() => { const question = permissions.current(); if (question) { asked.push(question.toolCallId); permissions.answer(question.runId, question.toolCallId, 'deny'); } });
   const book = (topic?: string) => routes.route(topic ?? '').book;
-  const memoryService = { notes: async (topic?: string) => memoryNotes(await memory.read(book(topic))), access: (message: string, topic?: string) => memory.forRun(book(topic), message), book: (topic?: string) => memory.read(book(topic)) };
+  const memoryService = { notes: async (topic?: string) => memoryNotes(await memory.read(book(topic))), access: (message: string, topic: string, sessionId: string) => memory.forRun(book(topic), message, sessionId), book: (topic?: string) => memory.read(book(topic)) };
   const of = (topic?: string) => createSessionProject(projects, routes.route(topic ?? '').project, fakeTests);
   const project: SessionProjectService = { access: topic => of(topic).access(), begin: (runId, topic) => of(topic).begin(runId), end: (runId, topic) => of(topic).end(runId), record: (runId, topic) => of(topic).record(runId) };
   const value = solution(round);

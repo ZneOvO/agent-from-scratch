@@ -59,7 +59,7 @@ export interface SessionRunResources { memory?: MemoryAccess; project?: ProjectA
 /** 交付时一起固定进快照的东西：记忆本子（第八关起）、这次运行前后的项目（第九关）。 */
 export interface SessionDeliveryExtras { memory?: MemoryBook; project?: ProjectRunRecord }
 /** topic：这次运行所在会话的主题。第十一关每份题一本小本子，按主题挑；别的关卡不看它。 */
-export interface SessionMemoryService { notes(topic?: string): Promise<MemoryNote[]>; access(message: string, topic?: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(topic?: string): Promise<MemoryBook> }
+export interface SessionMemoryService { notes(topic?: string): Promise<MemoryNote[]>; access(message: string, topic: string, agentSessionId: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(topic?: string): Promise<MemoryBook> }
 /**
  * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
  * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
@@ -416,7 +416,7 @@ export class SessionControl {
   private async launch(run: ActiveRun, input: SessionInput | null): Promise<void> {
     // 站长这次发的那条消息：三个记忆工具只认这里面的原话。压缩不带任务，也就没有记忆工具和项目工具可用。
     const topic = this.archive(run.sessionId).session.topic;
-    const memory = this.options.memory && input ? this.options.memory.access(input.text, topic) : undefined, project = this.options.project && input ? this.options.project.access(topic) : undefined;
+    const memory = this.options.memory && input ? this.options.memory.access(input.text, topic, run.sessionId) : undefined, project = this.options.project && input ? this.options.project.access(topic) : undefined;
     const prepared = await this.host.prepare(run.configuration, topic, input, memory || project ? { ...(memory ? { memory } : {}), ...(project ? { project } : {}) } : undefined);
     if (run.stopped || this.host.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     run.prepared = prepared;

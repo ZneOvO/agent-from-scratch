@@ -17,10 +17,10 @@ test('第七关自己动手：双击进“上下文组装”，拿“Skill 清�
   // 在模块里拿的，直接算这个模块的：出来以后外面看不到它，也不用再收。
   await expect(step(page, '把目录递给她')).toHaveAttribute('data-state', 'done'); await outOfModule(page); await expect(page.locator(`.canvas-node[data-node-id="${list}"]`)).toHaveCount(0); await expect(page.locator('.canvas-module-card[data-module="context"]')).toContainText('6 样');
   await runSample(page, '有哪些手册'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
-  await seen(page, '清单里只有两样'); await nextTask(page, '要正文');
+  await seen(page, '清单里写了什么'); await nextTask(page, '要正文');
   // 要正文：没有新组件，工具照样写得进去。
   await toWiring(page); const tools = await openTools(page); await tools.getByRole('textbox', { name: '名称' }).fill('read_skill'); await tools.getByRole('textbox', { name: '用途' }).fill('按名称读一份 Skill 的正文，名称看清单。'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click();
-  await expect(step(page, '自己写一个 read_skill')).toHaveAttribute('data-state', 'done');
+  await expect(step(page, '写出 read_skill 的名称和用途')).toHaveAttribute('data-state', 'done');
   await runSample(page, '糖糖的告示'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
   expect(model.requests).toHaveLength(0);
 });

@@ -33,5 +33,5 @@ it('从第六关进来，没收过的旧画布替他收好；在外面拿的收�
   turn('上一次'); await waitFor(() => expect(find('.context-position')!.textContent).toContain('第 2 次调用')); expect([body(), over()]).toEqual([1, null]); expect(bubble()).toContain('点“上一次”');
   turn('上一次'); await waitFor(() => expect(over()).toBeTruthy()); expect(body()).toBe(0); expect(bubble()).toContain('点“下一次”往后看。');
   // 再往后翻，“看完了”一直在；点了才打勾。
-  turn('下一次'); await waitFor(() => expect(body()).toBe(1)); fireEvent.click(over()!); await step('和导入那次比一比');
+  turn('下一次'); await waitFor(() => expect(body()).toBe(1)); expect(bubble()).toContain('看到了，就点开这一行读两句。'); fireEvent.click(over()!); await step('和导入那次比一比');
 }, 300_000);

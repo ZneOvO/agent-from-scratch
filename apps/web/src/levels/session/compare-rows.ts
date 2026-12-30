@@ -37,13 +37,22 @@ export type CompareRow =
   | { readonly kind: 'same'; readonly id: string; readonly blocks: readonly RequestBlock[] }
   /** 只有一边有。连着读的几份资料是一行，blocks 有好几段。 */
   | { readonly kind: 'left' | 'right'; readonly id: string; readonly blocks: readonly RequestBlock[]; /** 收成一行的那句，只有工具才有。 */ readonly line: string | null }
-  | { readonly kind: 'both'; readonly id: string; readonly left: RequestBlock; readonly right: RequestBlock; readonly leftParts: readonly Part[]; readonly rightParts: readonly Part[] };
+  | { readonly kind: 'both'; readonly timeOnly: boolean; readonly id: string; readonly left: RequestBlock; readonly right: RequestBlock; readonly leftParts: readonly Part[]; readonly rightParts: readonly Part[] };
 export interface Comparison { readonly rows: readonly CompareRow[]; readonly left: number; readonly right: number; readonly changed: number }
 
 /** 两段是不是一模一样。没做成的请求比显示出来的那句：原文里带着每次都不一样的编号。 */
 const whole = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}|${block.tool.failed ? block.tool.line : block.tool.raw.result ?? ''}` : `${block.kind}|${block.text}|${block.format}`;
 /** 不一样的两段算不算一对：同一个请求，或者同一种话。 */
 const pairKey = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}` : block.kind;
+/** 配对后单独认出 unittest 的用时。只认标准汇总行，其他输出和结果字段都得完全一样。 */
+function onlyTestTime(left: RequestBlock, right: RequestBlock): boolean {
+  if (left.kind !== 'tool' || right.kind !== 'tool' || left.tool.tool !== 'run_tests' || left.tool.failed || right.tool.failed) return false;
+  const a = left.tool, b = right.tool;
+  const duration = /^(Ran \d+ tests? in )\d+(?:\.\d+)?s(?=\r?\n\r?\n(?:OK|FAILED)\b)/m;
+  return a.body !== b.body && duration.test(a.body) && duration.test(b.body)
+    && a.body.replace(duration, '$1') === b.body.replace(duration, '$1')
+    && a.raw.result?.replace(JSON.stringify(a.body), () => JSON.stringify(b.body)) === b.raw.result;
+}
 /** 照句子切开，标点和换行跟着前一句。 */
 export const sentences = (text: string): string[] => text.match(/[^。！？!?\n]*[。！？!?\n]+|[^。！？!?\n]+$/g) ?? [];
 /** 比的时候不看句子后面的换行：后面少了一行，这一行自己没变。写出来的还是两边各自的原样。 */
@@ -92,15 +101,18 @@ export function compareRows(before: readonly RequestBlock[], after: readonly Req
       if (found < 0) continue;
       alone(place, found);
       const pair = rights[found]!, parts = sentenceDiff(blockText(block), blockText(pair));
-      rows.push({ kind: 'both', id: `both-${block.id}-${pair.id}`, left: block, right: pair, leftParts: parts.left, rightParts: parts.right });
-      changed += 1; from = place + 1; at = found + 1;
+      const timeOnly = onlyTestTime(block, pair);
+      rows.push({ kind: 'both', timeOnly, id: `both-${block.id}-${pair.id}`, left: block, right: pair, leftParts: parts.left, rightParts: parts.right });
+      if (!timeOnly) changed += 1;
+      from = place + 1; at = found + 1;
     }
     alone(lefts.length, rights.length);
   }
   return { rows, left, right, changed };
 }
 /** 窗口顶上那句：“左边多出 4 段，2 段写得不一样。” */
-export function comparisonSaid({ left, right, changed }: Pick<Comparison, 'left' | 'right' | 'changed'>): string {
-  const parts = [left ? `左边多出 ${left} 段` : '', right ? `右边多出 ${right} 段` : '', changed ? `${changed} 段写得不一样` : ''].filter(Boolean);
+export function comparisonSaid({ left, right, changed, rows }: Comparison): string {
+  const timings = rows.filter(row => row.kind === 'both' && row.timeOnly).length;
+  const parts = [left ? `左边多出 ${left} 段` : '', right ? `右边多出 ${right} 段` : '', changed ? `${changed} 段写得不一样` : '', timings ? `${timings} 处只有测试用时不同` : ''].filter(Boolean);
   return parts.length ? `${parts.join('，')}。` : '两边一样。';
 }

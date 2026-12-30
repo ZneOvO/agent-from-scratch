@@ -123,7 +123,7 @@ function CardDialog({ level, node, name, problems, close, configure, save, windo
     {node.kind === 'context.split' && <CompactionFields value={{ keepRecentTokens: Number(config.keepRecentTokens), keepUserMessages: config.keepUserMessages === true, instructions: String(config.instructions ?? '') }} disabled={!save} onChange={patch => set(patch)} />}
     {node.kind === 'context.check' && <div className="compaction-fields"><ThresholdField percent={Number(config.thresholdPercent)} windowTokens={windowTokens} disabled={!save} onChange={thresholdPercent => set({ thresholdPercent })} /></div>}
     {node.kind === 'system.prompt' && <section className="session-card-text"><h3>上面写的</h3><p>{String(node.config.text ?? '')}</p></section>}
-    {tools.length > 0 && <section className="session-card-text"><h3>里面写的</h3>{tools.map((tool, index) => { const { name: title, description } = (tool as { function?: { name?: string; description?: string } }).function ?? {}; return <p key={index}><strong>{title}</strong>：{description}</p>; })}</section>}
+    {tools.length > 0 && <section className="session-card-text"><h3>{offers.length && solution ? '其他已配好的工具（这次能调整的列在下面）' : '已配好的工具'}</h3>{tools.map((tool, index) => { const { name: title, description } = (tool as { function?: { name?: string; description?: string } }).function ?? {}; return <p key={index}><strong>{title}</strong>：{description}</p>; })}</section>}
     {offers.length > 0 && solution && <ToolOffers offers={offers} solution={solution} change={change} />}
     <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, level)} pairPorts={pair ? teachingIntroPorts(pair, level) : undefined} />
   </SessionDialog>;

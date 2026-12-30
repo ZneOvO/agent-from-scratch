@@ -75,7 +75,7 @@ export function ToolOffers({ offers, solution, change }: { offers: readonly Tool
       {ready ? <>
         <p className="tool-offer-ready" role="status">加进来了。她看得到，执行工具也认得。</p>
         {offer.tools.map(tool => <AddedTool key={tool.name} tool={tool} solution={solution} change={change} />)}
-        {change && <button type="button" onClick={() => change(current => dropOffer(offer, current))}>去掉</button>}
+        {change && <button type="button" onClick={() => change(current => dropOffer(offer, current))}>{offer.tools.length > 1 ? `去掉这 ${offer.tools.length} 个工具` : '去掉'}</button>}
       </> : offer.how === 'write' ? offer.tools.map(tool => <WriteTool key={tool.name} tool={tool} solution={solution} change={change!} />) : <>
         <ul className="tool-offer-list">{offer.tools.map(tool => <li key={tool.name}><code>{tool.name}</code>：{(tool.read(solution) ?? tool.example).function.description}</li>)}</ul>
         <button type="button" className="primary" onClick={() => change!(current => putOffer(offer, current))}>{offer.tools.length > 1 ? '都加进来' : '加进来'}</button>

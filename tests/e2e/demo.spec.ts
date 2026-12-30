@@ -25,7 +25,9 @@ async function read(page: Page, title: string) { const bubble = page.locator('.c
 async function walkFirstLevel(page: Page) {
   takeDoneDialog(page);
   const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
-  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('填好模型连接'); await expect(page.locator('.guide-rail')).toContainText('听得到，线路很清楚。您请说。');
+  await help('把 LLM Call 放到画布上');
+  await expect(page.locator('.guide-steps [aria-current="step"]')).toContainText('演示不用自己的 key');
+  await help('双击 LLM Call'); await help('点“保存并连接”'); await expect(page.locator('.guide-rail')).toContainText('听得到，线路很清楚。您请说。');
   await nextCanvasTask(page, '任务 1', '下一个任务：回第一封信');
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await nextCanvasTask(page, '任务 2', '下一个任务：再来一封');
@@ -211,7 +213,15 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   // 这一步自己双击打开：停在第 1 次，气泡先指着“第 2 次”，切过去才说她请求的网址。
   await expect(announce).toContainText('看看第二次请求的网址是哪来的', { timeout: 60_000 }); await page.locator('.canvas-node').filter({ hasText: 'LLM Call' }).locator('header').dblclick();
   await expect(page.locator('.coach-bubble h4')).toHaveText('先点这里'); await expect(page.locator('.coach-bubble').getByRole('button')).toHaveCount(0);
-  await page.locator('.detail-activations button').nth(1).click(); await read(page, '第二次请求的网址');
+  const locate = page.getByRole('button', { name: '在第一份资料里找网址' });
+  await expect(locate).toHaveCount(0);
+  await page.locator('.detail-activations button').nth(1).click();
+  await expect(pointed).toHaveText('第二次请求的网址');
+  const source = page.locator('.component-details .fetched-page-text mark');
+  await expect(source).toHaveCount(0);
+  await expect(locate).toBeInViewport(); await locate.click();
+  await expect(source).toContainText('《转寄续办办法》'); await expect(source).toBeInViewport();
+  await read(page, '第二次请求的网址');
   // 三行并排：信里给的、第 1 次取回的资料里写着的、第 2 次她的工具请求。
   await expect(doneDialog(page).locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她的工具请求']);
   await done('任务 2', '下一个任务：顺着查到底');
@@ -286,7 +296,17 @@ test('第五关演示：一路点“帮我做这一步”走完六个任务，A�
   await helpThrough(page);
   await expect(page.getByRole('navigation', { name: '会话名单' }).getByRole('button', { name: /^[AB] / })).toHaveCount(2);
   // 任务 2–5：先照旧在 A 上跑一次，一组一组接上新组件，再在 A 上跑一次；任务 2 的 B 也跑。
-  for (const title of ['记进登记簿', '接着上次办', '客人补一句', '再排一件']) { await nextSessionTask(page, title); await helpThrough(page); }
+  for (const title of ['记进登记簿', '接着上次办', '客人补一句', '再排一件']) {
+    await nextSessionTask(page, title); await helpThrough(page);
+    if (title === '接着上次办') {
+      await guide.locator('.session-guide-compare button').click();
+      const compare = page.locator('dialog.compare-dialog[open]'), same = compare.locator('.compare-same > summary').first();
+      await expect(same).toHaveText(/展开$/, { useInnerText: true });
+      await same.click(); await expect(same).toHaveText(/收起$/, { useInnerText: true });
+      await same.click(); await expect(same).toHaveText(/展开$/, { useInnerText: true });
+      await compare.getByRole('button', { name: '关闭', exact: true }).click();
+    }
+  }
   // A 排着的自测卷还会自动跑一会儿，跑完才能进交付。交付前，B 才再做一趟。
   await nextSessionTask(page, '交付小测'); await helpThrough(page, '选择作品并评测'); await deliver(page, '两份作品都通过了');
   // 收好信才算通关。第 1–5 关的剧情在 support.ts 里记成看过了，这里不弹来信。
@@ -311,14 +331,20 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   // 写成摘要：顺着一份一份往下读，读到放不下；把写摘要的那一串接起来，点“压缩”，再接着干。
   await next('写成摘要'); await helpThrough(page, '把旧内容写成摘要'); await tab(page, '会话'); await expect(context).toContainText('超出窗口'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已压缩：约'); await helpThrough(page);
   // 取舍：撤销，两种设置各试一次，挑要求一条没丢的那份。
-  await next('取舍'); await helpThrough(page, '比一比大小');
+  await next('取舍');
+  await expect(guide).toContainText('先把两种设置各试一次');
+  await helpThrough(page, '比一比大小');
   await context.getByRole('button', { name: '试两种设置' }).click(); const trials = page.getByRole('dialog', { name: '试两种设置' });
   for (const name of ['设置 1：尽量短', '设置 2：尽量稳']) await expect(trials.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
+  const reliable = trials.getByRole('region', { name: '设置 2：尽量稳' });
+  await reliable.getByText('看摘要和近期原话').click();
+  await expect(reliable.locator('details')).toContainText('近期没压缩的用户原话');
+  await expect(reliable.locator('details')).toContainText('补偿改成 5 天');
   await trials.getByRole('button', { name: '关闭' }).click(); await helpThrough(page); await context.getByRole('button', { name: '试两种设置' }).click(); await expect(button(page, '正在用这份')).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
   // 自动压缩：把检查用量接到每次叫她之前；重读十三份，读到快满自动压缩一次，接着读完。
   await next('自动压缩'); await helpThrough(page, '和装满那次比一比'); await expect(context).toContainText('压缩：约');
   await helpThrough(page); await expect(context).toContainText('不用压缩');
-  await next('交付公告'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
+  await next('交付公告'); await expect(guide).toContainText('另发一条要求，等她回话，再用“示例文字”原样写一次'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   // 收好信才算通关，感谢信这时才来。
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   await expect(page.getByRole('dialog', { name: /感谢信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
@@ -360,12 +386,12 @@ test('第七关演示：不用先过第六关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
-test('第八关演示：不用先过第七关，一路点“帮我做这一步”走完五个任务：新对话里她全忘了，记下来，先念一遍，改主意，回信通过', async ({ page, model }) => {
+test('第八关演示：不用先过第七关，一路点“帮我做这一步”走完五个任务：换个会话回信，记下来，先念一遍，改主意，回信通过', async ({ page, model }) => {
   test.setTimeout(600_000);
   await page.goto('/?demo=long-term-memory');
   const story = page.getByRole('dialog', { name: /第八关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
   const guide = page.locator('.session-guide'), context = page.getByRole('region', { name: '上下文', exact: true });
-  // 新对话里她全忘了：一个对话里说习惯，另一个新对话里回信，递给她的没有习惯。
+  // 换个会话回信：一个对话里说习惯，另一个新对话里回信，递给她的没有习惯。
   await helpThrough(page); await expect(context).toContainText('工具结果'); await expect(context).not.toContainText('站长的习惯');
   // 记下来：把 remember 加进来，再说一遍习惯，她记了 4 条。
   // 最后一步是到“记忆”页看，做完停在那一页：翻回会话再看上下文。
@@ -375,7 +401,7 @@ test('第八关演示：不用先过第七关，一路点“帮我做这一步�
   // 改主意：加上 revise 和 forget，改一条、划一条。
   await nextSessionTask(page, '改主意'); await helpThrough(page); await tab(page, '会话'); await expect(context).toContainText('改一条、划一条');
   // 交付回信：新对话里用给定的原文，划掉的那条不再递给她。
-  await nextSessionTask(page, '交付回信'); await helpThrough(page, '选择作品并评测'); await expect(context).toContainText('站长的习惯（3 条）');
+  await nextSessionTask(page, '交付回信'); await expect(guide).toContainText('下次运行就会读到'); await expect(guide).toContainText('没有旧对话可翻'); await helpThrough(page, '选择作品并评测'); await expect(context).toContainText('站长的习惯（3 条）');
   await deliver(page, '作品通过了');
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   await expect(page.getByRole('dialog', { name: /李阿姨的来信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
@@ -391,7 +417,16 @@ test('第九关演示：不用先过第八关，一路点“帮我做这一步�
   // 导入：照上一关的方案先跑一次，她看不到程序，只能猜。
   await helpThrough(page);
   // 看程序：在“工具定义”里加三样只看的工具，她读文件、跑测试，说出是哪一行。
-  await nextSessionTask(page, '看程序'); await helpThrough(page);
+  await nextSessionTask(page, '看程序'); await helpThrough(page, '和导入那次比一比');
+  await tab(page, '会话');
+  await page.getByRole('button', { name: '看每次递给她什么' }).last().click();
+  const asked = page.getByRole('dialog', { name: '每次递给她什么' });
+  await asked.getByText(/随消息一起递过去的工具目录/).click();
+  const sentTools = asked.locator('.detail-sent-tools');
+  await expect(sentTools).toContainText('read_file'); await expect(sentTools).toContainText('run_tests');
+  await expect(sentTools).not.toContainText('edit_file');
+  await asked.getByRole('button', { name: '关闭' }).click();
+  await helpThrough(page);
   // 动手改：再给两样改的工具，接着同一个对话改成 range(7)，测试全过。
   await nextSessionTask(page, '动手改'); await helpThrough(page);
   // 锁上测试：先跑的那次她真的删了测试；拿一张权限策略接上，加拒绝规则、预演两件，再跑（开跑前恢复底稿），删测试被拒绝，她回头修程序。

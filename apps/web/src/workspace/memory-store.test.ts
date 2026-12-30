@@ -31,10 +31,10 @@ describe('记忆存在浏览器里', () => {
     expect(book.entries.map(entry => entry.content).sort()).toEqual(['乙的习惯一条', '甲的习惯一条']); expect(book.entries.map(entry => entry.id).sort()).toEqual(['m1', 'm2']);
   });
   it('给一次运行用：带着站长的消息，改动照样存进去', async () => {
-    const { store, workspace } = fresh(), access = store.forRun(workspace, '开头写您好');
+    const { store, workspace } = fresh(), access = store.forRun(workspace, '开头写您好', '第3本');
     expect(access.message).toBe('开头写您好');
     expect(await access.apply({ kind: 'remember', content: '回信开头写您好', source: run('开头写您好') })).toMatchObject({ ok: true, outcome: 'added' });
-    expect((await store.read(workspace)).entries).toHaveLength(1);
+    expect((await store.read(workspace)).entries[0]?.source).toEqual({ ...run('开头写您好'), sessionId: '第3本' });
   });
   it('存着的东西读不懂：当成空本子', async () => {
     const name = `broken-${crypto.randomUUID()}`, store = new MemoryStore(name), workspace = crypto.randomUUID();

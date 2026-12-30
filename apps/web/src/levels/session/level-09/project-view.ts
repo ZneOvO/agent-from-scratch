@@ -22,7 +22,7 @@ const STOP = /[\s,:;=]/;
 const OPENERS = '([{', CLOSERS = ')]}';
 const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}', ')': '(', ']': '[', '}': '{' };
 
-/** 一行里改了的那一段，扩到完整的词。两边都没有就是 null。 */
+/** 一行里改了的那一段，扩到完整的词。显示前去掉两端的空白。 */
 export function changedFragment(before: string, after: string): { before: string; after: string } {
   let start = 0;
   while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
@@ -45,6 +45,18 @@ export function changedFragment(before: string, after: string): { before: string
 /** 只改了一行时的那句话：原来是什么、现在是什么。 */
 function oneLine(path: string, line: number, before: string, after: string): string {
   const part = changedFragment(before, after), whole = { before: before.trim(), after: after.trim() };
+  // 片段去掉空白后可能都为空，也可能留下同一个词（例如制表符改成空格）。回到原行判断缩进。
+  if (part.before === part.after) {
+    const at = `${path} 第 ${line} 行`, text = before.trimStart();
+    if (text && text === after.trimStart()) {
+      const left = before.length - text.length, right = after.length - text.length;
+      if (before.startsWith(' '.repeat(left)) && after.startsWith(' '.repeat(right))) {
+        return `${at}的缩进从 ${left} 个空格改成了 ${right} 个空格。`;
+      }
+      return `${at}只调整了行首的缩进。`;
+    }
+    return `${at}只改了空白字符。`;
+  }
   const shown = [...part.before].length > FRAGMENT_LIMIT || [...part.after].length > FRAGMENT_LIMIT ? whole : part;
   if (!shown.before) return `${path} 改了 1 行：第 ${line} 行，加上了 \`${shown.after}\`。`;
   if (!shown.after) return `${path} 改了 1 行：第 ${line} 行，去掉了 \`${shown.before}\`。`;

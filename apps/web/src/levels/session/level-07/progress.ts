@@ -33,7 +33,7 @@ export function nextStep(progress: SessionProgress): string | null {
     return listed(archive) ? '看“上下文”里的清单，找找有没有正文。' : '到“会话”，用示例文字运行一次。';
   }
   if (round === 2) {
-    if (solution && !readSkillReady(solution)) return '到“接线”，双击“工具定义”，自己写一个 read_skill。';
+    if (solution && !readSkillReady(solution)) return '到“接线”，双击“工具定义”，写出 read_skill 的名称和用途。';
     return completed(archive).some(report => skillsInContext(archive, report.runId).length) ? '在“上下文”里翻到头一次，再一次一次往后看，找到正文从哪一次进来。' : '到“会话”，用示例文字运行一次。';
   }
   if (archive.reports.length && !archive.reports.some(report => onlyRun(archive, report.runId))) return '这个会话里已经有过运行。新建一个会话再做任务 3。';

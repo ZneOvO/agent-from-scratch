@@ -141,8 +141,12 @@ function addGroup(items: ChatItem[], group: Group, inputs: ReadonlyMap<string, S
 function runEnd(archive: SessionArchive, report: RunReport, rules: ChatRules): ChatItem[] {
   const base = { runId: report.runId, faded: false }, items: ChatItem[] = [];
   if (report.status !== 'completed') {
-    if (report.status === 'cancelled') items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: true, code: 'RUN_CANCELLED', reason: '您点了停止。做完的部分留着。', next: '', wiring: null });
-    else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE, { toolCalls: rules.toolCalls }) });
+    if (report.status === 'cancelled') {
+      const kept = archive.history.groups.some(group => group.runId === report.runId);
+      const saved = kept ? '已经存进会话的内容还在。' : '这次没有新回复存进会话。';
+      const reason = '您点了停止。' + saved + (report.helpers?.length ? '点时间线上的帮手名字，可以看派活单和交回情况。' : '');
+      items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: true, code: 'RUN_CANCELLED', reason, next: '', wiring: null });
+    } else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE, { toolCalls: rules.toolCalls }) });
   }
   items.push({ ...base, kind: 'end', id: `${report.runId}/end`, calls: herCalls(report).length, unsaved: rules.countsUnsaved ? unsavedCalls(archive, report).length : 0 });
   return items;

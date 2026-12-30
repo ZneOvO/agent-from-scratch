@@ -1,6 +1,6 @@
 // 会话页上，她动的每一样工具写成一行。对话、“看每次递给她什么”和“对照”用的是同一句话（session-page-spec.md 第二节）。
 // 只照请求和交回的文字写。没做成的看错误码，不靠字面去猜。
-import { DELEGATE_TOOL, PERMISSION_ERROR, PROJECT_ERROR, UNATTENDED_DENIED } from '@agent-learning/contracts';
+import { checkMemoryQuote, DELEGATE_TOOL, MEMORY_ERROR, PERMISSION_ERROR, PROJECT_ERROR, UNATTENDED_DENIED } from '@agent-learning/contracts';
 import { delegateReturn, delegateSlip } from '../level-10/helper-runs';
 import type { DelegateReturn } from '../level-10/helper-runs';
 
@@ -85,7 +85,11 @@ export function toolLine(call: { readonly id: string; readonly function: { reado
   const asked = delegateSlip(tool, call.function.arguments), back = result === null ? null : delegateReturn(result);
   const slip = kind === 'delegate' ? { helper: asked?.helper ?? back?.helper ?? '', task: asked?.task ?? '', memories: asked?.memories ?? [], back, refused: error ? words(error.message) : null } : null;
   if (error) {
-    const wish = WISH[tool], want = wish?.want(args).trim() ?? `想用 ${tool}`, message = words(error.message), blocked = BLOCKED[words(error.code)];
+    const wish = WISH[tool], want = wish?.want(args).trim() ?? `想用 ${tool}`, blocked = BLOCKED[words(error.code)];
+    // 工具行引用的是拟记的内容，长度要求针对的是另一个字段“原话”。只报字数，不重复原文。
+    const quote = (tool === 'remember' || tool === 'revise') && error.code === MEMORY_ERROR.invalid && typeof args.quote === 'string' ? args.quote.trim() : null;
+    const message = quote !== null && checkMemoryQuote(quote)?.code === MEMORY_ERROR.invalid
+      ? `这次摘的原话有 ${[...quote].length} 个字。${words(error.message)}` : words(error.message);
     return { ...base, slip, failed: true, line: blocked ? `${want}，${blocked}` : `${want}，${wish?.undone ?? '没用成'}${message ? `：${message}` : ''}`, body: message };
   }
   const said = words(reply?.result);

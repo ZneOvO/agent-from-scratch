@@ -20,7 +20,7 @@ export const levelTenPage: SessionLevelPage = {
   tutorialTopics: { 1: 'subagents-hire', 2: 'subagents-together', 3: 'subagents-failed', 4: 'subagents-split', 5: 'subagents-delivery' },
   // 这一关不用接线，组件箱里没有新的。
   canvas: { from: '第九关', shelf: () => ({}), opened: () => [], owns: () => false, tools: DELEGATE_OFFERS },
-  works: { read: readSubagentsWorks, View: SubagentsWorkView },
+  works: { read: readSubagentsWorks, View: SubagentsWorkView, freshSession: true },
   side: ['helpers', 'changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, CompareExtra: ({ now, run }) => <SubagentsCompareExtra now={now} run={run} beside={besideRun(now, run)} /> },
   // 「读书的」自己写，任务 4、5 再给两张改程序的，点一下加进来（任务从 1 数，导入也算）。

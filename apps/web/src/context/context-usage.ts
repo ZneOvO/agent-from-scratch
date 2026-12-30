@@ -36,16 +36,17 @@ const labels: Record<ContextPartId, string> = { system: '系统提示', skillLis
 const MEMORY_TOOL_LABELS: Record<string, string> = { remember: '记一条', revise: '改一条', forget: '划一条' };
 const order = Object.keys(labels) as ContextPartId[];
 const byRole: Record<Message['role'], ContextPartId> = { system: 'system', user: 'user', assistant: 'assistant', tool: 'toolResult' };
-/** read_skill 的结果回传给模型时只有名称和正文两项（见 contracts 的 projectToolResult）。是的话返回名称。 */
-export function skillBodyName(message: Message): string | null {
+/** read_skill 回传给模型的只有名称和正文两项（见 contracts 的 projectToolResult）。 */
+export function readSkillBody(message: Message): { skill: string; body: string } | null {
   if (message.role !== 'tool') return null;
   try {
     const value: unknown = JSON.parse(message.content);
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
-    const keys = Object.keys(value), skill: unknown = Reflect.get(value, 'skill');
-    return keys.length === 2 && typeof skill === 'string' && skill !== '' && typeof Reflect.get(value, 'body') === 'string' ? skill : null;
+    const keys = Object.keys(value), skill: unknown = Reflect.get(value, 'skill'), body: unknown = Reflect.get(value, 'body');
+    return keys.length === 2 && typeof skill === 'string' && skill !== '' && typeof body === 'string' ? { skill, body } : null;
   } catch { return null; }
 }
+export const skillBodyName = (message: Message): string | null => readSkillBody(message)?.skill ?? null;
 /** 每个工具请求的编号对应哪个工具，用来认出记忆工具的结果。 */
 function toolNames(messages: readonly Message[]): Map<string, string> {
   return new Map(messages.flatMap(message => message.role === 'assistant' ? (message.tool_calls ?? []).map(call => [call.id, call.function.name] as const) : []));

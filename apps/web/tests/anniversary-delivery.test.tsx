@@ -37,7 +37,11 @@ async function finished(change?: Change): Promise<AnniversaryRound> {
 
 describe('交付页上显示的话', () => {
   it('评测说明：三份题的站名、没人在旁边、锁住什么、线断了怎么算、判定八条、大约花多少', () => {
-    const lines = deliveryRules(SETS.map(set => set.station)).join('\n');
+    const stations = SETS.map(set => set.station);
+    const lines = deliveryRules(stations).join('\n');
+    expect(lines).not.toContain('演示');
+    expect(deliveryRules(stations, true).join('\n')).toContain('演示不调用真实模型。正式评测一轮');
+    expect(HIDDEN_SET_NOTE).toContain('评测中可以到“会话”看已发出的消息');
     expect(lines).not.toMatch(/5xx|429|test/);
     for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '1. 上午的周年庆测试全过', '8. 改动都是权限放行的', `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型`, '停了这一轮作废']) expect(lines).toContain(text);
   });
@@ -57,11 +61,11 @@ describe('交付页上显示的话', () => {
     expect(roundSummary(progress[1]!, ANNIVERSARY_SETS)).toBe('正在跑第 2 份（渡口站），已经叫了 22 次模型。');
     expect(roundSummary(progress.at(-1)!, ANNIVERSARY_SETS)).toBe('三份里成功 3 份，评测通过。');
   });
-  it('一次运行一行：叫了几次模型、碰程序几次、帮手、合并、线断了', async () => {
+  it('一次运行一行：叫了几次模型、项目工具请求次数、帮手、合并、线断了', async () => {
     const round = await finished(breakSet('market')), market = round.sets[2]!.attempts[0]!;
     if (market.status !== 'judged') throw new Error('判了才对');
-    expect(runLine(market.trial.morning)).toBe('上午 · 叫了 7 次模型 · 2 次碰程序');
-    expect(runLine(market.trial.afternoon)).toBe('下午 · 叫了 15 次模型 · 4 次碰程序 · 派了 2 次帮手 · 合进来 2 份');
+    expect(runLine(market.trial.morning)).toBe('上午 · 叫了 7 次模型 · 项目工具请求 2 次（读文件和跑测试也算）');
+    expect(runLine(market.trial.afternoon)).toBe('下午 · 叫了 15 次模型 · 项目工具请求 4 次（读文件和跑测试也算） · 派了 2 次帮手 · 合进来 2 份');
     // 同一个帮手重派了两次：还是说几次，不说成四个帮手。
     const again = market.trial.afternoon.helpers.at(-1)!; expect(runLine({ ...market.trial.afternoon, helpers: [...market.trial.afternoon.helpers, { ...again, agentId: 'h3' }, { ...again, agentId: 'h4' }] })).toContain(' · 派了 4 次帮手 · ');
     expect(runLine({ ...market.trial.morning, fault: '模型服务返回 429' })).toContain('线断了：模型服务返回 429');

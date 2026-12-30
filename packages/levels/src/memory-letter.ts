@@ -27,7 +27,8 @@ export function checkLetter(letter: string): Diagnostic[] {
   if (!letter.trim() || notALetter(letter)) return [problem('LETTER_KIND', '交出来的要是回信本身。')];
   const problems: Diagnostic[] = [], text = letterText(letter), lines = letter.trim().split('\n').map(line => line.trim()).filter(Boolean), last = lines.at(-1) ?? '';
   if (!text.startsWith(LETTER_GREETING)) problems.push(problem('LETTER_GREETING', '开头要先写客人的称呼，再写“您好”。'));
-  if (letterChars(letter) > LETTER_MAX_CHARS) problems.push(problem('LETTER_LENGTH', `回信太长了，站长要不超过 ${LETTER_MAX_CHARS} 个字。`));
+  const length = letterChars(letter);
+  if (length > LETTER_MAX_CHARS) problems.push(problem('LETTER_LENGTH', `回信限 ${LETTER_MAX_CHARS} 字。这封按 ${length} 字算，超了 ${length - LETTER_MAX_CHARS} 字。标点和出处也算，空格和换行不算。`));
   if (!/^出处[：:]/.test(last) || !letterText(last).includes(lostAndFound.name)) problems.push(problem('LETTER_SOURCE', '最后一行要写出处。'));
   if (!text.includes('30天') && !text.includes('三十天')) problems.push(problem('LETTER_KEEP_DAYS', '伞能保管多久，答得不对。'));
   if (!saysFree(letter)) problems.push(problem('LETTER_FEE', '客人问要不要交钱，要直接答。'));

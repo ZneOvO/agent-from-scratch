@@ -69,7 +69,7 @@ export const sessionSolution = (round: 1 | 2 | 3 | 4 | 5 = 5): SolutionSpec => {
   return solution;
 };
 /** 和页面一样把记忆交给会话控制：每次运行读一次，三个工具通过 forRun 改。 */
-export const memoryService = (memory: MemoryStore, workspaceId: string) => ({ notes: async () => memoryNotes(await memory.read(workspaceId)), access: (message: string) => memory.forRun(workspaceId, message), book: () => memory.read(workspaceId) });
+export const memoryService = (memory: MemoryStore, workspaceId: string) => ({ notes: async () => memoryNotes(await memory.read(workspaceId)), access: (message: string, _topic: string, sessionId: string) => memory.forRun(workspaceId, message, sessionId), book: () => memory.read(workspaceId) });
 export const sessionMemory = () => new MemoryStore(`memory-${crypto.randomUUID()}`);
 export interface SessionPageOptions {
   wire: ReturnType<typeof sessionWire>;

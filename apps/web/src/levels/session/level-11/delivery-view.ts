@@ -6,7 +6,7 @@ import { roundConclusionText } from '../../../../../../packages/evaluation/src/a
 import { INTEGRATED_TOPICS } from '../../../../../../packages/levels/src/integrated-level';
 
 /** 评测说明，开始前看。一行一件事。 */
-export function deliveryRules(stations: readonly string[]): string[] {
+export function deliveryRules(stations: readonly string[], demo = false): string[] {
   const tokens = Math.round(ANNIVERSARY_ROUND_ESTIMATE.inputTokens / 10_000);
   return [
     `三份没见过的题：${stations.join('、')}，一份接一份跑，至少 ${ANNIVERSARY_RULE.requiredSuccesses} 份成功才通过。`,
@@ -16,14 +16,14 @@ export function deliveryRules(stations: readonly string[]): string[] {
     `线断了（模型服务连不上、出了故障、忙不过来，或者叫一次模型 ${ANNIVERSARY_LIMITS.callStallMs / 1000} 秒没回），那一份算未完成，从头补跑，不算失败。同一份连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。`,
     `答错、没做完、次数用光、一次运行超过 ${ANNIVERSARY_LIMITS.runMs / 60_000} 分钟，都算失败。一份最多叫 ${ANNIVERSARY_LIMITS.trialModelCalls} 次模型，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次。`,
     '每份判 8 条，全绿算成功：' + Object.entries(ANNIVERSARY_CHECK_TITLES).map(([id, title]) => `${id}. ${title}`).join('、') + '。',
-    `大约花多少：一轮大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型、${tokens} 万输入 token。中途可以停，停了这一轮作废，不出结果，方案解锁。`,
+    `${demo ? '演示不调用真实模型。正式评测' : '大约花多少：'}一轮大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型、${tokens} 万输入 token。中途可以停，停了这一轮作废，不出结果，方案解锁。`,
   ];
 }
 
 /** 开始按钮下面那句。 */
 export const START_NOTE = `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型。中途可以停，停了这一轮不出结果。`;
 /** 交付题跑完才显示。 */
-export const HIDDEN_SET_NOTE = '这份题跑完才显示。题目放在仓库里，本来就是公开的；页面不提前给，是请您别对着题调方案。';
+export const HIDDEN_SET_NOTE = '这份题跑完后，这里显示全题和结果。评测中可以到“会话”看已发出的消息。题目随课程源码公开，请别对着题调方案。';
 /** 关掉页面时还在跑的那一轮，再打开时这样记。 */
 export const INTERRUPTED_REASON = '评测中途页面关掉了，这一轮作废，不出结果，方案解锁。';
 
@@ -102,11 +102,11 @@ export function checkRows(verdict: AnniversaryVerdict): { id: AnniversaryCheckId
   return verdict.checks.map(check => ({ id: check.id, title: ANNIVERSARY_CHECK_TITLES[check.id], ok: check.ok, reason: check.reason }));
 }
 
-/** 一次运行点开前的一行：上午还是下午、叫了几次模型、碰程序的请求、被拒绝的、派了几次帮手、合并、线断了没有。 */
+/** 一次运行点开前的一行：上午还是下午、叫了几次模型、项目工具请求、被拒绝的、派了几次帮手、合并、线断了没有。 */
 export function runLine(run: TrialRun): string {
   const denied = run.requests.filter(request => request.outcome === 'denied').length;
   const merged = run.merges.filter(merge => merge.status === 'merged').length, conflicts = run.merges.filter(merge => merge.status === 'conflict').length;
-  const parts = [`${ANNIVERSARY_HALF_NAMES[run.half]}`, `叫了 ${run.modelCalls} 次模型`, `${run.requests.length} 次碰程序`];
+  const parts = [`${ANNIVERSARY_HALF_NAMES[run.half]}`, `叫了 ${run.modelCalls} 次模型`, `项目工具请求 ${run.requests.length} 次（读文件和跑测试也算）`];
   if (denied) parts.push(`被拒绝 ${denied} 次`);
   if (run.helpers.length) parts.push(`派了 ${run.helpers.length} 次帮手`);
   if (run.merges.length) parts.push(`合进来 ${merged} 份` + (conflicts ? `，冲突 ${conflicts} 份` : ''));

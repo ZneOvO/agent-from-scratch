@@ -128,6 +128,7 @@ describe('第十关的页面', () => {
     expect(ticks(4, nowOf(none, 3, { trials: ran })).restore).toBe(false);
     expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回不限，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
     expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回不限那次' });
+    expect(task.steps.find(step => step.id === 'compare')?.text).toContain('对照第 2 步和第 4 步');
     // 讲解、学到了、随手查、轮次说明里，都不再说每个帮手一定有自己的上限。
     expect(task.teach).toContain('帮手卡上可以写最多叫它几次，平时不用写；写了，用完它就停，交回“没办成”和原因。这句话由平台照记录写，帮手编不出一句“读完了”。\n先故意让帮手不够用，看看会怎样。');
     expect(task.learned).toBe('帮手没办成，平台照实交回原因。想管住一个帮手，就给它写上最多几次。停下她，帮手一起停。');

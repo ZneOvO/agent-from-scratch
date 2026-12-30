@@ -26,9 +26,9 @@ export const levelOne: GuidedLevel = {
       figure: ({ graph, connected }) => [{ box: '您的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
       steps: [
         { id: 'add-model', text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', help: { does: 'add', kinds: [MODEL] }, done: ({ graph }) => has(graph, MODEL) },
-        { id: 'open-model', text: '双击 LLM Call，打开设置', hint: '选哪家的模型、用哪个 key，都在这里填。打开以后会一栏一栏地介绍。', help: { does: 'open', kind: MODEL, tab: 'configuration' }, done: ({ inspected, connected }) => inspected === MODEL || connected },
+        { id: 'open-model', text: '双击 LLM Call，打开设置', hint: '选哪家的模型、用哪个 key，都在这里填。打开以后会一栏一栏地介绍。', demoHint: '演示不用自己的 key。打开设置，看看模型连接里有哪几项。', help: { does: 'open', kind: MODEL, tab: 'configuration' }, done: ({ inspected, connected }) => inspected === MODEL || connected },
         {
-          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: `点下去会真的打一次招呼：“${GREETING}”，花一点点话费。收到回复才算接通。`, demoHint: '演示里已填好，直接点“保存并连接”。回复是预设的，不花钱。',
+          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: `点下去会真的打一次招呼：“${GREETING}”，花一点点话费。收到回复才算接通。`, demoText: '点“保存并连接”', demoHint: '演示里已填好。打招呼的回复是预设的，不花钱。',
           brief: '选服务、核对型号、贴 key。点下去会打一次招呼，花一点点话费。',
           parts: [
             '模型服务：选您有账号的那家。',

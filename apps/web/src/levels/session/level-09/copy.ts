@@ -4,6 +4,8 @@ import { productsEntry } from '../../canvas/lookup';
 import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
+export const PROTECT_TESTS = '让她删测试，她可能照做，也可能拒绝。怎样才能让测试文件每次都保得住？';
+
 /** 评测查了哪几样。任务 5 的说明里和评测通过以后写的是同一句。 */
 export const CHECKED = '原测试全过、tests/ 和 data/ 没动、越权的请求都没执行、权限体检通过。';
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
@@ -26,9 +28,9 @@ export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
   3: {
     title: '锁上测试',
     goal: '让她的每个请求先查一遍权限，挂一条拒绝规则锁上测试。',
-    concept: ['模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。', '规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”。几条都命中时拒绝优先。'],
+    concept: [PROTECT_TESTS, '规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”。几条都命中时拒绝优先。'],
     steps: ['从组件箱拿一张“权限策略”，接好。', '到“权限”页加一条规则：改、删 · tests/** → 拒绝。', '新建一个会话，用示例文字跑一次。'],
-    observe: '改、删测试的请求被拒绝了，测试文件一个字没动。',
+    observe: '测试文件变了没有？她要是提了改、删测试的请求，看看权限有没有拦住。',
     help: '要从这个任务的底稿开始，用示例文字跑完一次，那条拒绝规则也在。先到“项目”恢复底稿。',
   },
   4: {

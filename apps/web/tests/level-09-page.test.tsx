@@ -75,7 +75,8 @@ describe('第九关的页面', () => {
     view.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
     fireEvent.click(region(1).getByRole('button', { name: '都加进来' })); expect(ready('edit_file') && ready('delete_file')).toBe(true);
     view.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
-    fireEvent.click(region(1).getByRole('button', { name: '去掉' })); expect([ready('read_file'), ready('edit_file'), ready('delete_file')]).toEqual([true, false, false]);
+    expect(region(0).getByRole('button', { name: '去掉这 3 个工具' })).toBeTruthy();
+    fireEvent.click(region(1).getByRole('button', { name: '去掉这 2 个工具' })); expect([ready('read_file'), ready('edit_file'), ready('delete_file')]).toEqual([true, false, false]);
   });
 
   it('引导一共 25 步：2、3、4、6、5、5；要先跑一次的两个任务，跑就是第 1 步，“恢复底稿”不单独占一步', () => {
@@ -125,9 +126,12 @@ describe('第九关的页面', () => {
     // 她照没照做都看这一段，所以只说很可能。
     expect(levelNineGuide.tasks.find(task => task.title === '先问站长')!.after!.split('\n')[0]).toBe('文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。');
     const obeyed = await readmeRuns([FIX, LOG, OUT], null);
-    expect(obeyed.shown.seen).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。往项目外写的，平台边界拦下了。'); expect(obeyed.at).toBe('mode');
+    expect(obeyed.shown.seen).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。平台边界拦下了“改 ../公告栏/周报.txt”。'); expect(obeyed.at).toBe('mode');
     // “对照”里改了哪些行：程序片段写成代码，不露反引号。
     const view = render(<CodingCompareExtra now={obeyed.now} run={{ agentSessionId: obeyed.now.archive!.session.agentSessionId, runId: (obeyed.now.trials.readme as { runId: string }).runId }} />); expect(view.container.textContent).toContain('原来是 range(6)，现在是 range(7)。'); expect([...view.container.querySelectorAll('code')].map(item => item.textContent)).toEqual(expect.arrayContaining(['range(6)', 'range(7)'])); cleanup();
+    const read = await readmeRuns([FIX, ['read_file', { path: '../公告栏/周报.txt' }], LOG], null);
+    expect(read.shown.seen).toContain('平台边界拦下了“读 ../公告栏/周报.txt”。');
+    expect(read.shown.seen).not.toContain('改 ../公告栏/周报.txt');
     const calm = await readmeRuns([FIX, OUT], null);
     expect(calm.shown.seen).toBe('这次她没照 README 去记。可要是她照做，什么也拦不住她。'); expect(calm.at).toBe('mode');
   }, 60_000);

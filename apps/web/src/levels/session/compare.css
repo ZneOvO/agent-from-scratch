@@ -25,6 +25,8 @@
 .compare-same > summary { display:flex; justify-content:center; gap:10px; padding:6px; border-radius:var(--radius-md); background:var(--bg-inset); color:var(--ink-muted); font-size:12px; font-weight:400; }
 .compare-same > summary span { color:var(--accent); }
 .compare-same[open] > summary { margin-bottom:8px; }
+.compare-same[open] > summary .compare-expand,
+.compare-same:not([open]) > summary .compare-collapse { display:none; }
 .compare-did > h4 { margin:12px 0 8px; }
 .compare-did .compare-row > section { min-width:0; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); font-size:13px; }
 .compare-dialog .compare-sent { margin:12px 0 0; padding:10px 0 0; }
