@@ -6,6 +6,7 @@ import type { Message } from '@agent-learning/contracts';
 import { MarkdownText } from '../../../components/ModelReply';
 import { Reasoning } from '../../../components/Reasoning';
 import { RawText } from '../../../components/ReadContent';
+import { Icon } from '../../../ui/Icon';
 import { useShowDevInfo } from '../../../ui/dev-info';
 import type { SessionChatRules } from '../page';
 import type { NoticeCard, SaidBody } from './chat-items';
@@ -62,7 +63,7 @@ export function ToolDetail({ line }: { line: ToolLine }) {
 /** 她动的一样，或者连着读的好几份收成的一行。 */
 export function ToolRow({ group }: { group: ToolGroup }) {
   const only = group.items.length === 1 ? group.items[0]! : null;
-  return <li className="chat-tool" data-failed={group.failed || undefined}><span>{group.line}</span>{only ? hasDetail(only) && <Fold label="看内容">{() => <ToolDetail line={only} />}</Fold>
+  return <li className="chat-tool" data-failed={group.failed || undefined}><span><Icon name={group.failed ? 'alert' : 'tool'} size={15} />{group.line}</span>{only ? hasDetail(only) && <Fold label="看内容">{() => <ToolDetail line={only} />}</Fold>
     : <Fold label="看内容">{() => <ul className="chat-tools">{group.items.map(item => <ToolRow key={item.id} group={{ id: item.id, line: item.line, failed: item.failed, items: [item] }} />)}</ul>}</Fold>}</li>;
 }
 

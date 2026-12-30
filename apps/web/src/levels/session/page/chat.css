@@ -38,45 +38,106 @@
 .chat-delegate-back[data-failed],.chat-delegate-back[data-failed] > strong { color:var(--danger-ink); }
 
 /* 对话这一块：上面一行名字，中间自己滚，底下是写字的框。 */
-.session-talk { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+.session-talk { container:conversation / inline-size; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
 .session-none { display:grid; justify-items:center; margin:auto; padding:24px; text-align:center; overflow:auto; }
 .session-none svg { width:min(160px, 24vh); margin-bottom:14px; }
 .session-none use { animation:session-plane var(--dur-confirm) var(--ease) backwards; }
 @keyframes session-plane { from { opacity:0; translate:-20px 12px; } }
 .session-none h3 { font-size:17px; }
 .session-none p { max-width:36em; margin:0; color:var(--ink-muted); font-size:14px; line-height:1.8; }
-.session-talk-head { display:flex; align-items:center; gap:12px; flex:none; min-width:0; padding:10px 18px; border-bottom:1px solid var(--line-soft); }
-.session-talk-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:15px; text-overflow:ellipsis; white-space:nowrap; }
+.session-talk-head { display:flex; align-items:center; gap:6px; flex:none; min-width:0; padding:11px 18px; border-bottom:1px solid var(--line-soft); }
+.session-talk-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:16px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
 .session-talk-head > button { flex:none; }
-.session-talk-head .chat-link { display:inline-flex; align-items:center; gap:5px; padding:3px 6px; color:var(--ink-muted); border-radius:var(--radius-sm); }
+.session-talk-head .chat-link { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; color:var(--ink-muted); background:var(--bg-subtle); border-radius:var(--radius-md); font-size:13px; }
 .session-talk-head .chat-link:enabled:hover { color:var(--accent); background:var(--accent-wash); text-decoration:none; }
 .session-talk-head .chat-link:last-child:enabled:hover { color:var(--danger-ink); background:var(--danger-soft); }
 .session-talk-note { flex:none; margin:0; padding:7px 18px; background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
 .session-scroll { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
+.session-talk:has(article) .session-messages { background:linear-gradient(var(--bg-subtle),var(--bg-surface) 85%); }
 .session-messages { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
 /* 字少的时候贴着输入框，字多了从上往下看。 */
-.session-messages > div { display:flex; flex-direction:column; justify-content:flex-end; gap:10px; box-sizing:border-box; width:100%; max-width:852px; min-height:100%; margin:0 auto; padding:14px 18px; font-size:14px; line-height:1.65; }
+.session-messages > div { display:flex; flex-direction:column; justify-content:flex-end; gap:15px; box-sizing:border-box; width:100%; max-width:852px; min-height:100%; margin:0 auto; padding:18px; font-size:15px; line-height:1.75; }
 .session-newer { position:absolute; right:0; bottom:10px; left:0; display:flex; justify-content:center; pointer-events:none; }
 .session-newer > button { padding:4px 14px; border-radius:999px; box-shadow:var(--shadow-panel); font-size:12px; pointer-events:auto; }
-.session-empty { margin:auto; padding:24px 16px; color:var(--ink-muted); text-align:center; }
-.chat-mine { align-self:flex-end; max-width:80%; padding:9px 14px; border-radius:var(--radius-xl) var(--radius-xl) 4px var(--radius-xl); background:var(--accent-soft); color:var(--ink); }
-.chat-mine > small { display:block; color:var(--accent-ink); font-size:12px; font-weight:600; }
-.chat-hers { align-self:flex-start; max-width:92%; min-width:0; }
-.chat-hers > small { display:block; margin:0 0 3px 2px; color:var(--ink-muted); font-size:12px; }
-.chat-bubble { padding:10px 14px; border:1px solid var(--line); border-radius:4px var(--radius-xl) var(--radius-xl); box-shadow:var(--shadow-node); background:var(--bg-surface); overflow-wrap:anywhere; }
-.chat-bubble > :first-child { margin-top:0; }
-.chat-bubble > :last-child { margin-bottom:0; }
+.session-empty { margin:auto; padding:24px 16px; color:var(--ink-muted); font-size:14px; line-height:1.65; text-align:center; }
+.chat-mine {
+  align-self:flex-end; box-sizing:border-box; min-width:0; max-width:82%; padding:11px 16px;
+  border:1px solid var(--accent-glow); border-radius:17px 17px 5px 17px; background:var(--accent-soft); color:var(--ink);
+}
+.chat-mine > small { display:block; margin:0 0 3px; color:var(--accent-ink); font-size:12px; font-weight:600; }
+.chat-hers { position:relative; align-self:flex-start; min-width:0; max-width:95%; box-sizing:border-box; padding-left:45px; }
+.chat-hers > small { display:flex; align-items:center; gap:7px; margin:0 0 6px 1px; font-size:13px; color:var(--ink-2); font-weight:600; overflow-wrap:anywhere; }
+.chat-hers .employee-face { position:absolute; left:0; top:0; background:var(--accent-soft); border-color:var(--line); }
+.chat-bubble {
+  padding:13px 17px; border:1px solid var(--line); border-radius:5px 17px 17px;
+  background:var(--bg-surface); box-shadow:var(--shadow-node); overflow-wrap:anywhere;
+}
+.chat-bubble .model-markdown { font-size:inherit; line-height:1.8; }
+.chat-bubble .model-markdown :is(p,ul,ol) { margin-block:.65em; }
+.chat-bubble .model-markdown :is(ol,ul) { padding-left:1.65em; }
+.chat-bubble .model-markdown li { padding-left:.18em; }
+.chat-bubble .model-markdown li + li { margin-top:.34em; }
+.chat-bubble .model-markdown li::marker { color:var(--accent); font-weight:600; }
+.chat-bubble .model-markdown :is(h1,h2,h3,h4) { margin:.9em 0 .36em; font-size:1.1em; line-height:1.5; color:var(--ink); }
+.chat-bubble .model-markdown a { color:var(--accent); text-underline-offset:.2em; text-decoration-color:var(--accent-line); }
+.chat-bubble .model-markdown a:hover { text-decoration-color:currentColor; }
+.chat-bubble .model-markdown :not(pre) > code { padding:2px 5px; background:var(--bg-inset); border-radius:5px; font-size:.92em; }
+.chat-bubble > :first-child,.chat-bubble .model-markdown > :first-child { margin-top:0; }
+.chat-bubble > :last-child,.chat-bubble .model-markdown > :last-child { margin-bottom:0; }
 .session-messages :is(.chat-mine,.chat-hers,.chat-done),.session-newer > button { animation:ui-appear var(--dur) var(--ease); }
 .chat-done { align-self:stretch; min-width:0; }
+.chat-tool > span > .ui-icon { display:none; }
+.session-messages .chat-tool {
+  gap:6px 10px; padding:8px 11px; border-radius:var(--radius-lg); border:1px solid var(--line);
+  color:var(--ink-2); background:var(--bg-surface); align-items:center;
+}
+.session-messages .chat-tool + .chat-tool { margin-top:5px; }
+.session-messages .chat-tool::before { content:none; }
+.session-messages .chat-tool > span { display:flex; align-items:center; gap:9px; flex:1; min-width:min(150px,100%); overflow-wrap:anywhere; }
+.session-messages .chat-tool > span > .ui-icon {
+  display:block; flex:none; box-sizing:content-box; width:15px; height:15px; padding:5px;
+  background:var(--tone-tool-soft); color:var(--tone-tool-ink); border-radius:7px;
+}
+.session-messages .chat-tool[data-failed] { border-color:var(--danger-line); color:var(--danger-ink); }
+.session-messages .chat-tool[data-failed] > span > .ui-icon { background:var(--danger-soft); color:var(--danger-ink); }
+.session-messages .chat-tool > .chat-link { padding:3px 7px; border-radius:6px; font-weight:500; background:var(--accent-wash); }
+.session-messages .chat-tool > .chat-link:hover { text-decoration:none; background:var(--accent-soft); }
+.session-messages .chat-tool .chat-tool { border:0; border-radius:6px; background:var(--bg-subtle); }
+.session-messages .chat-tool .chat-detail { min-width:0; background:var(--bg-subtle); }
 .chat-faded { opacity:.55; }
 .chat-line { align-self:center; margin:4px 0; color:var(--ink-muted); font-size:12px; text-align:center; }
 .chat-line .chat-text { margin-top:6px; padding:8px 12px; border-radius:var(--radius-md); background:var(--bg-subtle); text-align:left; }
-.chat-end { align-self:flex-start; margin:0; color:var(--ink-muted); font-size:12px; }
+.chat-end {
+  display:flex; flex-wrap:wrap; align-items:center; gap:5px 9px; margin:0;
+  padding:9px 0 2px; color:var(--ink-muted); border-top:1px solid var(--line-soft); font-size:12px;
+}
+.chat-end > :is(span,.chat-link) { display:inline-flex; align-items:center; gap:5px; }
+.chat-end > span { margin-right:auto; }
+.chat-end > .chat-link { padding:4px 7px; color:var(--accent-ink); background:var(--accent-wash); border-radius:7px; }
+.chat-end > .chat-link:hover:enabled { background:var(--accent-soft); text-decoration:none; }
 .chat-stopped { margin:0; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
 .chat-stopped .chat-link { margin-left:8px; }
 /* 说完了、却没存进会话的。 */
-.chat-unsaved { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border:1.5px dashed var(--warning-ink); border-radius:var(--radius-lg); }
-.chat-unsaved > p { margin:0; color:var(--warning-ink); font-weight:600; }
+.session-messages .chat-unsaved {
+  display:flex; flex-direction:column; gap:12px; margin:0; padding:14px;
+  border:1px dashed color-mix(in srgb,var(--warning) 60%,var(--line)); border-radius:var(--radius-xl);
+  background:color-mix(in srgb,var(--warning-soft) 24%,var(--bg-surface));
+}
+.chat-unsaved > p { display:flex; align-items:flex-start; gap:7px; margin:0; color:var(--warning-ink); font-size:13px; line-height:1.65; }
+.chat-unsaved > p .ui-icon { flex:none; margin-top:2px; }
+@container conversation (max-width: 555px) {
+  .session-messages > div { padding:14px 12px; font-size:14px; gap:12px; }
+  .session-messages .chat-unsaved { padding:10px; }
+  .chat-mine { max-width:92%; padding:9px 12px; }
+  .chat-hers { padding-left:0; max-width:100%; }
+  .chat-hers .employee-face { position:relative; width:28px; height:28px; }
+  .chat-hers .employee-face .employee-portrait { translate:calc(26px * var(--face-x)) calc(26px * var(--face-y)); }
+  .chat-bubble { padding:11px 13px; }
+  .chat-end { gap:4px; }
+  .chat-end > span { flex-basis:100%; }
+  .session-talk-head { gap:4px; padding:9px 12px; }
+  .session-talk-head .chat-link { padding-inline:5px; }
+}
 /* 跑着的时候，她在做什么。 */
 .chat-doing { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink-muted); font-size:13px; }
 .chat-doing::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); animation:chat-doing 1.4s ease-in-out infinite; }

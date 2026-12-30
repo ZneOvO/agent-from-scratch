@@ -22,7 +22,7 @@ function TextBox({ text, formatOf, label, placeholder, disabled, rows = 3 }: { t
     <FormatNote format={format.trim()} />{count > PLENTY && <small className="session-count" data-over={count > LIMIT || undefined}>{count.toLocaleString('en-US')} / {LIMIT.toLocaleString('en-US')} 字</small>}</>;
 }
 function SampleLinks({ text, disabled, name }: { text: ComposerText; disabled: boolean; name: string }) {
-  return <>{text.sample && <button type="button" className="chat-link" aria-label={`示例文字：${name}`} disabled={disabled} onClick={event => { text.sample!(); event.currentTarget.closest('.session-write,.session-auto')?.querySelector('textarea')?.focus(); }}>示例文字</button>}{text.restore && <button type="button" className="chat-link" disabled={disabled} onClick={text.restore}>换回我写的</button>}</>;
+  return <>{text.sample && <button type="button" className="chat-link" aria-label={`示例文字：${name}`} disabled={disabled} onClick={event => { text.sample!(); event.currentTarget.closest('.session-write,.session-auto')?.querySelector('textarea')?.focus(); }}><Icon name="spark" size={14} />示例文字</button>}{text.restore && <button type="button" className="chat-link" disabled={disabled} onClick={text.restore}><Icon name="undo" size={14} />换回我写的</button>}</>;
 }
 
 export interface WaitingActions { edit(inputId: string, text: string): Promise<unknown>; withdraw(inputId: string): void; start(inputId: string): void }
@@ -37,7 +37,7 @@ function Waiting({ sessionId, rows, formatOf, blocked, startBlocked, actions, ac
   const editor = editing && <div className="session-waiting-edit">{gone && <p role="status">她已经拿走了，这条改不了了。您改的字还在这里。</p>}<textarea aria-label="编辑待处理输入" rows={2} value={editing.words} onChange={event => setEditing({ ...editing, words: event.target.value })} />
     <button type="button" disabled={blocked || !!gone || !editing.words.trim() || [...joined(editing.words, editing.format)].length > LIMIT} onClick={() => act(async () => { await actions.edit(editing.inputId, joined(editing.words, editing.format)); setEditing(null); })}>改好了</button><button type="button" onClick={() => setEditing(null)}>不改了</button></div>;
   return <section className="session-waiting" aria-label="还没用上的">{shown.map(row => { const { inputId, text } = row.input, [words, format] = halves(text, formatOf); return <div key={inputId} className="session-waiting-row" data-input-kind={row.input.kind}>
-    <strong>{row.label}</strong><span>{words.trim()}</span>
+    <strong><Icon name="mail" size={14} />{row.label}</strong><span title={words.trim()}>{words.trim()}</span>
     {row.byMainButton && startBlocked !== null && <small>点“开始运行”就跑这条</small>}
     {row.canStart && startBlocked !== null && <button type="button" className="chat-link" disabled={blocked || startBlocked} onClick={() => actions.start(inputId)}>开始运行</button>}
     {row.canEdit && <button type="button" className="chat-link" disabled={blocked} onClick={() => setEditing({ inputId, words, format })}>改</button>}
@@ -76,7 +76,7 @@ export function SessionComposer(p: SessionComposerProps) {
         <button type="button" className="session-stop" disabled={running.stop.disabled} onClick={running.stop.go}><Icon name="stop" size={14} />停止</button></div></div>
       : <div className="session-write"><TextBox text={task} formatOf={formatOf} label="当前任务文本" placeholder="写下要她做的事" disabled={p.locked} />
         <div className="session-write-row"><SampleLinks text={task} disabled={p.locked} name="当前任务" /><i />{p.start?.why}
-          {p.keep && <button type="button" disabled={p.blocked || p.locked || !task.value.trim() || tooLong(task)} onClick={p.keep}>先存着，不运行</button>}
+          {p.keep && <button type="button" disabled={p.blocked || p.locked || !task.value.trim() || tooLong(task)} onClick={p.keep}><Icon name="folder" size={14} />先存着，不运行</button>}
           {p.start && <button type="button" className="primary" disabled={p.start.disabled || tooLong(task)} onClick={p.start.go}><Icon name="play" size={14} />开始运行</button>}</div></div>}
   </div>;
 }

@@ -1,0 +1,70 @@
+/* 用与画布相同的颜色、图标和端口形状，连线两端随卡片宽度对齐。 */
+.canvas-tips.center-dialog { width: min(638px, 100vw - 24px); }
+.tips-example {
+  margin: 0 0 20px; padding: 22px 7% 14px; border: 1px solid var(--line); border-radius: var(--radius-xl);
+  background: radial-gradient(var(--line) .8px, transparent .9px) center / 14px 14px, var(--bg-subtle);
+}
+.tips-diagram {
+  --row: 28px; --head: 41px;
+  display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) 27% minmax(0, 1fr);
+}
+.tips-node {
+  min-width: 0; padding-bottom: 6px; border-radius: 10px; background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--accent-line), var(--shadow-node);
+}
+.tips-node strong {
+  height: var(--head); display: flex; gap: 8px; align-items: center; padding: 0 12px; white-space: nowrap;
+  font-size: 14px; font-weight: 650; border-radius: 10px 10px 0 0; background: var(--tone-control-soft);
+}
+.tips-node svg { width: 17px; height: 17px; padding: 4px; box-sizing: content-box; border-radius: 7px; color: var(--ink-on-accent); background: var(--tone-control); }
+.tips-node:last-child svg { background: var(--tone-result); }
+.tips-node span { display: block; padding: 0 14px; line-height: var(--row); color: var(--tone-control-ink); font-size: 13px; }
+.tips-node:first-child span { text-align: right; }
+.tips-node span:last-child { color: var(--tone-data-ink); }
+.tips-wires { padding-top: var(--head); }
+.tips-wires span { position: relative; display: flex; align-items: center; justify-content: space-between; height: var(--row); color: var(--tone-data); }
+.tips-wires .tips-execution { color: var(--tone-control); }
+.tips-wires span::before, .tips-wires span::after, .tips-example figcaption span::before {
+  content: ''; display: block; width: 9px; height: 9px; border-radius: 50%; background: currentColor;
+}
+.tips-wires span::before { translate: -50% 0; }
+.tips-wires span::after { translate: 50% 0; }
+.tips-wires .tips-execution::before, .tips-wires .tips-execution::after, .tips-example figcaption span + span::before { border-radius: 2px; }
+.tips-wires i { position: absolute; left: 4px; right: 4px; border-top: 2px solid; transform-origin: left; animation: tip-connect var(--dur-confirm) var(--ease) backwards; }
+.tips-wires .tips-execution i { border-top-style: dashed; animation-delay: var(--dur-dialog); }
+.tips-wires i::after {
+  content: ''; position: absolute; right: 4px; top: -5px; width: 6px; height: 6px;
+  border: solid currentColor; border-width: 2px 2px 0 0; rotate: 45deg;
+}
+@keyframes tip-connect { from { scale: 0 1; } }
+.tips-example figcaption { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 24px; margin-top: 14px; }
+.tips-example figcaption span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; }
+.tips-example figcaption span::before { background: var(--tone-data); }
+.tips-example figcaption span + span::before { background: var(--tone-control); }
+.tips-steps { margin: 0; display: grid; gap: 16px; }
+.tips-steps > div { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 3px 12px; }
+.tips-steps dt { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-weight: 600; font-size: 15px; }
+.tips-steps dt .ui-icon { width: 18px; height: 18px; padding: 9px; box-sizing: content-box; border-radius: 11px; color: var(--accent); background: var(--accent-soft); }
+.tips-steps dd { grid-column: 2; margin: 0; color: var(--ink-2); line-height: 1.7; }
+.tips-steps dd:first-of-type { margin-top: -6px; }
+.tips-steps kbd { display: inline-block; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--bg-subtle); font: 600 12px/1.6 var(--font-mono); }
+/* 矮窗口里给最后一行快捷键留出位置，窄屏仍允许正文独立滚动。 */
+@media (min-width: 521px) and (max-height: 710px) {
+  .tips-example { padding-block: 12px 9px; margin-bottom: 10px; }
+  .tips-diagram { --head: 35px; --row: 23px; }
+  .tips-example figcaption { margin-top: 8px; }
+  .tips-steps { gap: 9px; }
+  .tips-steps > div { row-gap: 1px; }
+}
+@media (max-width: 520px) {
+  .tips-example { padding: 16px 10px 10px; margin-bottom: 12px; }
+  .tips-diagram { --head: 36px; --row: 24px; grid-template-columns: minmax(0, 1fr) 21% minmax(0, 1fr); }
+  .tips-node strong { gap: 4px; font-size: 12px; padding: 0 5px; }
+  .tips-node svg { width: 13px; height: 13px; padding: 3px; border-radius: 5px; }
+  .tips-node span { padding-inline: 10px; font-size: 12px; }
+  .tips-example figcaption { column-gap: 12px; }
+  .tips-steps { gap: 12px; }
+  .tips-steps > div { column-gap: 8px; }
+  .tips-steps dd { grid-column: 1 / -1; font-size: 13px; }
+  .tips-steps dd:first-of-type { margin-top: 0; }
+}

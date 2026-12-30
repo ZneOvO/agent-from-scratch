@@ -8,5 +8,5 @@ import { EntryWords } from './LookupMenu';
  */
 export function LookupDialog({ entry, close }: { entry: LookupEntry; close(): void }) {
   // 按键不往外传：外面的设置、结果也听 Esc，一次只关这一层。
-  return <div style={{ display: 'contents' }} onKeyDown={event => event.stopPropagation()}><CenterDialog className="lookup-dialog" kicker="随手查" title={entry.title} close={close} actions={<button type="button" className="primary" data-autofocus onClick={close}>知道了</button>}><EntryWords entry={entry} /></CenterDialog></div>;
+  return <div style={{ display: 'contents' }} onKeyDown={event => event.stopPropagation()}><CenterDialog className="lookup-dialog" icon="book" kicker="随手查" title={entry.title} close={close} actions={<button type="button" className="primary" data-autofocus onClick={close}>知道了</button>}><EntryWords entry={entry} /></CenterDialog></div>;
 }

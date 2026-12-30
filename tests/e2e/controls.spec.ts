@@ -1,4 +1,5 @@
 // 只在真实浏览器里能看到的部分。焦点、动画和弹窗滚动都用实际应用的控件检查。
+import { create, select, tab } from './session-page';
 import { button, expect, test } from './support';
 
 test('换人保留在岗标记，取消后还原，键盘能保存新名字', async ({ page }) => {
@@ -129,4 +130,45 @@ test('折叠组件箱隐藏两级标题，鼠标和键盘仍能认出图标，�
   await expect(role).toBeVisible();
   await expect(group).toBeVisible();
   await expect(available).toBeVisible();
+});
+
+test('搭建小提示按关卡展示端口，关闭时焦点回到入口', async ({ page }) => {
+  const tips = page.getByRole('dialog', { name: '搭建小提示' }), open = button(page, '搭建小提示');
+  await page.goto('/?demo=connect-model');
+  await open.click();
+  await expect(tips).toContainText('圆形端口传数据');
+  await expect(tips).not.toContainText('方形端口接执行线');
+  await page.keyboard.press('Escape');
+  await expect(tips).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  await page.goto('/?demo=build-loop');
+  await open.click();
+  await expect(tips).toContainText('方形端口接执行线');
+  await page.setViewportSize({ width: 1008, height: 661 });
+  const body = tips.locator('.center-dialog-body');
+  await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(tips.getByRole('button', { name: '回到画布' })).toBeInViewport({ ratio: 1 });
+  expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(page, '回到画布').click();
+  await expect(tips).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test('会话名单在窄屏能切换长名字的会话，也能直接新建', async ({ page }) => {
+  await page.goto('/?demo=session-control');
+  await tab(page, '会话');
+  await expect(page.locator('.session-none')).toBeVisible();
+  await create(page, '周老师的寄信须知');
+  await create(page, '糖糖的线路查询');
+  await create(page, '站长的值班公告');
+  await page.setViewportSize({ width: 390, height: 804 });
+  const list = page.getByRole('navigation', { name: '会话名单' });
+  await expect(button(page, '新建会话')).toBeInViewport({ ratio: 1 });
+  await select(page, '周老师的寄信须知');
+  await select(page, '站长的值班公告');
+  await expect(list.locator('[aria-pressed=true]')).toBeInViewport({ ratio: 1 });
+  expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(button(page, '新建会话')).toBeInViewport({ ratio: 1 });
 });
