@@ -237,10 +237,15 @@ it('引导叫学习者打开的组件在画布上圈出来；右边浮着的一�
 });
 it('要一次选好几样：一起圈，点中一个少一个；直接点中的那一样也算第一样，按住 Shift 接着点不会把它放掉', () => {
   let value: CanvasDocument = levelOneRow(); const names = value.graph.nodes.map(n => n.id), want = names.slice(0, 2);
-  const component = () => <TeachingCanvas {...value} documentKey="spots" level={3} onChange={next => { value = next; }} onInspectNode={vi.fn()} spotlight={want.filter(id => !value.editorState.selectedNodeIds.includes(id)).map(nodeId => ({ nodeId, label: '按住 Shift 点它', pick: true }))} />;
+  const component = () => <TeachingCanvas {...value} documentKey="spots" level={3} moduleHint={{ label: '' }} onChange={next => { value = next; }} onInspectNode={vi.fn()} spotlight={want.filter(id => !value.editorState.selectedNodeIds.includes(id)).map(nodeId => ({ nodeId, label: '按住 Shift 点它', pick: true }))} />;
   const view = render(component()), ringed = () => { view.rerender(component()); return [...view.container.querySelectorAll<HTMLElement>('.react-flow__node.spotlight')].map(node => [node.dataset.id, node.querySelector('.canvas-spot-tag')?.textContent]); };
   const press = (id: string, shiftKey: boolean) => { if (shiftKey) fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey }); fireEvent.click(view.container.querySelector(`.react-flow__node[data-id="${id}"]`)!, { shiftKey }); if (shiftKey) fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); };
   expect(ringed()).toEqual(want.map(id => [id, '按住 Shift 点它']));
+  // 先双击看其中一张，不能让它的提示提前消失，误以为已经选中了。
+  press(want[1]!, false); view.rerender(component());
+  fireEvent.doubleClick(view.container.querySelector(`.react-flow__node[data-id="${want[1]}"]`)!);
+  expect(ringed()).toEqual(want.map(id => [id, '按住 Shift 点它']));
+  expect(value.editorState.selectedNodeIds).toEqual([]);
   press(want[0]!, false); expect(ringed()).toEqual([[want[1], '按住 Shift 点它']]);
   press(want[1]!, true); expect(value.editorState.selectedNodeIds).toEqual(want); expect(ringed()).toEqual([]);
   // 有几样收在模块里：圈那张模块卡，先叫他进去。
@@ -440,8 +445,23 @@ it('执行中一个接一个放，每个做事的组件至少 0.3 秒；结果�
   const lit = () => [...view.container.querySelectorAll<HTMLElement>('.canvas-node.role-act[data-state=running], .canvas-module-card[data-acting=true]')].map(node => node.dataset.nodeId ?? node.dataset.module), foot = () => view.container.querySelector('.canvas-module-card[data-module=tools] .canvas-folder-foot')?.textContent;
   view.rerender(component(runtimeOf(['call', 'tool'], 'completed'))); expect(lit()).toEqual(['call']);
   settle(() => { vi.advanceTimersByTime(TURN_MS - 10); }); expect(lit()).toEqual(['call']); settle(() => { vi.advanceTimersByTime(20); }); expect(lit()).toEqual(['tools']);
-  expect(foot()).toBe('Tool Use 执行中'); expect(view.container.querySelector('.canvas-folder-icons > [data-acting=true]')?.getAttribute('title')).toBe('Tool Use');
+  expect(foot()).toBe('Tool Use 回放中'); expect(view.container.querySelector('.canvas-folder-icons > [data-acting=true]')?.getAttribute('title')).toBe('Tool Use');
   settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(foot()).toBe('已执行 · 双击进去看');
+});
+it('结果先到时，把画布的中间条数标成回放；放完再显示最终条数', () => {
+  vi.useFakeTimers();
+  const value = referenceDocument();
+  const component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="replay-count" level={4} {...(runtime ? { runtime } : {})} onChange={() => {}} />;
+  const view = render(component());
+  const status = (id: string) => view.container.querySelector(`[data-node-id="${id}"] .component-status`)?.textContent;
+  const base = runtimeOf(['said', 'tool', 'got'], 'completed');
+  const steps = base.steps.map(step => step.nodeId === 'tool' ? step : { ...step, roundCount: step.nodeId === 'said' ? 1 : 2 });
+  view.rerender(component({ ...base, steps, roundCount: 2 }));
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); });
+  expect([status('tool'), status('round')]).toEqual(['回放中', '回放中 · 1 条']);
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); });
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); });
+  expect([status('tool'), status('round')]).toEqual(['已执行', '现在有 2 条']);
 });
 it('点“停止”和出错马上反映，不等动效；打开“减少动态效果”也看得出轮到谁', () => {
   vi.useFakeTimers(); const value = levelOneRow(), component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="stop" level={1} {...(runtime ? { runtime } : {})} onChange={() => {}} />, state = (view: ReturnType<typeof render>, id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!.dataset.state;

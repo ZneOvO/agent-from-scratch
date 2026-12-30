@@ -5,6 +5,7 @@
 @starting-style { .coach-bubble { opacity:0; translate:0 5px; } }
 .coach-bubble::after { content:''; position:absolute; width:12px; height:12px; border:1px solid var(--line); background:var(--bg-surface); rotate:45deg; }
 .coach-bubble[data-side=left]::after { top:var(--coach-arrow); right:-7px; margin-top:-6px; border-bottom:0; border-left:0; }
+.coach-bubble[data-side=right]::after { top:var(--coach-arrow); left:-7px; margin-top:-6px; border-top:0; border-right:0; }
 .coach-bubble[data-side=below]::after { top:-7px; left:var(--coach-arrow); margin-left:-6px; border-right:0; border-bottom:0; }
 .coach-bubble[data-side=above]::after { bottom:-7px; left:var(--coach-arrow); margin-left:-6px; border-top:0; border-left:0; }
 .coach-bubble small { display:inline-block; margin-bottom:6px; padding:1px 8px; color:var(--accent-ink); background:var(--accent-wash); border-radius:99px; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }

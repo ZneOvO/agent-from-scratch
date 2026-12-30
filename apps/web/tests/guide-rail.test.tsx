@@ -37,6 +37,7 @@ it('第四关一次只看当前这段的步骤、图和标题。第一段看不�
   const ui = render(<GuideRail {...props({ level: four, view: guideView(four, { task: 2, finished: false }, { ...situation, graph: demoGraph('call-tools'), connected: true, hired: true, tool: true }) })} />);
   expect(steps()).toHaveLength(4); expect(document.querySelector('.guide-part')?.textContent).toContain('第 1 / 4 段 先记下她要查什么');
   expect(document.querySelector('.guide-announce')?.textContent).toContain('第 1 段 · 第 1 / 4 步');
+  expect(document.querySelector('.guide-rail')?.textContent).toContain('“更新”会直接写进收件夹，两张卡之间不用接线');
   expect(document.querySelector('.guide-steps')?.textContent).not.toMatch(/是否有工具请求|循环历史/);
   ui.rerender(<GuideRail {...props()} />); expect(document.querySelector('.guide-part')).toBeNull();
 });
@@ -258,6 +259,9 @@ it('做完的一步底下留着从运行记录里摘出来的话；次数用完�
   render(<GuideRail {...props({ level: four, view: guideView(four, { task: 1, finished: false, seen: ['output'] }, now), trouble, ...spy })} />);
   const note = document.querySelector('li[data-state=done] .guide-note')!;
   expect(note.querySelector('blockquote')?.textContent).toBe('单子怎么填，写在《转寄单填写说明》里，网址是 https://yizhan.example/notice/h4w8t3bn'); expect(note.textContent).toContain('可是没有人去取');
-  expect(document.querySelector('li[aria-current=step] strong')?.textContent).toBe('看看她被叫了几次');
+  const current = document.querySelector('li[aria-current=step]')!;
+  expect(current.querySelector('strong')?.textContent).toBe('看看她被叫了几次');
+  expect(current.textContent).toContain('找找刚取回的资料');
+  expect(current.textContent).not.toContain('只有一问一答');
   expect(screen.getByText('圈数用完了，信还没回')).toBeTruthy(); press('打开运行设置'); expect(spy.fix).toHaveBeenCalledWith('limits');
 });

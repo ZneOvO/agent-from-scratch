@@ -169,6 +169,16 @@ it('图加载失败先换成待机图，再失败才换成剪影', () => {
 
 /** 这一页上员工说的话，从上到下。 */
 const said = () => [...document.querySelectorAll('.story-text')].map(item => item.textContent), portrait = () => document.querySelector('.story-figure .employee-portrait')?.getAttribute('data-state');
+it('第二关可以先问上一封信能不能看见，员工解释这次没收到它', () => {
+  render(<StoryDialog scene="level-02/opening" onClose={vi.fn()} />);
+  press('上一封信，你这次看得见吗？');
+  expect(said()).toEqual(['看不见。这次没人把上一封信递给我。', '她今天又来信了。您先听听我会怎么答。']);
+});
+it('第四关选“会出什么事”后只邀请听一次', () => {
+  render(<StoryDialog scene="level-04/opening" onClose={vi.fn()} />);
+  press('会出什么事？');
+  expect(said()).toEqual(['我取回一份就停了。', '您先听听我会怎么答。']);
+});
 it.each([['先别急，有多少？', '日志、来信、线路记录，拆开了一共十三份，一份接着一份。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场两页：她先说，站长回一句，回“%s”只影响下一句', (choice, reply) => {
   const onClose = vi.fn(); render(<StoryDialog scene="level-06/opening" onClose={onClose} />);
   expect(said()).toEqual(['站长，早……不对，我一夜没睡。', '昨晚暴雨，线路断了。客人的信堆了一大摞，都在您那边。']); expect(document.querySelector('.story-count')?.textContent).toBe('1 / 2');

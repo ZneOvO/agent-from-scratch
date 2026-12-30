@@ -54,7 +54,7 @@ import type { HintEnd } from './module-hint';
 import { keptModule, pruneModules } from '../modules';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
 import { useRuntimeDecoration } from '../use-runtime-decoration';
-import { useRuntimePlayback } from './use-runtime-playback';
+import { ReplayingRun, useRuntimePlayback } from './use-runtime-playback';
 
 export interface CanvasChange { reason: string; semantic: boolean }
 export interface CanvasLocation { nodeId: string; port?: string; /** 顺手选中它，二十来张里才认得出是哪一张。 */ select?: true }
@@ -304,6 +304,8 @@ function CanvasInner(given: TeachingCanvasProps) {
   const decoration = useRuntimeDecoration() && props.decorationVisible !== false;
   const acts = useMemo(() => new Set(props.graph.nodes.filter(node => !isDataOnlyKind(node.kind)).map(node => node.id)), [props.graph.nodes]);
   const runtime = useRuntimePlayback(props.runtime, acts);
+  // 动画放完后 playbackView 会直接返回真实的运行记录。
+  const replaying = runtime?.status === 'completed' && runtime !== props.runtime;
   const session = props.session, viewOnly = Boolean(session?.viewOnly), limits = session?.limits, fanIn = Boolean(session);
   const components = session ? CANVAS_COMPONENTS.filter(c => Object.hasOwn(session.limits, c.kind)) : teachingComponentsForLevel(props.level).filter(c => !props.unlockedKinds || props.unlockedKinds.includes(c.kind));
   /** 带来的组件收数据的口，除了说好能改的，都不动。执行线不管。 */
@@ -556,7 +558,10 @@ function CanvasInner(given: TeachingCanvasProps) {
       setLanded({ edge: wireEnds(seen ?? edge) });
       // 接在模块的口上，另一头还空着：说清差哪一头。
       const touched = across ? [] : [edge.from, edge.to].map(boardEndpoint).filter(end => moduleOfCard(end.nodeId)), half = touched.length ? openModulePorts(boardOf(value.current)).find(item => touched.some(end => end.nodeId === moduleCardId(item.module) && end.port === item.port.id)) : undefined;
-      setNotice(half ? `已连接。${half.text}可以撤销。` : occupied ? '已连接。这个输入原来的线换成了新线，可以撤销。' : '已连接，可以撤销。');
+      // 线可以先接好一段。只给数据的组件还没有接到做事的组件时，卡片仍然是灰的。
+      const partial = edge.kind === 'data' && unusedDataComponents(value.current.graph).includes(edge.to.nodeId);
+      const connected = partial ? '这根线已接好，整条路还没接通' : '已连接';
+      setNotice(half ? `已连接。${half.text}可以撤销。` : occupied ? `${connected}。这个输入原来的线换成了新线，可以撤销。` : `${connected}，可以撤销。`);
     } catch { setNotice('没连上：连线已经太多了（最多 512 条）。', true); }
   };
   const port = (endpoint: SelectedPort) => {
@@ -1027,7 +1032,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
-    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', (spots.has(n.id) || moves.get(n.id)?.asked) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
+    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', (spots.has(n.id) || moves.get(n.id)?.asked) && 'spotlight', spots.get(n.id)?.pick && !props.editorState.selectedNodeIds.includes(n.id) && 'awaiting-pick'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
   })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, projection, layer, props.inspectedNodeId, landed.node, hint, props.kindNotes, roles, halfWired, scene, spots, moves, roundPartners, roundUpdating, roundCount]);
   /** 轮到的组件收在这个模块里：模块卡替它亮。 */
   const actingIn = (card: ModuleCard) => card.nodeIds.find(id => acts.has(id) && ['running', 'receiving'].includes(runtime?.nodes[id]?.state ?? ''));
@@ -1300,7 +1305,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     void flow.setViewport(view);
   };
   const stepZoom = (direction: 1 | -1) => { const next = nextZoom(viewport.zoom, direction); if (next !== undefined) zoomTo(next); };
-  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className="teaching-canvas" data-shelf={viewOnly ? 'none' : shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
+  return <InteractionContext.Provider value={stableInteraction}><ReplayingRun.Provider value={replaying}><section ref={root} className="teaching-canvas" data-shelf={viewOnly ? 'none' : shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
     if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); return; }
     const target = event.target as Element;
     if (target.matches(TYPING)) return;
@@ -1377,7 +1382,15 @@ function CanvasInner(given: TeachingCanvasProps) {
       </div></aside>
       <div ref={surface} data-editable-surface data-overview={viewport.zoom < 0.45} className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} {...(inside ? { 'data-inside': inside, 'data-tone': MODULES[inside].color } : {})} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) markView(true); layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
-          onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'moduleCard') visit(node.data.card.module); else if (node.type === 'teaching') inspectNode(node.id); }}
+          onNodeDoubleClick={(_event, node) => {
+            if (Date.now() - lastDrag.current <= 250) return;
+            if (node.type === 'moduleCard') return visit(node.data.card.module);
+            if (node.type !== 'teaching') return;
+            // 收成模块前双击看内容，不算选中。立即恢复“按住 Shift 点它”，别等点下一张才恢复。
+            const picked = value.current.editorState.selectedNodeIds;
+            if (props.moduleHint && !inside && picked.length === 1 && picked[0] === node.id) layout({ selectedNodeIds: [] }, 'selection');
+            inspectNode(node.id);
+          }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.
           // 按着 Shift、Ctrl、⌘ 点是在一次选好几样，只改选中，右边的详情不动。
           onNodeClick={(event, node) => {
@@ -1452,7 +1465,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={controlsTaught} level={portLevel} withinCanvas={dropReady} />, globalThis.document.body)}
   </section>
     {tipsOpen && <CanvasTips controls={controlsTaught} close={() => setTipsOpen(false)} />}
-  </InteractionContext.Provider>;
+  </ReplayingRun.Provider></InteractionContext.Provider>;
 }
 
 /** Shares the exact body and socket classes with the mounted node, without registering Handles or graph state. */

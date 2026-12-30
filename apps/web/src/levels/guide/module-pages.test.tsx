@@ -48,6 +48,12 @@ describe('模块的介绍页', () => {
     view.rerender(<Page groups={[]} documentKey="c" />); view.rerender(<Page groups={collected} documentKey="c" ready={false} />); expect(screen.queryByRole('dialog')).toBeNull();
     view.rerender(<Page groups={collected} documentKey="c" />); expect(screen.getByRole('dialog')).toBeTruthy();
   });
+  it.each([['answer', ['办完', '再转一圈']], ['compaction', ['压缩完', '没超过']]] as const)('%s 的示意图和说明沿用画布的出口顺序', (module, names) => {
+    const { container } = render(<ModuleIntroPage module={module} ports={modulePorts(module, { level: 6, round: 4 })} kinds={[]} />);
+    const labels = (selector: string) => [...container.querySelectorAll(selector)].map(item => item.textContent);
+    expect(labels('.intro-ports[data-side="out"] li')).toEqual(names);
+    expect(labels('.intro-columns section:last-child li strong')).toEqual(names);
+  });
   it('四个模块都写了：每个口都有一句，不多不少；第五关前“工具执行”没有原始响应', () => {
     for (const module of MODULE_KINDS) {
       const ports = modulePorts(module, { level: 9, round: 1 }), intro = MODULE_INTROS[module];

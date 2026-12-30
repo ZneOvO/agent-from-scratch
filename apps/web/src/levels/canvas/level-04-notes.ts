@@ -25,6 +25,19 @@ function asked(record: ExecutionEvidence): { requestId: string; tool: string; ur
 export function referencePassage(record: ExecutionEvidence | null | undefined): string | null {
   return record ? fetched(record).flatMap(item => paragraphs(item.text)).find(item => item.match(ADDRESS)) ?? null : null;
 }
+/** 任务 2 的“第 2 次”只在第一轮取回的原文里找这次真的请求过的网址。重试、猜错或只对上前半截都不指。 */
+export function secondRequestPassage(record: ExecutionEvidence | null | undefined): string | null {
+  if (!record) return null;
+  const [first = [], second = []] = asked(record);
+  const urls = second.map(item => item.url).filter(url => !first.some(item => item.url === url));
+  for (const page of fetched(record)) {
+    if (!first.some(item => item.requestId === page.requestId)) continue;
+    const passage = paragraphs(page.text).find(line => line.match(ADDRESS)?.some(url => urls.includes(url)));
+    if (passage) return passage;
+  }
+  return null;
+}
+
 /** 导入第 2 步：写着另一份网址的那一段。没取回来，换一句说法。记录还没读到就先不写。 */
 export function referenceNote(record: ExecutionEvidence | null | undefined): GuideNote | null {
   if (!record) return null;

@@ -136,7 +136,7 @@
 .paper-sheet .paper-flap { fill:color-mix(in srgb,var(--tone-data) 30%,var(--bg-surface)); stroke:var(--paper-rim); stroke-width:1.5px; }
 .paper-sheet .paper-rim { stroke:var(--paper-rim); stroke-width:var(--paper-rim-width); transition:stroke var(--dur-fast) var(--ease),stroke-width var(--dur-fast) var(--ease); }
 .paper-sheet .paper-halo { stroke:var(--paper-halo); stroke-width:var(--paper-halo-width); transition:stroke var(--dur-fast) var(--ease),stroke-width var(--dur-fast) var(--ease); }
-.paper-sheet .paper-ring { stroke:var(--accent); stroke-width:0; }
+.paper-sheet .paper-ring { stroke:var(--spot-color,var(--accent)); stroke-width:0; }
 .canvas-node[data-unused=true] .component-assembly { opacity:.55; filter:grayscale(.7); }
 .canvas-start-badge { position:absolute; z-index:2; left:0; top:-30px; padding:2px 10px; border-radius:999px; background:var(--tone-control); color:var(--ink-on-accent); font-size:15px; font-weight:600; line-height:1.4; pointer-events:none; }
 .component-heading {
@@ -405,22 +405,24 @@
 /* 引导正叫学习者双击打开的组件（experience-interview.md 第四节第 13 条）：一圈强调色，一下一下往外散，下面挂一句“双击这里”。上面留给“配置 / 删除”的小工具条，两样都看得见。
  * 关了动态效果就只留那一圈，不动。 */
 /* 比选中的组件（z-index 1000）高：下面那张卡的小工具条不会盖住这句话。 */
-.react-flow__node.spotlight { z-index:1001 !important; }
-.react-flow__node.spotlight :is(.component-assembly,.canvas-folder) { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
-.react-flow__node.spotlight .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-rim-width:5px; --paper-halo:color-mix(in srgb,var(--accent) 22%,transparent); --paper-halo-width:18px; }
+.react-flow__node.spotlight { z-index:1001 !important; --spot-color:var(--accent); }
+/* 收成模块时，琥珀色只标还要点的卡。已选的蓝框、卡片自己的图标和接口照旧。 */
+.react-flow__node.spotlight.awaiting-pick { --spot-color:var(--warning-ink); }
+.react-flow__node.spotlight :is(.component-assembly,.canvas-folder) { border-color:var(--spot-color); box-shadow:0 0 0 3px var(--spot-color),0 0 0 9px color-mix(in srgb,var(--spot-color) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
+.react-flow__node.spotlight .component-assembly.assembly-data { --paper-rim:var(--spot-color); --paper-rim-width:5px; --paper-halo:color-mix(in srgb,var(--spot-color) 22%,transparent); --paper-halo-width:18px; }
 /* 还没接线的平时画成灰的；引导圈住它的时候照原色画，圈才看得清。 */
 .react-flow__node.spotlight .canvas-node[data-unused=true] .component-assembly { opacity:1; filter:none; }
 .react-flow__node.spotlight .paper-ring { animation:canvas-paper-spot 1.6s var(--ease) infinite; }
 @keyframes canvas-paper-spot { from { stroke-width:0; stroke-opacity:.6; } to { stroke-width:52px; stroke-opacity:0; } }
 .react-flow__node.spotlight .canvas-node:not(.role-data)::after { content:""; position:absolute; inset:-3px; border-radius:16px; pointer-events:none; animation:canvas-spot 1.6s var(--ease) infinite; }
-@keyframes canvas-spot { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent); } to { box-shadow:0 0 0 26px transparent; } }
-.canvas-spot-tag { position:absolute; z-index:3; left:50%; top:calc(100% + 16px); translate:-50% 0; transform-origin:top center; padding:3px 12px; border-radius:999px; background:var(--accent); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-node); }
+@keyframes canvas-spot { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--spot-color) 60%,transparent); } to { box-shadow:0 0 0 26px transparent; } }
+.canvas-spot-tag { position:absolute; z-index:3; left:50%; top:calc(100% + 16px); translate:-50% 0; transform-origin:top center; padding:3px 12px; border-radius:999px; background:var(--spot-color,var(--accent)); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-node); }
 /* 卡片下面的按钮：能收进哪一组、哪个模块，或者该拿到外面。引导正叫他点的，卡片圈住，按钮涂满。 */
 .teaching-canvas .canvas-join { position:absolute; z-index:4; left:50%; top:calc(100% + 10px); translate:-50% 0; transform-origin:top center; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px; border:1px solid var(--accent); border-radius:999px; background:var(--bg-surface); color:var(--accent); font-size:12px; font-weight:600; line-height:1; white-space:nowrap; box-shadow:var(--shadow-pop); cursor:pointer; }
 .teaching-canvas .canvas-join:hover:enabled { background:var(--accent-soft); }
 .teaching-canvas .canvas-join[data-asked=true] { top:calc(100% + 18px); height:34px; padding:0 16px; background:var(--accent); color:var(--ink-on-accent); font-size:14px; }
 .teaching-canvas .canvas-join[data-asked=true]:hover:enabled { background:color-mix(in srgb,var(--accent) 88%,var(--ink)); }
-.canvas-spot-tag::after { content:""; position:absolute; left:calc(50% - 5px); top:-5px; width:10px; height:10px; background:var(--accent); rotate:45deg; }
+.canvas-spot-tag::after { content:""; position:absolute; left:calc(50% - 5px); top:-5px; width:10px; height:10px; background:var(--spot-color,var(--accent)); rotate:45deg; }
 @media (prefers-reduced-motion:reduce) { .react-flow__node.spotlight .canvas-node::after,.react-flow__node.spotlight .paper-ring { animation:none; } }
 :root[data-reduce-motion] .react-flow__node.spotlight .canvas-node::after,:root[data-reduce-motion] .react-flow__node.spotlight .paper-ring { animation:none; }
 

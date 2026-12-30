@@ -6,7 +6,9 @@ import { connectionStops } from './connection-tour';
 it('“模型名称”的气泡说要照 API 文档填，底下就是那一条的链接；别的几栏没有链接', () => {
   for (const demo of [false, true]) {
     const open = vi.fn(), stops = connectionStops(demo, open), { lines, more } = stops.find(stop => stop.key === 'model')!;
-    expect(lines[1]).toBe('要照那家 API 文档里的写法填，不是网页上看到的产品名。'); expect(more!.label).toBe('API 文档在哪看'); more!.open(); expect(open).toHaveBeenCalledOnce();
+    expect(lines.join('')).toContain('自动填好的型号可以直接用');
+    expect(lines.join('')).toContain('照服务商 API 文档里的名称填');
+    expect(more!.label).toBe('API 文档在哪看'); more!.open(); expect(open).toHaveBeenCalledOnce();
     expect(stops.filter(stop => stop.more).map(stop => stop.key)).toEqual(['model']);
   }
 });

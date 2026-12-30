@@ -13,7 +13,7 @@ import { GUIDE_START, STRIP_HINT, flows, guideView, nextWire, pickNode, portLeve
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
-import { followNote, noReference, referenceNote, referencePassage } from './level-04-notes';
+import { followNote, noReference, referenceNote, referencePassage, secondRequestPassage } from './level-04-notes';
 import { stepSpot } from './spotlight';
 import { runTrouble } from './trouble';
 
@@ -310,6 +310,15 @@ it('最后一个任务说清现在最多叫她几次、够不够：数从运行�
   expect(last(4)).toBe('圈数不够会停。现在最多叫她 4 次，正好够。想多留一圈，在“运行设置”里能加。');
   expect([5, 6].map(last)).toEqual([5, 6].map(calls => `圈数不够会停。现在最多叫她 ${calls} 次，够了。`));
   expect(said(4)).toBe(four.tasks[3]!.teach); for (const task of [1, 2, 3]) expect(said(task, 4)).toBe(said(task));
+});
+
+it('第 2 次请求只定位第一轮原文里完全相同的网址，重试、地址不全或第一次没取到都不指', () => {
+  const first = FORWARDING.form.url, second = FORWARDING.renewal.url, pages = { [first]: body(FORWARDING.form) };
+  expect(secondRequestPassage(record([[first], [second], []], pages))).toBe(FORWARDING.form.reference);
+  expect(secondRequestPassage(record([[first], [second.slice(0, -1)]], pages))).toBeNull();
+  expect(secondRequestPassage(record([[first], [first], [second]], pages))).toBeNull();
+  expect(secondRequestPassage(record([[first], [second]], { [second]: body(FORWARDING.form) }))).toBeNull();
+  expect(secondRequestPassage(null)).toBeNull();
 });
 
 it('任务 2 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她的工具请求；她没顺着查就不写', () => {

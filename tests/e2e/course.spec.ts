@@ -100,6 +100,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await page.reload();
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
   await expect(page.locator('.react-flow__edge')).toHaveCount(2); await expect(dialog).toHaveCount(0); await expect(page.locator('.employee-name')).toHaveText('小白'); await expect(page.locator('.employee-model')).toHaveText('还没接上模型');
+  await expect(page.locator('.canvas-node').filter({ hasText: 'LLM Call' })).toContainText('模型未连接，双击设置');
   await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('未连接');
   // 没有勾"记住"：key 不在浏览器的任何一个库里。
   for (const database of await databases(page)) {

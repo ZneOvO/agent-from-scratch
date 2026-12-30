@@ -42,8 +42,11 @@ async function levelTwo() {
   await step('点“运行”，听听她怎么介绍自己'); await run(); await step('换下一封，再点“运行”'); await tap('换下一封', '看她怎么答这一封'); await run(); await step('看看她这次收到了什么'); await look('call', '只有这一封信'); await close(); await onward('导入', '下一个任务：工牌');
   await step('放上“系统提示”和“消息组装”'); await take('system.prompt'); await take('messages.build'); const system = id('system'), compose = id('messages-build');
   await step('在工牌上写她的名字'); await badge((_old, given) => given);
-  await join('把工牌接到组装上', `${system} 输出 text`, `${compose} 输入 system`); await join('把信接到组装上', 'current 输出 text', `${compose} 输入 currentInput`);
+  await join('把工牌接到组装上', `${system} 输出 text`, `${compose} 输入 system`);
+  expect(notice()).toContain('这根线已接好，整条路还没接通');
+  await join('把信接到组装上', 'current 输出 text', `${compose} 输入 currentInput`);
   await cut('删掉上一关那根直通的线', 'call', '本轮用户消息'); await join('把叠好的消息交给电话线', `${compose} 输出 messages`, 'call 输入 messages');
+  expect(notice()).not.toContain('整条路还没接通');
   await step('再点“运行”，和导入那次比一比'); await run(); await step('看看她这次收到了什么'); await look('call', '这回是两条消息'); await close(); await onward('任务 1', '放进聊天记录，去下一个任务');
   await step('放上“历史消息”'); const past = await take('input.history'); await join('把聊天记录接到组装上', `${past} 输出 messages`, `${compose} 输入 history`);
   await step('再点“运行”，和导入那次比一比'); await run(); await step('看看她这次收到了什么'); await look('call', '这回有四条'); await close(); await onward('任务 2', '放进聊天记录，去下一个任务');

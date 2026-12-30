@@ -1,6 +1,9 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { createContext, useLayoutEffect, useMemo, useState } from 'react';
 import { advancePlayback, playbackView, seenPlayback } from '../../workspace/runtime-projection';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
+
+/** 结果已经出来，画布还在逐步展示这轮是怎么跑的。只换卡片上的文字，不改运行状态。 */
+export const ReplayingRun = createContext(false);
 
 /**
  * 画布照着画的运行情况：做事的组件一个一个轮着亮，每个至少 0.3 秒（experience-interview.md 第十节第 17 条）。

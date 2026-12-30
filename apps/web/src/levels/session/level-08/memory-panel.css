@@ -7,6 +7,8 @@
 .memory-card { animation:ui-appear var(--dur) var(--ease); margin:0 0 10px; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
 .memory-card h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
 .memory-card p { margin:0 0 6px; }
+.memory-card .memory-note[data-coached] { margin-bottom:var(--coach-below,6px); }
+.memory-void[data-coached] { margin-bottom:var(--coach-below,14px); }
 .memory-status { display:inline-block; margin-left:4px; padding:1px 8px; border-radius:99px; background:var(--success-soft); color:var(--success-ink); font-size:12px; font-weight:500; }
 .memory-void .memory-status { background:var(--bg-inset); color:var(--ink-muted); }
 .memory-note,.memory-message { color:var(--ink-2); font-size:12px; }

@@ -14,6 +14,7 @@ const digest = (value: unknown) => JSON.stringify(value);
 const nothing = { completion: null, execution: null };
 const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop');
 
+// 存档样本要经过多轮运行和评测。Windows 上并行跑整套时会超过默认的 10 秒，给它和单项测试一样的时间。
 beforeAll(async () => {
   h = await fixtureCanvasService();
   // 每关只剩一道正式题：同一个方案先通过一次，再换一套连线编号通过一次。通关记录只认第一次。
@@ -37,7 +38,7 @@ beforeAll(async () => {
   first = (await h.store.get(a.runId))!; last = (await h.store.get(b.runId))!;
   explored = (await h.store.get(failed.runId))!; taught = (await h.store.get(practised.runId))!;
   validRead = h.store.get.bind(h.store);
-});
+}, 30_000);
 afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {
   await h?.close(); await h?.remove();

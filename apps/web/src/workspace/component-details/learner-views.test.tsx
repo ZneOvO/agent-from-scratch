@@ -114,7 +114,7 @@ it('lets the learner disconnect a wire from the component panel list', () => {
 
 it('引导让人找的那一段：点“看全文”以后标亮并滚到它，正文一个字不变；收起、没让找、正文里没有，都不标', () => {
   const passage = '单子怎么填，写在《转寄单填写说明》里。', body = `${'这里是开头。'.repeat(30)}\n\n${passage}\n\n${'这里是后面。'.repeat(30)}`;
-  const results = [{ tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }], ui = (find: string | null) => <div data-panel style={{ overflowY: 'auto' }}><PassageToFind.Provider value={find}><ToolResults results={results} /></PassageToFind.Provider></div>;
+  const results = [{ tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }], ui = (find: string | null) => <div data-panel style={{ overflowY: 'auto' }}><PassageToFind.Provider value={find ? { text: find } : null}><ToolResults results={results} /></PassageToFind.Provider></div>;
   const view = render(ui(passage)), panel = view.container.querySelector<HTMLElement>('[data-panel]')!, mark = () => view.container.querySelector('mark'), text = () => view.container.querySelector('.fetched-page-text')!.textContent;
   // 面板比正文矮，那一段在下面 900 像素处。
   Object.defineProperties(panel, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } }); panel.getBoundingClientRect = () => new DOMRect(0, 0, 300, 400);
@@ -123,6 +123,20 @@ it('引导让人找的那一段：点“看全文”以后标亮并滚到它，�
   fireEvent.click(view.getByRole('button', { name: '收起' })); expect(mark()).toBeNull(); fireEvent.click(view.getByRole('button', { name: /^看全文/ })); expect(mark()).toBeTruthy();
   for (const find of [null, '正文里没有这一句']) { view.rerender(ui(find)); expect(mark()).toBeNull(); expect(text()).toBe(body); }
   vi.restoreAllMocks();
+});
+
+it('有找网址按钮时仍能自己读。主动定位才展开并标亮，收起后不记答案，没找到不放按钮', () => {
+  const passage = '另见 https://example.com/page', body = `${'开头很长。'.repeat(32)}\n\n${'中间的细节。'.repeat(29)}\n\n${passage}`;
+  const results = [{ tool_call_id: 'a', status: 'success', value: { title: '第一份资料', textContent: body } }];
+  const ui = (text: string) => <PassageToFind.Provider value={{ text, action: '在第一份资料里找网址' }}><ToolResults results={results} /></PassageToFind.Provider>;
+  const view = render(ui(passage)), mark = () => view.container.querySelector('mark');
+  const toggle = (name: string | RegExp) => fireEvent.click(view.getByRole('button', { name }));
+  expect(mark()).toBeNull(); toggle(/^看全文/); expect(mark()).toBeNull(); toggle('收起');
+  toggle('在第一份资料里找网址'); expect(mark()?.textContent).toBe(passage);
+  expect(view.container.querySelector('.fetched-page-text')!.textContent).toBe(body);
+  toggle('收起'); toggle(/^看全文/); expect(mark()).toBeNull();
+  toggle('在第一份资料里找网址'); expect(mark()?.textContent).toBe(passage);
+  view.rerender(ui('另一段')); expect(view.queryByRole('button', { name: '在第一份资料里找网址' })).toBeNull(); expect(mark()).toBeNull();
 });
 
 it('“连线”写的是画布上看得见的：收在模块里的写模块卡，在模块里面看写输入块、输出块；断开给的是画布上那一段的编号', () => {

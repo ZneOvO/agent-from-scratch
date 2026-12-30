@@ -35,5 +35,5 @@ export function LookBubble({ bubble, ready, read }: { bubble: SessionBubble; rea
   if (place === 'open') return <CoachBubble target={target} kicker="看这里" title="先点这里" lines={[`打开“${openName[bubble.at] ?? '这一块'}”。`]} />;
   if (place === 'side') return <CoachBubble target={target} kicker="看这里" title="先点这里" lines={['要看的在右边那一栏。']} />;
   if (!ready && place === 'here' && bubble.first) return <CoachBubble target={target} kicker="看这里" title={bubble.title} lines={[bubble.first]} />;
-  return <CoachBubble target={target} kicker="看这里" title={bubble.title} lines={bubble.lines} close={read}><button type="button" className="primary" onClick={read}>看完了</button></CoachBubble>;
+  return <CoachBubble target={target} prefer={place === 'here' && (bubble.at === 'source' || bubble.at === 'voided') ? 'right' : undefined} kicker="看这里" title={bubble.title} lines={bubble.lines} close={read}><button type="button" className="primary" onClick={read}>看完了</button></CoachBubble>;
 }

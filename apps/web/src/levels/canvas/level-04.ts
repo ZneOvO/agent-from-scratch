@@ -55,7 +55,7 @@ const temporary = (id: string, text: string, hint: string, value: GuideWire): Gu
 const WRITING = [...BEFORE, ROUND, APPEND];
 const first: NonNullable<GuideStep['section']> = {
   title: '先记下她要查什么', opens: WRITING, fresh: [ROUND, APPEND],
-  teach: '这封信只要查一份资料。上次查完就停了，这次先把她的请求留下来。\n圆口接要记的内容，方口决定什么时候记。',
+  teach: '“更新”会直接写进收件夹，两张卡之间不用接线。收件夹是灰的，表示还没接出去。\n圆口接要记的内容，方口决定什么时候记。',
   figure: ({ graph }) => [
     { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, keepSaid) },
     { box: '记请求', on: wired(graph, responseIn) }, { arrow: '→', on: wired(graph, viaUse) }, { box: 'Tool Use', on: has(graph, USE) },
@@ -132,7 +132,7 @@ export const levelFour: GuidedLevel = {
           help: { does: 'results' }, done: saw('output'),
         },
         {
-          id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”。里面只有一问一答，取回的资料没递回给她。',
+          id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”。在发给模型的消息里，找找刚取回的资料。',
           look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '她只被叫了一次', lines: ['资料取回来了，没有递回给她，所以她没机会接着查。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
@@ -168,7 +168,7 @@ export const levelFour: GuidedLevel = {
         },
         temporary('chain-use', '记完请求，再去取资料', '从这张“更新”的“继续”接到 Tool Use 的“进入”。', viaUse),
         {
-          id: 'add-result', section: second, text: '在 Tool Use 旁再放一张“更新”', hint: '再放一张“更新本轮上下文”。两张都往同一个收件夹里写，不用从“更新”拉线到收件夹。',
+          id: 'add-result', section: second, text: '在 Tool Use 旁再放一张“更新”', hint: '再放一张“更新本轮上下文”。它把取回的资料接在刚才的请求后面。',
           help: { does: 'add', kinds: [APPEND, APPEND] }, done: ({ graph }) => graph.nodes.filter(node => node.kind === APPEND).length >= 2,
         },
         wire('wire-result', '让第二张“更新”收到资料', '从 Tool Use 的“工具结果”接到第二张“更新”的“新增内容”。', resultsIn),

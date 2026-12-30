@@ -96,7 +96,7 @@ export const levelThree: GuidedLevel = {
       steps: [
         { id: 'add-form', text: '放上“工具定义”', hint: '它就是工具目录，放在 LLM Call 旁边。', help: { does: 'add', kinds: [TOOLS] }, done: ({ graph }) => has(graph, TOOLS) },
         {
-          id: 'confirm-form', text: '填好工具目录，点“确认工具定义”', hint: '双击它，点“编辑工具定义”。用途、网址的类型、必填、网址的说明，四项都要填。',
+          id: 'confirm-form', text: '填好工具目录，点“确认工具定义”', hint: '双击它，点“编辑工具定义”。写清用途和网址从哪儿来，具体网址由模型填。',
           more: ['工具定义怎么写', '用途写这个工具能做什么，模型靠它决定要不要用。网址的说明写网址从哪来，比如“从客人的信里取完整的网址”。具体是哪个网址不要写死，由模型从信里取。'],
           help: { does: 'tool' }, done: ({ tool }) => tool,
         },

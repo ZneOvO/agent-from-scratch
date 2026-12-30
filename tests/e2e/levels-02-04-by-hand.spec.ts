@@ -45,12 +45,18 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   // 收成模块，进去看看，再回来，跑一次。四样换成一张卡，外面只剩“消息列表”一个口。
   // 任务 3 刚双击过“系统提示”，进来时已经不选中了：四样都圈着，照提示点四下正好选齐。
   await said(page, '把备消息的四样收成一个模块');
+  await expect(page.locator('.canvas-spot-tag')).toHaveCount(4);
+  const pendingPicks = page.locator('.awaiting-pick .canvas-spot-tag');
+  await expect(pendingPicks).toHaveCount(4);
+  const pickColor = await pendingPicks.first().evaluate(el => getComputedStyle(el).backgroundColor);
+  await expect(page.locator('.awaiting-pick .paper-ring').first()).toHaveCSS('stroke', pickColor);
+  await page.locator('.canvas-node header').getByText('历史消息', { exact: true }).dblclick();
   await expect(page.locator('.canvas-spot-tag')).toHaveCount(4); await expect(button(page, '运行')).toBeDisabled(); await expect(button(page, '运行')).toHaveAttribute('title', '先做这一步：把备消息的四样收成一个模块'); await collect(page, 'context', ['系统提示', '历史消息', '本轮用户消息', '消息组装']);
   await expect(page.locator('.canvas-node')).toHaveCount(3); await expect(module(page, 'context').locator('.canvas-port')).toHaveCount(1); await said(page, '双击“上下文组装”，进去看看，再回来'); await intoModule(page, 'context'); await expect(page.locator('.canvas-module-back-tag')).toContainText('先回到上一层'); await outOfModule(page);
   await said(page, '点“运行”，回这封信'); await run(page); await finish(page, '第三关');
 
   // 第三关：还收着，圈着“双击进去”；进去圈工牌。
-  await said(page, '进到“上下文组装”里，把工牌上登记单的格式要求删掉'); await expect(module(page, 'context')).toContainText('4 样'); await expect(page.locator('.canvas-spot-tag')).toHaveText('双击进去'); await intoModule(page, 'context'); await expect(page.locator('.canvas-spot-tag')).toHaveText('双击这里，打开设置'); await badge(page, (_old, given) => given);
+  await said(page, '进到“上下文组装”里，把工牌上登记单的格式要求删掉'); await expect(module(page, 'context')).toContainText('4 样'); await expect(page.locator('.canvas-spot-tag')).toHaveText('双击进去'); await expect(page.locator('.canvas-spot-tag')).not.toHaveCSS('background-color', pickColor); await intoModule(page, 'context'); await expect(page.locator('.canvas-spot-tag')).toHaveText('双击这里，打开设置'); await badge(page, (_old, given) => given);
   await said(page, '点“运行”，听听她怎么答'); await outOfModule(page); await run(page); await look(page, '看看她这次收到了什么', 'call', '没有《寄信须知》的原文'); await next(page, '导入', '下一个任务：给她工具目录');
   await take(page, 'tools.define'); await said(page, '填好工具目录'); await page.locator('.canvas-node[data-node-id^="tools-define"] header').dblclick(); await page.getByRole('button', { name: /^编辑工具定义/ }).click(); const form = page.locator('.task-settings-dialog');
   await form.getByRole('textbox', { name: '工具用途' }).fill('读取一个公开网页，返回网页的标题和正文。'); await form.getByRole('combobox', { name: '网址参数的类型' }).selectOption('string'); await form.getByRole('checkbox').check(); await form.getByRole('textbox', { name: '网址参数说明' }).fill('从客人的信里取完整的网址。'); await form.getByRole('button', { name: '确认工具定义' }).click(); await expect(form).toHaveCount(0); await close(page);
@@ -90,7 +96,9 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   expect(boxes[toolCard]!.x).toBeCloseTo(boxes.output!.x, 0);
   await run(page); await look(page, '看看她第二次看到了什么', 'call', '后面多了两条', 2); await next(page, '任务 1', '下一个任务：查完再查'); await run(page); await look(page, '看看第二次请求的网址是哪来的', 'call', '第二次请求的网址', 2); await next(page, '任务 2', '下一个任务：顺着查到底');
   // 两张“更新本轮上下文”，要选的那张圈着。
-  await said(page, '把 Tool Use 和它后面那张收成一个模块'); const spots = page.locator('.react-flow__node:has(.canvas-spot-tag)'); await expect(spots).toHaveCount(2); for (const id of await spots.evaluateAll(list => list.map(node => (node as HTMLElement).dataset.id!))) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
+  await said(page, '把 Tool Use 和它后面那张收成一个模块'); const spots = page.locator('.react-flow__node:has(.canvas-spot-tag)'); await expect(spots).toHaveCount(2);
+  await expect(spots.locator('.component-assembly.assembly-act').first()).toHaveCSS('border-top-color', pickColor);
+  for (const id of await spots.evaluateAll(list => list.map(node => (node as HTMLElement).dataset.id!))) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
   await expect(page.locator('.canvas-module-collect .canvas-spot-tag')).toHaveText('点这里'); await page.locator('.canvas-module-collect').click(); await expect(module(page, 'tools')).toContainText('2 样'); await said(page, '点“运行”，和导入那次比一比'); await run(page); await finish(page, '第五关');
   await page.getByRole('tab', { name: /^接线/ }).click(); await expect(page.locator('.session-wiring .canvas-module-card')).toHaveCount(2, { timeout: 60_000 }); expect(model.requests).toHaveLength(0);
 });

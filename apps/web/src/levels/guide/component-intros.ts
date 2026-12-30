@@ -191,7 +191,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     like: '看看快满了没有。看的是上一次叫她，一共用了多少。用到多少算快满，双击它能改。',
     when: '每次叫她之前。写摘要那一次不用看。',
     takes: [],
-    takesNone: '不用接。它自己看上一次的用量。刚压缩完还没叫过她，算没超过。',
+    takesNone: '只接执行线。它自己看上一次的用量，不用接数据线。刚压缩完还没叫过她，算没超过。',
     gives: [
       { port: 'over', text: '先压缩，再接着转。' },
       { port: 'under', text: '照常叫她。' },

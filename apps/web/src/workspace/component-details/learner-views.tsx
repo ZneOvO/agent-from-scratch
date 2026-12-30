@@ -106,18 +106,24 @@ function foldedStart(body: string): string | null {
   const start = kept.join('\n\n'), shown = start.length > FOLD_LENGTH * 3 ? `${start.slice(0, FOLD_LENGTH * 2)}……` : start;
   return body.length - shown.length > 80 ? shown : null;
 }
-/** 引导正让人找的那一句。点开“看全文”就滚到它、标亮；没给就不标。 */
-export const PassageToFind = createContext<string | null>(null);
+/** 引导让人找的原文。有单独的定位按钮时，点“看全文”仍从头读。 */
+export const PassageToFind = createContext<{ text: string; action?: string } | null>(null);
 /** 工具取回的网页：标题和正文直接看得到，正文长就折一部分。别的字段收进“技术细节”，默认不展开。 */
 function FetchedPage({ title, body, cut = false, details = {} }: { title: string; body: string; /** 存的时候就只留了开头。 */ cut?: boolean; details?: Loose }) {
-  const [open, setOpen] = useState(false);
-  const full = cut ? `${body}……` : body, start = foldedStart(full), passage = useContext(PassageToFind), found = useRef<HTMLElement>(null);
-  const at = open && passage ? full.indexOf(passage) : -1;
+  const [open, setOpen] = useState(false), [located, setLocated] = useState<string | null>(null);
+  const full = cut ? `${body}……` : body, start = foldedStart(full), target = useContext(PassageToFind), found = useRef<HTMLElement>(null);
+  const passage = target?.text ?? '', index = passage ? full.indexOf(passage) : -1;
+  const at = open && (!target?.action || located === passage) ? index : -1;
   useLayoutEffect(() => { if (at >= 0 && found.current) bringIntoView(found.current); }, [at]);
+  const locate = () => {
+    if (found.current) bringIntoView(found.current);
+    else { setLocated(passage); setOpen(true); }
+  };
   return <article className="fetched-page">
     <h4>{title || '（没有标题）'}</h4>
-    <div className="fetched-page-text">{at >= 0 ? <>{full.slice(0, at)}<mark ref={found}>{passage}</mark>{full.slice(at + passage!.length)}</> : start === null || open ? full || '（没有正文）' : start}</div>
-    {start !== null && <button type="button" className="fetched-page-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起' : cut ? '看存下来的全部' : `看全文（共 ${body.length.toLocaleString()} 个字）`}</button>}
+    <div className="fetched-page-text">{at >= 0 ? <>{full.slice(0, at)}<mark ref={found}>{passage}</mark>{full.slice(at + passage.length)}</> : start === null || open ? full || '（没有正文）' : start}</div>
+    {start !== null && <button type="button" className="fetched-page-more" aria-expanded={open} onClick={() => { setLocated(null); setOpen(!open); }}>{open ? '收起' : cut ? '看存下来的全部' : `看全文（共 ${body.length.toLocaleString()} 个字）`}</button>}
+    {index >= 0 && target?.action && <button type="button" className="fetched-page-find" onClick={locate}>{target.action}</button>}
     <TechnicalDetails values={details} />
   </article>;
 }
@@ -164,7 +170,7 @@ export function savedToolResults(saved: string): ReactNode {
 }
 
 /** 和消息一起发过去的工具：每样的名字和那句说明。照这次发出去的请求画，不看画布；没带工具就没有这一格。 */
-function SentTools({ tools }: { tools: unknown }) {
+export function SentTools({ tools }: { tools: unknown }) {
   const list = Array.isArray(tools) ? tools.map(tool => object(object(tool).function)) : [];
   return list.length > 0 && <div className="detail-sent-tools"><span className="detail-role">工具定义</span><ul>{list.map((tool, index) => <li key={index}><strong>{text(tool.name)}</strong>{text(tool.description) && `：${text(tool.description)}`}</li>)}</ul></div>;
 }
@@ -205,7 +211,7 @@ export function ToolSummary({ value }: { value: unknown }) {
     return <dl key={index} className="detail-tool-summary">
       <dt>工具</dt><dd>{name}</dd>
       {'description' in fn && <><dt>用途</dt><dd>{text(fn.description) || '（还没写）'}</dd></>}
-      <dt>参数</dt><dd>url：{url.type === 'number' ? '数字' : '字符串'}，{required ? '必填' : '可以不填'}{text(url.description) ? `。${text(url.description)}` : ''}</dd>
+      <dt>参数</dt><dd>url：{url.type === 'number' ? '数字' : '字符串'}，{required ? '模型调用时必填' : '尚未要求模型填写'}{text(url.description) ? `。${text(url.description)}` : ''}</dd>
     </dl>;
   })}</>;
 }
