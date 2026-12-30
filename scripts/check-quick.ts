@@ -21,6 +21,7 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'apps/web/tests/demo-page.test.tsx': [1, 2, 3, 4, 5, 10],
   'apps/web/tests/demo-subagents-page.test.tsx': [9, 10],
   'tests/integration/level06.test.ts': [6],
+  'apps/web/tests/restart-level-page.test.tsx': [2, 8],
   'apps/web/tests/demo-coding-page.test.tsx': [9],
   'apps/web/tests/modules-by-hand-later.test.tsx': [7, 8, 9],
   'tests/integration/level11-demo.test.ts': [11],

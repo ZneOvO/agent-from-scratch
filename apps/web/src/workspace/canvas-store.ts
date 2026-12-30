@@ -1,8 +1,8 @@
 import { openDB } from 'idb';
 import { CANVAS_CURRENT_BUDGET, OutputBudgetMigrationSchema } from '@agent-learning/contracts';
-import type { JsonObject, Message, OutputBudgetMigration } from '@agent-learning/contracts';
+import type { JsonObject, Message, ModelBinding, OutputBudgetMigration } from '@agent-learning/contracts';
 import type { ConnectionSelection, ConnectionSelections } from '../credentials/connection-metadata';
-import { ConnectionHistorySchema, ConnectionSnapshotsSchema } from '../credentials/connection-metadata';
+import { ConnectionHistorySchema, ConnectionSnapshotsSchema, selectionFor } from '../credentials/connection-metadata';
 import type { SavedConnection } from './page-bridge';
 import { emptyCanvas, parseCanvasDocument } from '../editor/sharedcanvas';
 import type { CanvasDocument } from '../editor/sharedcanvas';
@@ -21,6 +21,10 @@ export interface CanvasLearningDraft extends CanvasDocument {
   tool: { description: string; parameterType: 'string' | 'number'; required: boolean; parameterDescription: string; confirmed: boolean };
   /** 从演示带方案过来时，被换下的那一份。换回来以后就没有了。 */
   beforeCarry?: Pick<CanvasLearningDraft, 'graph' | 'editorState' | 'budgetPolicy' | 'connectionSelections' | 'maxModelCalls' | 'teachingState'>;
+  /** 点过“重走这一关”，还没重新打开。打开时照第一次进来的样子整份换掉，这个记号跟着就没了。 */
+  startOver?: true;
+  /** 通关过，又从头走。走到再通关为止，引导不把以前的通关当成这一遍的。 */
+  rewalking?: true;
 }
 /** 轮到这次保存时，草稿已经变了，或者开始运行了：没写，也不用写，新的那份会自己存。不算“没存上”，不挡后面的运行和核对。 */
 class SupersededSave extends Error { constructor() { super('草稿或运行锁已变化，未保存旧配置。'); } }
@@ -39,6 +43,11 @@ export class CanvasWorkspaceStore {
     await this.queue; const db = await this.db;
     for (let edition = 1; edition < than; edition++) if (await db.getKey('drafts', draftKey(workspace, level, edition)) !== undefined) return true;
     return false;
+  }
+  /** 重走这一关：先做个记号，下次打开照第一次进来的样子开。没存过草稿的，本来就是。 */
+  async startOver(workspace: string, level: string): Promise<void> {
+    const draft = await this.load(workspace, level);
+    if (draft) await this.save(workspace, level, { ...draft, startOver: true });
   }
   save(workspace: string, level: string, value: CanvasLearningDraft, isCurrent: () => boolean = () => true, expected?: CanvasLearningDraft) {
     const snapshot = structuredClone({ ...value, ...parseCanvasDocument(value),
@@ -61,6 +70,19 @@ export class CanvasWorkspaceStore {
     return saved;
   }
   async flush() { for (;;) { const pending = this.queue; await pending; if (pending === this.queue) break; } if (this.failures.size) throw new Error('仍有草稿尚未保存，请重试失败的关卡。'); }
+}
+/**
+ * 重走这一关的草稿。start 是第一次进来时的样子，before 是现在这一份：只从它那里拿模型连接，那不是成绩。同一个 LLM Call 接着用现在连的那家。
+ * 用过哪几家也留着：下一关从这一关通过的方案开始时，要靠它认出当时用的是哪一份连接。
+ */
+export function restartedCanvasDraft(start: CanvasLearningDraft, before: CanvasLearningDraft, passed: boolean): CanvasLearningDraft {
+  const using = (bindingId: string) => before.graph.bindings.find((binding): binding is ModelBinding => binding.kind === 'model' && binding.bindingId === bindingId);
+  const bindings = start.graph.bindings.map(binding => binding.kind === 'model' ? using(binding.bindingId) ?? binding : binding);
+  const connectionSelections = { ...start.connectionSelections, ...Object.fromEntries(bindings.flatMap(binding => binding.kind === 'model' && using(binding.bindingId) ? [[binding.bindingId, selectionFor(binding, before)]] : [])) };
+  const { connection, connectionHistory, connectionHistoryByBinding, passedConnectionSelections, runConnectionSelections, seenCompletion } = before;
+  return { ...start, graph: { ...start.graph, bindings }, connectionSelections, connection, connectionHistory, seenCompletion,
+    ...(connectionHistoryByBinding ? { connectionHistoryByBinding } : {}), ...(passedConnectionSelections ? { passedConnectionSelections } : {}), ...(runConnectionSelections ? { runConnectionSelections } : {}),
+    ...(passed ? { rewalking: true as const } : {}) };
 }
 export function newCanvasLearningDraft(connection: SavedConnection, currentInput: string, inherited?: CanvasDocument, identity?: { workspaceId: string; levelId: string }): CanvasLearningDraft {
   // Import only document fields: a source draft's processed marker belongs to its own identity.

@@ -41,6 +41,9 @@ export class AnniversaryLedger {
 
   async read(workspace: string): Promise<AnniversaryLedgerValue> { return read(await (await this.db).get('ledger', shelf(workspace))); }
 
+  /** 练习和彩排的记录都清掉：重走第十一关。 */
+  async clear(workspace: string): Promise<void> { await (await this.db).delete('ledger', shelf(workspace)); }
+
   /** 记一次练习。同一次运行再记就盖掉上一条。 */
   async addPractice(workspace: string, record: PracticeRecord): Promise<AnniversaryLedgerValue> {
     const value = PracticeRecordSchema.parse(record);

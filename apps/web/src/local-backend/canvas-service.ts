@@ -43,6 +43,13 @@ export class CanvasService {
     const completedRounds = await this.options.store.teaching(levelId);
     return { completedRounds, totalRounds: set.teachingRounds, currentRound: Math.min(completedRounds + 1, set.teachingRounds), readyForCases: Boolean(this.options.everyLevelOpen) || !set.teachingFirst || completedRounds >= set.teachingRounds };
   }
+  /** 重走这一关。通关记录留着，所以这一关还是通关过的，后面的关也还开着。 */
+  async restartLevel(sessionId: string, workspaceId: string, levelId: string): Promise<CanvasTeachingProgress> {
+    this.owned(sessionId, workspaceId); if (!getCanvasTaskSet(levelId)) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);
+    if (this.active()) throw new CanvasFault('WORKSPACE_RUN_ACTIVE', '已经有一次运行在进行。请等它结束，或者先取消它。', 409);
+    await this.options.store.restart(levelId);
+    return this.teachingProgress(levelId);
+  }
   async levelState(sessionId: string, workspaceId: string, levelId: string) {
     this.owned(sessionId, workspaceId); const index = CANVAS_LEVEL_IDS.findIndex(id => id === levelId);
     if (index < 0) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);

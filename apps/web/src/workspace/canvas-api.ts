@@ -25,6 +25,8 @@ export const canvasApi = {
     return value;
   },
   progress: (workspace: string, level: string, method: string) => canvasRequest<CanvasProgress>(`/canvas/levels/${encodeURIComponent(level)}/progress?workspaceId=${workspace}&methodHash=${encodeURIComponent(method)}`),
+  /** 重走这一关：练习从头算，以前的运行不再当成最近一次。通关记录不动。 */
+  restart: (level: string) => canvasRequest<CanvasTeachingProgress>(`/canvas/levels/${encodeURIComponent(level)}/restart`, {}),
   lastPassed: (level: string) => canvasRequest<CanvasLastPassedResponse>(`/canvas/levels/${encodeURIComponent(level)}/last-passed`),
 };
 export type { CanvasAttemptScope, CanvasLatestAttemptRequest, CanvasEvidenceView } from '@agent-learning/contracts';

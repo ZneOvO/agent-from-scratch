@@ -34,7 +34,7 @@ import type { CanvasDocument, CanvasLocation, CanvasSpot, CanvasTransactionHandl
 import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
 import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
-import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
+import { CanvasWorkspaceStore, newCanvasLearningDraft, restartedCanvasDraft } from './canvas-store';
 import type { CanvasLearningDraft } from './canvas-store';
 import { budgetChecked, budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from './output-budget-migration';
 import { OutputBudgetNotice } from './OutputBudgetNotice';
@@ -256,11 +256,12 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       if (!loadedCatalog.available) throw new Error(loadedCatalog.lockedReason ?? '关卡未开放');
       const historical = await canvasApi.lastPassed(level); if (disposed) return;
       if (!disposed) setHistoricalCompletion(historical.completion ? workspace.origin : null);
-      const saved = await props.store.load(workspace.workspaceId, level); if (disposed) return;
+      const stored = await props.store.load(workspace.workspaceId, level); if (disposed) return;
+      // 点过“重走这一关”的，当作头一回进来：照样从上一关通过的方案开始，只留下模型连接。
+      const saved = stored?.startOver ? undefined : stored;
       const index = ids.indexOf(level), { choose, staff } = opening.current!;
       const previous = index > 0 && (!saved || choose) ? (await canvasApi.lastPassed(ids[index - 1]!)).completion : null; if (disposed) return;
       let value = choose ? choose({ workspaceId: workspace.workspaceId, levelId: level, saved, passed: previous !== null, staff }) : saved;
-      if (value && value !== saved) { await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       if (!value) {
         const binding = previous?.method.canonicalSolution.bindings.find(b => b.kind === 'model');
         const previousDraft = index > 0 ? await props.store.load(workspace.workspaceId, ids[index - 1]!) : undefined;
@@ -271,8 +272,9 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
         value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), carried, { workspaceId: workspace.workspaceId, levelId: level });
         if (previous && previousDraft) value.connectionSelections = Object.fromEntries(previous.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(previousDraft, previous.method.methodHash))]));
         value.tool = restoredTool(value, value.tool);
-        await props.store.save(workspace.workspaceId, level, value);
       }
+      if (stored?.startOver) value = restartedCanvasDraft(value, stored, historical.completion !== null);
+      if (value !== saved) await props.store.save(workspace.workspaceId, level, value);
       if (disposed) return;
       // 旧画布：只给数据的组件已经没有执行端口，接在上面的执行线和旧的起点标记去掉，其余的线保留。Tool Use 里已经没有的“单次工具请求上限”也拿掉。
       // 以前随便合的组也丢掉，里面几张卡照样在画布上。
@@ -450,6 +452,8 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       if (source && !ref.current!.passedConnectionSelections?.[hash] && result.completion.completedAt === result.judgment.evaluatedAt) {
         if (!await persist({ ...ref.current!, passedConnectionSelections: { ...ref.current!.passedConnectionSelections, [hash]: source } }) || !stillCurrent()) return;
       }
+      // 重走的这一遍也走到通关了。
+      if (ref.current!.rewalking) { const { rewalking: _again, ...rest } = ref.current!; if (!await persist(rest) || !stillCurrent()) return; }
     }
     if (result.judgment.firstCompletion && !ref.current!.seenCompletion && !await persist({ ...ref.current!, seenCompletion: true })) return;
     await props.store.flush();
@@ -779,7 +783,7 @@ function WorkbenchView(p: ViewProps) {
     level, missed: greeting.missed, graph: p.draft.graph, groups: p.draft.editorState.groups ?? [], teachingState: p.draft.teachingState, history: p.draft.history.length, letter: p.draft.currentInput, tool: p.draft.tool.confirmed, connected, service, authorization,
     inspected: inspectedNode && !p.inspection?.old ? inspectedNode.kind : null,
     record, maxModelCalls: p.draft.maxModelCalls,
-    completedRounds: p.catalog.teaching.completedRounds, cleared: p.historicalCompletion !== null, running, run: outputRun, current: resultIsCurrent,
+    completedRounds: p.catalog.teaching.completedRounds, cleared: p.historicalCompletion !== null && !p.draft.rewalking, running, run: outputRun, current: resultIsCurrent,
     unchecked: p.uncheckedRun !== '' && p.uncheckedRun === outputRun?.runId, explain: d => diagnosticText(d, p.draft), save: saveGuide,
     broken: brokenNodeId ? nodeName(p.draft, brokenNodeId) : '',
   });

@@ -1,0 +1,13 @@
+/* 顶栏上的“重走这一关”和它的弹窗。 */
+.workbench-bar > .restart-level { order:6; flex:none; border-color:transparent; background:transparent; font-weight:400; }
+.workbench-bar > .restart-level:hover:enabled { background:var(--accent-wash); color:var(--accent-ink); }
+.restart-dialog.center-dialog { width:min(480px,calc(100vw - 32px)); }
+.restart-dialog .center-dialog-body { display:grid; gap:16px; }
+.restart-dialog p { margin:0; }
+.restart-dialog h3 { margin:0 0 6px; font-size:13px; font-weight:600; }
+.restart-dialog [data-kind=lost] h3 { color:var(--danger-ink); }
+.restart-dialog [data-kind=kept] h3 { color:var(--success-ink); }
+.restart-dialog ul { display:grid; gap:4px; margin:0; padding-left:20px; color:var(--ink-2); }
+.restart-dialog [role=alert] { color:var(--danger-ink); }
+/* 窄一点只留图标，名字读屏还念得到，鼠标停上去也有说明。 */
+@media (max-width:1280px) { .workbench-bar > .restart-level { width:32px; padding:0; justify-content:center; gap:0; font-size:0; } }

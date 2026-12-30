@@ -37,8 +37,11 @@ interface RunRow {
   snapshot: CanvasSnapshot; payload: CanvasPayload | null; receipt: RunReceipt | null; error: string | null;
   createdAt: string; seq: number;
 }
-/** edition：在这一关第几版的画布上做的，没写就是第 1 版。对不上现在的版本，等于没练过。 */
-interface TeachingRow { levelId: string; completedRounds: number; edition?: number }
+/**
+ * edition：在这一关第几版的画布上做的，没写就是第 1 版。对不上现在的版本，等于没练过。
+ * after：点过“重走这一关”。序号到它为止的运行都是上一遍的：留着给通关记录作证，不再算“最近一次”。
+ */
+interface TeachingRow { levelId: string; completedRounds: number; edition?: number; after?: number }
 const roundsOf = (levelId: string, row: TeachingRow | undefined): number => row && (row.edition ?? 1) === canvasLevelEdition(levelId) ? row.completedRounds : 0;
 interface CanvasDB extends DBSchema {
   metadata: { key: string; value: { key: string; value: unknown } };
@@ -176,30 +179,38 @@ export class CanvasStore {
       return row ? this.rowRun(row) : undefined;
     });
   }
-  private async newest(matches: (row: RunRow) => boolean): Promise<CanvasStoredRun | undefined> {
-    const tx = this.db.transaction('runs');
+  private async newest(levelId: string, matches: (row: RunRow) => boolean): Promise<CanvasStoredRun | undefined> {
+    const after = (await this.db.get('teaching', levelId))?.after ?? 0, tx = this.db.transaction('runs');
     for (let cursor = await tx.store.index('order').openCursor(null, 'prev'); cursor; cursor = await cursor.continue()) {
-      if (matches(cursor.value)) return this.rowRun(cursor.value);
+      if (cursor.value.snapshot.levelId === levelId && cursor.value.seq > after && matches(cursor.value)) return this.rowRun(cursor.value);
     }
     return undefined;
   }
   /** 最近一次尝试就是最近一次，失败的也算。启动前就失败的预留行没有运行号，不算尝试。 */
   latestAttempt(levelId: string, scope: CanvasAttemptScope) {
-    return this.serial(() => this.newest(row => {
+    return this.serial(() => this.newest(levelId, row => {
       const target = row.snapshot.target;
-      if (row.runId === null || row.snapshot.levelId !== levelId || target.kind !== scope.kind) return false;
+      if (row.runId === null || target.kind !== scope.kind) return false;
       return target.kind === 'teaching' ? scope.kind === 'teaching' && target.round === scope.round : scope.kind === 'case' && target.taskSetVersion === scope.taskSetVersion && target.caseId === scope.caseId;
     }));
   }
   latest(levelId: string, methodHash: string, inputIdentity: unknown, target: CanvasSnapshot['target']) {
     const identity = stableJson(inputIdentity);
-    return this.serial(() => this.newest(row => {
+    return this.serial(() => this.newest(levelId, row => {
       const s = row.snapshot;
-      return s.levelId === levelId && s.method.methodHash === methodHash && stableJson(s.inputIdentity) === identity && s.target.kind === target.kind && (target.kind !== 'teaching' || s.target.kind === 'teaching' && s.target.round === target.round);
+      return s.method.methodHash === methodHash && stableJson(s.inputIdentity) === identity && s.target.kind === target.kind && (target.kind !== 'teaching' || s.target.kind === 'teaching' && s.target.round === target.round);
     }));
   }
   judgment(runId: string) { return this.serial(async () => await this.db.get('judgments', runId) ?? null); }
   teaching(levelId: string) { return this.serial(async () => roundsOf(levelId, await this.db.get('teaching', levelId))); }
+  /** 重走这一关：练习从第一轮算起，以前的运行不再当成最近一次。通关记录和给它作证的运行都不动。 */
+  restart(levelId: string) {
+    return this.serial(async () => {
+      const tx = this.db.transaction(RECORD_STORES, 'readwrite');
+      await tx.objectStore('teaching').put({ levelId, completedRounds: 0, edition: canvasLevelEdition(levelId), after: await tx.objectStore('runs').count() });
+      await tx.done;
+    });
+  }
   accepted(levelId: string, methodHash: string, version: string) {
     return this.serial(() => this.readAccepted(this.db.transaction(RECORD_STORES), levelId, methodHash, version));
   }
@@ -249,7 +260,8 @@ export class CanvasStore {
           const key: [string, string, string, string] = [s.levelId, s.method.methodHash, version, input.accepted.case.caseId];
           if (!await tx.objectStore('accepted').get(key)) await tx.objectStore('accepted').add({ key, body: input.accepted });
         }
-        if (input.teachingRound !== null && input.teachingRound === roundsOf(s.levelId, await tx.objectStore('teaching').get(s.levelId)) + 1) await tx.objectStore('teaching').put({ levelId: s.levelId, completedRounds: input.teachingRound, edition: canvasLevelEdition(s.levelId) });
+        const taught = await tx.objectStore('teaching').get(s.levelId);
+        if (input.teachingRound !== null && input.teachingRound === roundsOf(s.levelId, taught) + 1) await tx.objectStore('teaching').put({ ...taught, levelId: s.levelId, completedRounds: input.teachingRound, edition: canvasLevelEdition(s.levelId) });
         const accepted = await this.readAccepted(tx, s.levelId, s.method.methodHash, version);
         const complete = input.accepted !== null && accepted.length === input.requiredCaseIds.length && input.requiredCaseIds.every(id => accepted.some(item => item.case.caseId === id));
         if (complete && input.accepted) {
