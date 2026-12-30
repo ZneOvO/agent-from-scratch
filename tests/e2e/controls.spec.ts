@@ -31,6 +31,30 @@ test('换人保留在岗标记，取消后还原，键盘能保存新名字', as
   }
 });
 
+test('画布按连线类型筛选时只淡化另一类，执行端口一直在', async ({ page }) => {
+  await page.goto('/?demo=build-loop');
+  const toolbar = page.getByRole('toolbar', { name: '画布工具' });
+  const port = page.locator('[aria-label$=" 输入 enter"]');
+  const wire = (kind: string) => page.locator(`.react-flow__edge[aria-label^="${kind}"] .react-flow__edge-path`).first();
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByLabel('视图选项')).toHaveCount(0);
+  await expect(port.first()).toBeVisible();
+  const count = await port.count();
+  for (const filter of ['数据', '执行', '全部']) {
+    await toolbar.getByRole('button', { name: filter, exact: true }).click();
+    await expect(port).toHaveCount(count);
+    await expect(port.first()).toBeVisible();
+    await expect(wire('控制')).toHaveCSS('opacity', filter === '数据' ? '0.22' : '1');
+    await expect(wire('数据')).toHaveCSS('opacity', filter === '执行' ? '0.22' : '1');
+    if (filter === '数据') {
+      const socket = page.locator('.canvas-port.control-port').filter({ has: port }).first();
+      await expect(socket).toHaveCSS('opacity', '0.4');
+      await port.first().hover();
+      await expect(socket).toHaveCSS('opacity', '1');
+    }
+  }
+});
+
 test('新建会话的键盘焦点、退出和两种减少动态效果设置', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?demo=session-control');

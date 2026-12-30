@@ -373,9 +373,7 @@ function CanvasInner(given: TeachingCanvasProps) {
   const aim = useRef<WireAim | null>(null);
   const [pulling, setPulling] = useState<{ id: number; moving: SelectedPort['direction']; control: boolean } | null>(null);
   const [inspect, setInspect] = useState<string | null>(null), [layer, setLayer] = useState<Layer>('all');
-  const [controlsWanted, setControlsWanted] = useState(true), [dropReady, setDropReady] = useState(false);
-  const compactKey = `agent-learning-canvas-compact:${props.level}`;
-  const [compact, setCompact] = useState(() => { try { return localStorage.getItem(compactKey) !== 'false'; } catch { return true; } });
+  const [dropReady, setDropReady] = useState(false);
   const [shelfCollapsed, setShelfCollapsed] = useState(false);
   // 要闪的组件先让组件箱打开、滚到看得见的地方。
   const flashing = props.flashKinds?.join(' ') ?? '';
@@ -390,12 +388,11 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (props.sidePanelOpen) { if (window.innerWidth < NARROW_WINDOW) setShelfCollapsed(collapsed => { steppedAside.current = !collapsed; return true; }); }
     else if (steppedAside.current) { steppedAside.current = false; setShelfCollapsed(false); }
   }, [props.sidePanelOpen]);
-  useEffect(() => { try { localStorage.setItem(compactKey, String(compact)); } catch { /* View preferences cannot mutate documents. */ } }, [compactKey, compact]);
   useEffect(() => () => { wireGesture.current?.abort(); curveGesture.current?.abort(); nodeGesture.current?.controller.abort(); shelfGesture.current?.abort(); if (panFrame.current !== null) cancelAnimationFrame(panFrame.current); }, []);
   const portLevel = props.portLevel ?? props.level;
-  // 执行端口到第三关结尾才讲：没讲到时连“显示执行端口”的勾选框都不出现。已经接了线的照样看得到。
-  const controlsTaught = portLevel >= CONTROLS_TAUGHT, showControls = controlsTaught && controlsWanted;
-  const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, showControls, viewport.zoom, portLevel), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, showControls, viewport.zoom, portLevel]);
+  // 讲过执行线后，方形端口始终显示。已接的线在此前也会保留端口。
+  const controlsTaught = portLevel >= CONTROLS_TAUGHT;
+  const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, controlsTaught, viewport.zoom, portLevel), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, controlsTaught, viewport.zoom, portLevel]);
   /** 这一层画成什么样：外面是模块卡和别的卡，里面是那几张和输入块、输出块。没有模块时就是方案本身。路线、碰撞、视野都照画出来的这张图算。 */
   const draw = (graph: CanvasGraph, editor: CanvasDocument['editorState'], nodes: typeof projection, zoom: number, at: { readonly module: ModuleKind | null; readonly held?: Room['blocks'] }): ModuleScene => moduleScene(graph, editor, nodes, { inside: at.module, level: portLevel, round: props.round ?? Infinity, zoom, held: at.held ?? null });
   const scene = useMemo(() => draw(props.graph, props.editorState, projection, viewport.zoom, { module: inside, held: here.blocks }), [projection, props.graph, props.editorState.groups, props.editorState.positions, props.editorState.edgeCurves, props.editorState.displayNames, viewport.zoom, inside, here.blocks, portLevel, props.round]);
@@ -633,7 +630,6 @@ function CanvasInner(given: TeachingCanvasProps) {
     // 没有口可走的线：在模块上的那一头能改接到模块的口上，外面那一头不动。
     if (isStrayPort((moving === 'input' ? edge.from : edge.to).port)) { selectWire(id); setNotice('这根线接在模块里面的组件上，模块没有口给它走。按 Delete 删掉，再从模块的口接。', true); return; }
     if (edge.kind === 'data' && fixedRef.current.has(portKey(edge.to))) { refuse(edge.to); return; }
-    if (edge.kind === 'control') setControlsWanted(true);
     const draft: ConnectionDraft = { fixed: moving === 'input' ? { ...edge.from, direction: 'output' } : { ...edge.to, direction: 'input' }, moving, replacing: id };
     if (event) startWire(event, draft); else { clearWire(); setPending(draft); setNotice(`请选新的${moving === 'input' ? '输入端口' : '输出端口'}；按 Esc 取消。`); }
   };
@@ -667,7 +663,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     aimed.current?.removeAttribute('data-aimed'); next?.setAttribute('data-aimed', 'true'); aimed.current = next;
     surface.current?.toggleAttribute('data-aiming', Boolean(next));
   };
-  const sizeFor = (component: TeachingComponent, zoom = viewport.zoom) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, zoom, component.kind);
+  const sizeFor = (component: TeachingComponent, zoom = viewport.zoom) => nodeGeometry(component.ports.filter(p => (controlsTaught || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, zoom, component.kind);
   /** 关卡说好了放哪。那里已经有东西就不硬放；说了 makeRoom 的，让右边的先挪开。moved 是跟着挪的组件。 */
   interface Spot { point: CanvasPoint; moved: CanvasDocument['editorState']['positions']; shift: number }
   /** 这张卡在现在这一层画成哪一块：收在模块里的，外面看是模块卡。这一层看不到的是 undefined。 */
@@ -743,7 +739,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     return view;
   };
   /** 缩到这么大的时候，这份摆法画出来是什么样。 */
-  const sceneOf = ({ graph, editorState: editor }: Pick<CanvasDocument, 'graph' | 'editorState'>, zoom: number): ModuleScene => { const rescale = Boolean(session) || hasModules({ editorState: editor }); return draw(graph, editor, rescale ? projectNodes(graph, editor.displayNames, showControls, zoom, portLevel) : projection, rescale ? zoom : viewport.zoom, { module: room.current.module }); };
+  const sceneOf = ({ graph, editorState: editor }: Pick<CanvasDocument, 'graph' | 'editorState'>, zoom: number): ModuleScene => { const rescale = Boolean(session) || hasModules({ editorState: editor }); return draw(graph, editor, rescale ? projectNodes(graph, editor.displayNames, controlsTaught, zoom, portLevel) : projection, rescale ? zoom : viewport.zoom, { module: room.current.module }); };
   const sceneAt = (positions: CanvasDocument['editorState']['positions'], zoom: number) => sceneOf({ graph: value.current.graph, editorState: { ...value.current.editorState, positions } }, zoom);
   const boxesOf = (scene: ModuleScene) => sceneBoxes(routesOf(scene)), cardsOf = ({ graph, positions, projection }: ModuleScene) => canvasBounds(graph, positions, projection);
   /** 这几块照这个视野是不是都露着：左右、左上角那一行底下、工具条上面，一点都没盖住。 */
@@ -1019,12 +1015,12 @@ function CanvasInner(given: TeachingCanvasProps) {
     // 只有挡住运行的问题才标在组件上，提醒不标（experience-interview.md 第四节第 9 条）。运行时在它身上出的错，把它标成“执行失败”（第 14 条）。
     const issues = (props.diagnostics ?? []).filter(d => d.nodeId === n.id && d.severity === 'error');
     const state = issues.some(d => d.source !== 'configuration' && d.source !== 'solution') ? 'failed' : ranAs(n.id);
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id) && !halfWired.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: hintsAt(n.id), spot: spots.get(n.id)?.label, move: moves.get(n.id), ...(n.kind === 'round.context' ? { count: roundCount, updating: roundUpdating } : {}) };
+    const data = { geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id) && !halfWired.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: hintsAt(n.id), spot: spots.get(n.id)?.label, move: moves.get(n.id), ...(n.kind === 'round.context' ? { count: roundCount, updating: roundUpdating } : {}) };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
     return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', (spots.has(n.id) || moves.get(n.id)?.asked) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, hint, props.kindNotes, roles, halfWired, scene, spots, moves, roundPartners, roundUpdating, roundCount]);
+  })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, projection, layer, props.inspectedNodeId, landed.node, hint, props.kindNotes, roles, halfWired, scene, spots, moves, roundPartners, roundUpdating, roundCount]);
   /** 轮到的组件收在这个模块里：模块卡替它亮。 */
   const actingIn = (card: ModuleCard) => card.nodeIds.find(id => acts.has(id) && ['running', 'receiving'].includes(runtime?.nodes[id]?.state ?? ''));
   /** 引导要看、要接的在这个模块里面：把模块圈出来，让他自己双击进去。整个模块多选上了、叫他放掉的，话照写在模块卡上。 */
@@ -1057,7 +1053,7 @@ function CanvasInner(given: TeachingCanvasProps) {
   /** 里面排整齐，左上角还在原来的地方，外面的模块卡就不动。 */
   const tidyInside = (doc: CanvasDocument, module: ModuleKind, zoom: number): CanvasDocument => {
     const { graph, editorState } = doc, ids = keptModule(editorState.groups!, module)!.nodeIds, origin = moduleOrigin(doc, module) ?? { x: 0, y: 0 };
-    const positions = arrangeInside({ ...graph, nodes: graph.nodes.filter(node => ids.includes(node.id)), edges: graph.edges.filter(edge => ids.includes(edge.from.nodeId) && ids.includes(edge.to.nodeId)) }, projectNodes(graph, editorState.displayNames, showControls, zoom, portLevel), surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / SESSION_ZOOM - BLOCK_COLUMNS : Infinity);
+    const positions = arrangeInside({ ...graph, nodes: graph.nodes.filter(node => ids.includes(node.id)), edges: graph.edges.filter(edge => ids.includes(edge.from.nodeId) && ids.includes(edge.to.nodeId)) }, projectNodes(graph, editorState.displayNames, controlsTaught, zoom, portLevel), surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / SESSION_ZOOM - BLOCK_COLUMNS : Infinity);
     return { ...doc, editorState: { ...editorState, positions: { ...editorState.positions, ...Object.fromEntries(Object.entries(positions).map(([id, point]) => [id, { x: point.x + origin.x, y: point.y + origin.y }])) } } };
   };
   const viewOf = (doc: CanvasDocument) => fitAt(zoom => boxesOf(sceneOf(doc, zoom)), 1);
@@ -1150,9 +1146,9 @@ function CanvasInner(given: TeachingCanvasProps) {
   // 画布大小没变，方块也会变高：执行线的口露出来，组件多一行。这时再看一次放不放得下，露不全就缩小（experience-interview.md 第十一节第 6 条）。
   // 高度都照同一个缩放量，缩小画布时方块变高的那一点不算。正在看教学就等看完再动。
   const steadyHeights = useMemo(() => {
-    const nodes = projectNodes(props.graph, props.editorState.displayNames, showControls, 1, portLevel);
+    const nodes = projectNodes(props.graph, props.editorState.displayNames, controlsTaught, 1, portLevel);
     return new Map([...draw(props.graph, props.editorState, nodes, 1, { module: inside }).projection].map(([id, { height }]) => [id, height]));
-  }, [props.graph.nodes, props.graph.edges, props.editorState.displayNames, props.editorState.groups, showControls, portLevel, inside, props.round]);
+  }, [props.graph.nodes, props.graph.edges, props.editorState.displayNames, props.editorState.groups, controlsTaught, portLevel, inside, props.round]);
   const lastHeights = useRef(steadyHeights), grown = useRef(false);
   // 引导这一步要接的组件，画布上是哪几块。要先进模块的，算那张模块卡。
   const wiring = [...hint.outputs, ...hint.inputs, ...(cutEdge ? [cutEdge.from, cutEdge.to] : [])].map(end => end.nodeId).concat(hint.enter ? [moduleCardId(hint.enter)] : []);
@@ -1160,7 +1156,7 @@ function CanvasInner(given: TeachingCanvasProps) {
    * 缩得很小的时候端口的行距会变大，高度照 view 的缩放量。 */
   const clearToolbar = (view: CanvasViewport) => {
     if (!wiring.length) return view;
-    const shapes = projectNodes(props.graph, props.editorState.displayNames, showControls, view.zoom, portLevel), floor = surfaceSize.height - FIT_INSET.bottom;
+    const shapes = projectNodes(props.graph, props.editorState.displayNames, controlsTaught, view.zoom, portLevel), floor = surfaceSize.height - FIT_INSET.bottom;
     const blocks = routes.bounds.filter(block => wiring.includes(block.id)).map(block => ({ ...block, height: shapes.get(block.id)?.height ?? block.height }));
     const top = (block: Box) => block.y * view.zoom + view.y, bottom = (block: Box) => top(block) + block.height * view.zoom;
     const covered = blocks.filter(block => bottom(block) > floor + 1);
@@ -1264,7 +1260,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (view.zoom < viewport.zoom && view.zoom < 0.8) {
       // Below reading size the sockets need wider rows. Fit against their largest
       // possible envelope, so a second fit cannot expose a previously clipped wire.
-      const expanded = projectNodes(props.graph, props.editorState.displayNames, showControls, CANVAS_ZOOM.min, portLevel);
+      const expanded = projectNodes(props.graph, props.editorState.displayNames, controlsTaught, CANVAS_ZOOM.min, portLevel);
       view = fit(routesOf(draw(props.graph, props.editorState, expanded, CANVAS_ZOOM.min, { module: inside, held: here.blocks })), view.zoom);
     }
     markView(false); layout({ viewport: view }, 'fit');
@@ -1279,7 +1275,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     void flow.setViewport(view);
   };
   const stepZoom = (direction: 1 | -1) => { const next = nextZoom(viewport.zoom, direction); if (next !== undefined) zoomTo(next); };
-  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className={`teaching-canvas${compact ? ' canvas-compact' : ''}`} data-shelf={viewOnly ? 'none' : shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
+  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className="teaching-canvas" data-shelf={viewOnly ? 'none' : shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
     if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); return; }
     const target = event.target as Element;
     if (target.matches(TYPING)) return;
@@ -1298,7 +1294,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (event.key === 'Delete' && !locked && (!target.closest('button:not(.canvas-cut-tag)') || target === deleteAction.current)) { event.preventDefault(); remove(); }
   }}>
     <div className="canvas-toolbar" role="toolbar" aria-label="画布工具">
-      <div className="canvas-layers" aria-label="连线视图">{(['all', 'data', 'control'] as const).map(view => <button key={view} aria-pressed={layer === view} onClick={() => { setLayer(view); if (view === 'control') setControlsWanted(true); }}>{view === 'all' ? '全部' : view === 'data' ? '数据' : '执行'}</button>)}</div>
+      <div className="canvas-layers" aria-label="连线视图">{(['all', 'data', 'control'] as const).map(view => <button key={view} aria-pressed={layer === view} onClick={() => setLayer(view)}>{view === 'all' ? '全部' : view === 'data' ? '数据' : '执行'}</button>)}</div>
       <span className="canvas-toolbar-divider" />
       {!viewOnly && <><button className="icon-button" aria-label="撤销" title="撤销（Ctrl+Z）" disabled={locked || !history.current.canUndo} onClick={() => travel('undo')}><Icon name="undo" /></button>
       <button className="icon-button" aria-label="重做" title="重做（Ctrl+Y 或 Ctrl+Shift+Z）" disabled={locked || !history.current.canRedo} onClick={() => travel('redo')}><Icon name="redo" /></button>
@@ -1318,11 +1314,6 @@ function CanvasInner(given: TeachingCanvasProps) {
       <button className="icon-button" aria-label="放大画布" title="放大" disabled={viewport.zoom >= CANVAS_ZOOM.max - 0.001} onClick={() => stepZoom(1)}><Icon name="plus" size={14} /></button>
       <span className="canvas-toolbar-divider" />
       <button className="icon-button" aria-label="配置详情" title="配置详情（双击组件也可打开）" disabled={!props.editorState.selectedNodeIds.length} onClick={() => inspectNode(props.editorState.selectedNodeIds[0]!)}><Icon name="sliders" /></button>
-      <details className="canvas-view-menu" onBlur={event => { const next = event.relatedTarget; if (next instanceof Element && !event.currentTarget.contains(next)) event.currentTarget.open = false; }}>
-        <summary aria-label="视图选项" title="视图选项"><Icon name="eye" /></summary>
-        <div>{controlsTaught && <label><input type="checkbox" checked={showControls} onChange={e => setControlsWanted(e.target.checked)} />显示执行端口</label>}
-        <label><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />紧凑端口</label></div>
-      </details>
       {/* Only a restriction is worth the room; "可编辑" stays for assistive technology. */}
       {!viewOnly && <span className="canvas-edit-state" data-state={suspended ? 'suspended' : locked ? 'locked' : 'editable'} title={locked && !suspended ? '运行时不能改连线和设置，但可以挪动组件' : undefined}>{(suspended || locked) && <Icon name="lock" size={13} />}{suspended ? '正在看教学' : locked ? <>运行中，暂时不能改线<span className="canvas-edit-more"> · 可以挪动组件</span></> : '可编辑'}</span>}
       {props.toolbarEnd && <><span className="canvas-toolbar-divider" />{props.toolbarEnd}</>}
@@ -1429,12 +1420,12 @@ function CanvasInner(given: TeachingCanvasProps) {
       </aside>}
     </div>
 
-    {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={showControls} level={portLevel} compact={compact} withinCanvas={dropReady} />, globalThis.document.body)}
+    {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={controlsTaught} level={portLevel} withinCanvas={dropReady} />, globalThis.document.body)}
   </section></InteractionContext.Provider>;
 }
 
 /** Shares the exact body and socket classes with the mounted node, without registering Handles or graph state. */
-function ComponentDragPreview({ component, point, zoom, controlsVisible, level, compact, withinCanvas }: { component: TeachingComponent; point: CanvasPoint; zoom: number; controlsVisible: boolean; level: number; compact: boolean; withinCanvas: boolean }) {
+function ComponentDragPreview({ component, point, zoom, controlsVisible, level, withinCanvas }: { component: TeachingComponent; point: CanvasPoint; zoom: number; controlsVisible: boolean; level: number; withinCanvas: boolean }) {
   const geometry = nodeGeometry(component.ports.filter(p => controlsVisible || p.type !== 'control'), component.title, zoom, component.kind), appearance = componentAppearance(component.kind);
   const left = point.x - geometry.width * zoom / 2, top = point.y - geometry.bodyHeight * zoom / 2;
   // Off-canvas only: include protruding sockets in the first paint, with no measure/effect jump.
@@ -1444,7 +1435,7 @@ function ComponentDragPreview({ component, point, zoom, controlsVisible, level, 
     left: `clamp(${socketMargin}px, ${left}px, calc(100vw - ${geometry.width * zoom + socketMargin}px))`,
     top: `clamp(${margin}px, ${top}px, calc(100vh - ${geometry.height * zoom + margin}px))`,
   };
-  return <div className={`canvas-node canvas-component-preview tone-${appearance.tone} ${isDataOnlyKind(component.kind) ? 'role-data' : 'role-act'}${compact ? ' canvas-compact' : ''}`} data-preview-kind={component.kind} aria-hidden="true" style={{ ...position, width: geometry.width, height: geometry.height, transform: `scale(${zoom})`, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
+  return <div className={`canvas-node canvas-component-preview tone-${appearance.tone} ${isDataOnlyKind(component.kind) ? 'role-data' : 'role-act'}`} data-preview-kind={component.kind} aria-hidden="true" style={{ ...position, width: geometry.width, height: geometry.height, transform: `scale(${zoom})`, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
     <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={component.kind} geometry={geometry} /></header>
     {geometry.ports.filter(p => (controlsVisible || p.type !== 'control') && portTaught(component.kind, p, level)).map(p => <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }}><span className="react-flow__handle" /><span className="canvas-port-label" style={{ minHeight: portTargetSize(zoom) }}>{portName(component.kind, p.name)}</span></div>)}
   </div>;

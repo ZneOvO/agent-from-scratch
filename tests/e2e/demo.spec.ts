@@ -139,7 +139,7 @@ test('第三关演示：从第二关搭好的六样开始，备消息的四样�
   await expect(found.getByRole('heading', { name: '寄信须知' })).toBeVisible(); await expect(found).toContainText('一封平信最重 20 克'); await expect(found).not.toContainText('寄错了怎么办'); await expect(found).not.toContainText('requestedUrl');
   await found.getByRole('button', { name: /^看全文/ }).click(); await expect(found).toContainText('寄错了怎么办'); await help('看看取回了什么'); await read(page, '取回来的原文');
   await done('任务 3', '下一个任务：先后由您定');
-  // 两根执行线：先弹那张讲两种线的卡，关掉才露出执行端口和“显示执行端口”，再一根一步接上。
+  // 两根执行线：先弹那张讲两种线的卡，关掉才露出执行端口，再一根一步接上。
   const card = page.locator('dialog.concept-card[open]'), enter = page.locator('[aria-label$=" 输入 enter"]'); await expect(card).toContainText('数据线和执行线'); await expect(enter).toHaveCount(0); await button(page, '知道了').click(); await expect(enter.first()).toBeVisible();
   await help('接执行线：LLM Call 做完，轮到 Tool Use'); await help('再接一根：Tool Use 做完，轮到实际输出'); await expect(page.locator('.react-flow__edge[aria-label^="控制"]')).toHaveCount(2);
   await help('点“运行”'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');

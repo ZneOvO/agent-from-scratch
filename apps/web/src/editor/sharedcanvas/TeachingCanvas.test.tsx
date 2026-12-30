@@ -121,7 +121,6 @@ it('controlled keyboard ports reject messages/text mismatch, accept same-type co
   // Level one has not taught the message-list port yet, so it is not offered there.
   const first = render(component(false, 1)); expect(first.queryByLabelText('b 输入 messages')).toBeNull(); expect(first.getByLabelText('b 输入 text')).toBeTruthy(); first.unmount();
   const view = render(component());
-  fireEvent.click(view.getByLabelText('紧凑端口'));
   fireEvent.click(view.getByLabelText('a 输出 text'));
   fireEvent.click(view.getByLabelText('b 输入 messages'));
   expect(value.graph.edges).toHaveLength(0); expect(view.getByRole('status').textContent).toContain('类型不一样');
@@ -132,15 +131,22 @@ it('controlled keyboard ports reject messages/text mismatch, accept same-type co
   fireEvent.click(view.getByLabelText('b 输入 text'));
   expect(onChange.mock.calls.slice(count).every(call => !call[1].semantic)).toBe(true); expect(value.graph.edges).toHaveLength(1);
 });
-it('restores compact display per level without changing graph, layout or method', () => {
-  const document = emptyCanvas(), onChange = vi.fn();
-  const view = render(<TeachingCanvas {...document} documentKey="workspace:level:1" level={4} onChange={onChange} />);
-  fireEvent.click(view.getByLabelText('紧凑端口')); expect(onChange).not.toHaveBeenCalled();
-  view.unmount();
-  const reopened = render(<TeachingCanvas {...document} documentKey="workspace:level:2" level={4} onChange={onChange} />);
-  expect((reopened.getByLabelText('紧凑端口') as HTMLInputElement).checked).toBe(false);
-  reopened.rerender(<TeachingCanvas {...document} documentKey="workspace:other:1" level={3} onChange={onChange} />);
-  expect((reopened.getByLabelText('紧凑端口') as HTMLInputElement).checked).toBe(true); expect(onChange).not.toHaveBeenCalled();
+it('底部只保留连线筛选，旧的端口偏好不再影响画布，也不会写回存档', () => {
+  const value = emptyCanvas(), onChange = vi.fn(), key = 'agent-learning-canvas-compact:4';
+  localStorage.setItem(key, 'false');
+  try {
+    const view = render(<TeachingCanvas {...value} documentKey="ports" level={4} onChange={onChange} />);
+    expect(view.queryByLabelText('视图选项')).toBeNull();
+    expect(view.queryByLabelText('紧凑端口')).toBeNull();
+    expect(view.queryByLabelText('显示执行端口')).toBeNull();
+    for (const name of ['数据', '执行', '全部']) {
+      const filter = view.getByRole('button', { name });
+      fireEvent.click(filter);
+      expect(filter.getAttribute('aria-pressed')).toBe('true');
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBe('false');
+  } finally { localStorage.removeItem(key); }
 });
 it('changing document key clears undo history rather than restoring a different method snapshot', () => {
   let value = emptyCanvas(); const view = render(<TeachingCanvas {...value} documentKey="one" level={1} onChange={next => { value = next; }} />);
@@ -273,7 +279,7 @@ it('“消息列表”晚点出现：先照第一关的样子，出现时卡片�
   // 已经接上线的，不会因为翻回前面而藏起来。
   value.graph = { ...value.graph, edges: [...value.graph.edges.filter(edge => edge.to.nodeId !== call), { id: 'stack', kind: 'data', from: { nodeId: value.graph.nodes[0]!.id, port: 'text' }, to: { nodeId: call, port: 'messages' } }] }; view.rerender(ui(1)); expect(port()).toBeTruthy();
 });
-it('执行端口讲到才露面：没讲到时端口、“显示执行端口”勾选框和“方的端口”那句都没有，点“执行”也不露；讲到了都出来，还能自己收起；第三关也是讲到才有', () => {
+it('执行端口讲到才露面，讲过后一直可见，切换连线视图也不会收起端口', () => {
   const value: CanvasDocument = demoDraft('canvas', 'build-loop'), node = value.graph.nodes.find(item => item.kind === 'llm.call')!.id;
   // 执行线先拿掉：接着线的端口怎样都看得见。
   value.graph = { ...value.graph, edges: value.graph.edges.filter(edge => edge.kind !== 'control') };
@@ -283,9 +289,14 @@ it('执行端口讲到才露面：没讲到时端口、“显示执行端口”�
   hidden(); fireEvent.click(view.getByRole('button', { name: '执行' })); hidden(); fireEvent.click(view.getByRole('button', { name: '全部' }));
   // 第三关讲到执行线、“原始响应”还没讲的那一档：执行端口都在，“原始响应”没有。
   view.rerender(ui(CONTROLS_TAUGHT)); expect(port()).toBeTruthy(); expect(view.queryByLabelText(`${node} 输出 response`)).toBeNull();
-  view.rerender(ui(4)); expect(port()).toBeTruthy(); expect((box() as HTMLInputElement).checked).toBe(true); expect(tip()).toContain('方的端口接执行线');
-  fireEvent.click(box()!); expect(port()).toBeNull(); expect(box()).toBeTruthy(); fireEvent.click(box()!); expect(port()).toBeTruthy();
-  view.rerender(ui()); expect(port()).toBeTruthy(); view.rerender(ui(undefined, 3)); hidden(); view.rerender(ui(CONTROLS_TAUGHT, 3)); expect(port()).toBeTruthy(); expect(box()).toBeTruthy(); expect(tip()).toContain('方的端口接执行线');
+  view.rerender(ui(4)); expect(port()).toBeTruthy(); expect(tip()).toContain('方的端口接执行线');
+  for (const name of ['数据', '执行', '全部']) {
+    fireEvent.click(view.getByRole('button', { name }));
+    expect(port()).toBeTruthy(); expect(box()).toBeNull();
+  }
+  view.rerender(ui()); expect(port()).toBeTruthy();
+  view.rerender(ui(undefined, 3)); hidden();
+  view.rerender(ui(CONTROLS_TAUGHT, 3)); expect(port()).toBeTruthy(); expect(box()).toBeNull(); expect(tip()).toContain('方的端口接执行线');
 });
 it('卡片挨着、叠着，线绕不过去，也不冒出看不懂的橙色提示（“端口可能重叠……控制点”）', () => {
   const value: CanvasDocument = demoDraft('canvas', 'build-loop'); value.editorState = { ...value.editorState, positions: Object.fromEntries(value.graph.nodes.map((node, index) => [node.id, { x: 100 + index * 12, y: 100 }])) };

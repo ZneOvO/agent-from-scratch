@@ -476,7 +476,7 @@ firstForwardFree：头一回办转寄是不是不收钱，不收钱就写 true�
 
 | 什么时候 | 画布上多出来的接口 |
 | --- | --- |
-| 导入 | 没有。和第三关结束时一模一样，执行端口和“显示执行端口”那个勾选框也在 |
+| 导入 | 没有。和第三关结束时一模一样，执行端口默认显示 |
 | 任务 1，看过“本轮新增上下文，和更新它的组件”那页介绍以后 | LLM Call 的“原始响应”。新组件自己的端口（有请求、无请求、再次执行也算），跟着组件一起出现 |
 
 - 执行端口原来等任务 1 里试跑过才露出来，2026-12-23 起在第三关最后一个任务、看过“数据线和执行线”那张卡以后就有了，进第四关不再收回去。
@@ -632,7 +632,7 @@ firstForwardFree：头一回办转寄是不是不收钱，不收钱就写 true�
 | `apps/web/src/levels/canvas/level-04.ts` | 第六节。任务从五个（含导入）变四个；步骤、插步、清单、卡片照新编号；去掉只给“递回她手上”用的步骤和插步 |
 | `apps/web/src/levels/canvas/level-04-story.ts`、`apps/web/src/story/level-04.ts` | 第九节 |
 | `apps/web/src/levels/guide/component-intros.ts` | 三页介绍（第六节）；LLM Call 的“原始响应”改成“模型这次回话的原样，本轮新增上下文要用它。”；实际输出去掉“消息列表”那一条 |
-| `apps/web/src/editor/sharedcanvas/`（`visual-model.ts`、`TeachingCanvas.tsx`、`layout.ts`） | 组件和接口的新名字；接口分三批出现，现在只按第几关判断，要改成也看这一关走到了哪；“显示执行端口”跟着执行端口一起出现；实际输出去掉“消息列表” |
+| `apps/web/src/editor/sharedcanvas/`（`visual-model.ts`、`TeachingCanvas.tsx`、`layout.ts`） | 组件和接口的新名字；接口分三批出现，现在只按第几关判断，要改成也看这一关走到了哪；执行端口从讲到时起默认显示；实际输出去掉“消息列表” |
 | `apps/web/src/workspace/CanvasWorkbench.tsx` | 对照栏能拿第三关试跑的那次回答；打开旧的第四关时说清楚（第十六节） |
 | 信的显示（`TaskReader.tsx`、`CurrentTaskCard.tsx`） | “附：给程序看的格式，不用读”照原样换行 |
 | `apps/web/src/levels/guide/ConceptCard.tsx` | 不用改。“数据线和执行线”那张卡里没有旧名字；打开它的时候执行端口已经在画布上了 |
