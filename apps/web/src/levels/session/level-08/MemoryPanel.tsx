@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { activeMemories, MEMORY_LIMITS } from '@agent-learning/contracts';
 import type { MemoryAction, MemoryBook, MemoryEntry, MemorySource } from '@agent-learning/contracts';
 import type { MemoryStore } from '../../../workspace/memory-store';
+import { Icon } from '../../../ui/Icon';
 import './memory-panel.css';
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -54,7 +55,7 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
     {locked && <p className="session-readonly">正在运行，记忆暂时不能改。</p>}
     <section aria-label="有效的记忆">
       <h3>有效（{active.length} / {MEMORY_LIMITS.maxActive}）</h3>
-      {book && !active.length && <p className="memory-note">还没有记忆。</p>}
+      {book && !active.length && <p className="ui-empty"><span className="station-symbol"><Icon name="book" size={21} /></span>还没有记忆。</p>}
       {active.map((entry, index) => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">有效</span></h4>
         {editing === entry.id ? <MemoryEditor entry={entry} disabled={disabled} onCancel={() => setEditing(null)} onSave={async content => { if (await change({ kind: 'revise', id: entry.id, content, source: source() })) setEditing(null); }} />

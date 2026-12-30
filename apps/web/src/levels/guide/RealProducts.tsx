@@ -10,7 +10,7 @@ export function RealProductsDialog({ about, close }: { about: RealProducts; clos
   // 几条不是同一天核对的，写最早的那天。
   const checked = about.sources.map(source => source.checked).sort()[0];
   // 按键不往外传：外面的引导、设置也听 Esc，一次只关这一层。
-  return <div style={{ display: 'contents' }} onKeyDown={event => event.stopPropagation()}><CenterDialog className="real-products" title={`真实产品怎么看：${about.title}`} close={close}>
+  return <div style={{ display: 'contents' }} onKeyDown={event => event.stopPropagation()}><CenterDialog icon="layout" className="real-products" title={`真实产品怎么看：${about.title}`} close={close}>
     <p className="real-products-lead">{about.lead}</p>
     <ul className="real-products-list">{about.sources.map(source => <li key={source.href}>
       <header><h3>{source.product}</h3><a href={source.href} target="_blank" rel="noopener noreferrer">看原文（{source.language}）<span aria-hidden="true">↗</span></a></header>

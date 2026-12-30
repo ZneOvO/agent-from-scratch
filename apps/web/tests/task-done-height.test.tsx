@@ -62,24 +62,30 @@ function words(text: string, width: number, size: number, line: number): number 
 /** 这一页在这么高的窗口里，除了回信的框，别的都放下以后，剩给框里的字的高度。负的就是放不下。 */
 function left(page: HTMLElement, viewport: number): number {
   const low = viewport <= 960, all = (selector: string, root: ParentNode = page) => [...root.querySelectorAll<HTMLElement>(selector)], one = (selector: string) => page.querySelector<HTMLElement>(selector);
-  const wide = Boolean(one('.before-after :is(.fetched-page, .answer-cards)')), inner = (wide ? 860 : 620) - 2 - 40, H3 = 12 * 1.6 + 4;
-  // 标题栏和底下一排按钮：里面 41.6 和 38.4 高，加上下的空白和一条线。
-  const frame = 2 + (low ? 16 : 28) + 41.6 + 1 + (low ? 16 : 26) + 38.4 + 1 + (low ? 24 : 36);
+  const reply = one('.task-done-reply');
+  const wide = Boolean(one('.before-after :is(.fetched-page, .answer-cards)')), inner = (wide ? 860 : reply ? 700 : 620) - 2 - 52, H3 = 12 * 1.6 + 4;
+  const stamp = one(':scope > .done-stamp');
+  const depth = stamp ? (stamp.dataset.big === 'true' ? 92 : 80) : 0, gutter = stamp ? depth + 18 : 0;
+  // 标题栏内容 46.6，按钮 42，加上下留白、底栏分隔线和弹窗边框。
+  const frame = 2 + (low ? 16 : 40) + 46.6 + (low ? 16 : 34) + 42 + 1 + (low ? 24 : 26);
   let fixed = Math.max(0, all(':scope > :not(.done-stamp)').length - 1) * (low ? 10 : 18);
   const lead = one('.agent-progress');
   if (lead) {
-    const told = words(lead.querySelector(':scope > p')!.textContent!, inner - 100, 15, 1.7), cell = (inner - 24) / 4 - 26;
-    fixed += H3 + (low ? told : Math.max(told, 51)) + (low ? 10 : 24) + Math.max(...all('.agent-map li').map(item => 2 + (low ? 12 : 20) + 18 + 4 + words(item.querySelector('strong')!.textContent!, cell, 14, 1.5) + words(item.querySelector(':scope > span')!.textContent!, cell, 12, 1.5)));
+    const told = words(lead.querySelector(':scope > p')!.textContent!, inner - gutter, 15, 1.7), cell = (inner - 24) / 4 - 26;
+    fixed += Math.max(H3 + told, depth) + (low ? 10 : 24) + Math.max(...all('.agent-map li').map(item => 2 + (low ? 12 : 20) + 18 + 4 + words(item.querySelector('strong')!.textContent!, cell, 14, 1.5) + words(item.querySelector(':scope > span')!.textContent!, cell, 12, 1.5)));
   }
-  const reply = one('.task-done-reply'), room = lead ? inner : inner - 84;
+  const room = lead ? inner : inner - gutter;
   if (reply) {
     fixed += H3 + 6 + Math.min(viewport * 0.18, words(reply.querySelector('.letter-asked')!.textContent!, room, 12, 1.6));
     // 收着的“附：给程序看的格式”和“思考过程”各一行；框自己的边、栏头也算在里面。
     if (reply.querySelector('.guide-letter-format')) fixed += 19.2 + 8;
-    if (reply.querySelector('.before-after')) fixed += 20.8 + 16 + 18 + 23.2 + (reply.querySelector('.compare-source') ? words(reply.querySelector('.compare-source')!.textContent!, room, 13, 1.6) : 0);
-    else fixed += 26 + 23.2 + 20.8;
+    if (reply.querySelector('.before-after')) fixed += 20.8 + 8 + 18 + 23.2 + (reply.querySelector('.compare-source') ? words(reply.querySelector('.compare-source')!.textContent!, room, 13, 1.6) : 0);
+    else fixed += 26 + 23.2 + 20.8 + 8;
   }
-  if (one('.task-done-learned')) fixed += H3 + words(one('.task-done-learned p')!.textContent!, inner - (reply || lead ? 0 : 84), 15, 1.7);
+  if (one('.task-done-learned')) {
+    const first = !reply && !lead;
+    fixed += Math.max(first ? depth : 0, H3 + words(one('.task-done-learned p')!.textContent!, first ? inner - gutter : inner, 15, 1.7));
+  }
   for (const note of all('.guide-note')) {
     const quote = all('blockquote', note).map(item => 6 + words(item.textContent!, inner - 33, 14, 1.6)), rows = all('dl > div', note).map(item => 6 + Math.max(words(item.querySelector('dt')!.textContent!, 168, 14, 1.6), words(item.querySelector('dd')!.textContent!, inner - 22 - 176, 14, 1.6))), said = all(':scope > p', note).map(item => 4 + words(item.textContent!, inner - 22, 14, 1.6));
     fixed += H3 + Math.min(viewport * (low ? 0.22 : 0.28), 18 + [...quote, ...rows, ...said].reduce((sum, item) => sum + item, 0));
@@ -115,12 +121,16 @@ describe('完成页一眼看全，不用滚', () => {
     expect(flat).toContain('.task-done > * { flex: none; }'); expect(flat).toContain('.task-done > .task-done-reply { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }');
     expect(flat).toContain(`${SCROLLS} { flex: 0 1 auto; min-height: 0; max-height: 44vh; overflow: auto; }`); expect(flat).not.toContain('overscroll-behavior');
     // 上面算高度用的数。改了样式，这里会不对，两边一起改。
-    for (const rule of ['width: min(620px', 'width: min(860px', 'max-height: calc(100vh - 48px)', 'gap: 18px', 'max-height: 18vh', 'max-height: 28vh', 'max-height: 22vh', 'grid-template-columns: 12em 1fr', '@media (max-height: 960px)', 'max-height: calc(100vh - 24px)', 'gap: 10px', '@media (max-height: 700px)']) expect(flat, rule).toContain(rule);
-    expect(css('levels/guide/agent-map.css')).toContain('.agent-progress .agent-map { margin-top:24px; }');
+    for (const rule of ['width: min(620px', 'width: min(700px', 'width: min(860px', 'max-height: calc(100vh - 48px)', 'gap: 18px', 'max-height: 18vh', 'max-height: 28vh', 'max-height: 22vh', 'grid-template-columns: 12em 1fr', '@media (max-height: 960px)', 'max-height: calc(100vh - 24px)', 'gap: 10px', '@media (max-height: 700px)']) expect(flat, rule).toContain(rule);
+    expect(css('levels/guide/agent-map.css')).toContain('.agent-progress .agent-map { grid-column:1/-1; margin-top:24px; }');
   });
   it('只有一行字的页也留够邮戳的高度，不切掉底边', () => {
-    const done = css('levels/guide/task-done.css'), number = (rule: RegExp) => Number(rule.exec(done)?.[1]), top = number(/^\.done-stamp \{[^}]*top: (-?\d+)px/m);
-    expect(number(/^\.task-done:has\(> \.done-stamp\) \{ min-height: (\d+)px/m)).toBeGreaterThanOrEqual(top + number(/^\.done-stamp \{[^}]* height: (\d+)px/m));
-    expect(number(/^\.task-done:has\(> \.done-stamp\[data-big=true\]\) \{ min-height: (\d+)px/m)).toBeGreaterThanOrEqual(top + number(/^\.done-stamp\[data-big=true\] \{[^}]* height: (\d+)px/m));
+    const done = css('levels/guide/task-done.css');
+    expect(done).toContain('.task-done:has(> .done-stamp) { --stamp-size: 80px;');
+    expect(done).toContain('.task-done:has(> .done-stamp[data-big=true]) { --stamp-size: 92px;');
+    expect(done).toContain('--stamp-gutter: calc(var(--stamp-size) + 18px); min-height: var(--stamp-size)');
+    expect(done).toMatch(/^\.done-stamp \{[^}]*top: 0;[^}]*height: var\(--stamp-size\)/m);
+    expect(done).toContain('.task-done > .done-stamp + .task-done-learned { min-height: inherit; }');
+    expect(css('levels/guide/agent-map.css')).toMatch(/\.agent-progress::before \{[^}]*min-height:var\(--stamp-size\)/);
   });
 });

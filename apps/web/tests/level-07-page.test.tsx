@@ -56,6 +56,8 @@ describe('第七关的页面', () => {
     fireEvent.click(examples.getAllByRole('button', { name: '加入可用列表' })[0]!);
     expect(await screen.findByText(`加入了 ${notice}。`)).toBeTruthy(); expect((await store.list(workspaceId)).map(item => item.name)).toEqual([notice]);
     expect(screen.getByRole('heading', { name: '可用列表（1 / 4）' })).toBeTruthy(); expect(screen.getByText('已在可用列表', { selector: '.skill-state' })).toBeTruthy();
+    expect(examples.getByText('已在可用列表').closest('button')).toBeNull();
+    expect(examples.getAllByRole('button', { name: '加入可用列表' })).toHaveLength(1);
     // 导入一份坏的：说出哪里不对，什么也不存
     fireEvent.change(screen.getByRole('textbox', { name: 'SKILL.md 原文' }), { target: { value: '没有开头的那几行' } }); fireEvent.click(screen.getByRole('button', { name: '导入' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).not.toBe('')); expect(await store.list(workspaceId)).toHaveLength(1);

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useExit } from '../ui/motion';
+import { DialogHeader } from '../ui/DialogHeader';
 
 export function TaskReader({ title, context, goal, input, requirements, expected, hint, actions, onClose }: {
   title: string; context: string; goal: string; input: ReactNode; requirements: readonly string[];
@@ -20,7 +21,7 @@ export function TaskReader({ title, context, goal, input, requirements, expected
       if (event.shiftKey && document.activeElement === start) { event.preventDefault(); end?.focus(); }
       if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); start?.focus(); }
     }}>
-    <header><div><small>{context}</small><h2 id={id}>{title}</h2></div><button autoFocus onClick={onClose}>返回画布</button></header>
+    <DialogHeader id={id} kicker={context} title={title} close={onClose} autoFocus closeLabel="返回画布" />
     <div className="task-reader-body" tabIndex={0} aria-label="任务内容和完成条件">
       <section><h3>要做什么</h3><p>{goal}</p></section>
       <section><h3>这次的问题</h3>{input}</section>

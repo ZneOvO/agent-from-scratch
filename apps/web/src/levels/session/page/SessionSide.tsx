@@ -17,7 +17,7 @@ export function SideOpenButton({ tab, open, toggle }: { tab: SessionSideTab; ope
 }
 export function SessionSide({ tabs, tab, pick, open, close, children }: { tabs: readonly SessionSideTab[]; tab: SessionSideTab; pick(tab: SessionSideTab): void; open: boolean; close(): void; children: ReactNode }) {
   return <aside className="session-side" data-open={open} aria-label="右边一栏">
-    <header>{tabs.length === 1 ? <h3>{SIDE_NAME[tab]}</h3> : <div role="tablist" aria-label="右边一栏">{tabs.map(item => <button key={item} type="button" role="tab" aria-selected={item === tab} onClick={() => pick(item)}>{SIDE_NAME[item]}</button>)}</div>}
+    <header>{tabs.length === 1 ? <h3>{SIDE_NAME[tab]}</h3> : <div className="ui-tabs" role="tablist" aria-label="右边一栏">{tabs.map(item => <button key={item} type="button" role="tab" aria-selected={item === tab} onClick={() => pick(item)}>{SIDE_NAME[item]}</button>)}</div>}
       <button type="button" className="session-side-close" aria-label="收起右边一栏" onClick={close}><Icon name="close" /></button></header>
     <div className="session-side-body" {...(tabs.length === 1 ? {} : { role: 'tabpanel' })} aria-label={SIDE_NAME[tab]}>{children}</div>
   </aside>;

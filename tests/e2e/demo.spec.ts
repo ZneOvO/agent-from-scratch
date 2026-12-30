@@ -30,7 +30,12 @@ async function walkFirstLevel(page: Page) {
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await nextCanvasTask(page, '任务 2', '下一个任务：再来一封');
   await help('回这封信'); await help('看看模型这次收到了什么'); await read(page, '只有一条消息'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
-  await expect(doneDialog(page)).toContainText('离 Agent 还差三块'); await doneDialog(page).getByRole('button', { name: '先留在这里看看' }).click();
+  const dialog = doneDialog(page);
+  await expect(dialog).toContainText('离 Agent 还差三块');
+  await expect(dialog.locator('.done-stamp[data-big=true]')).toHaveText('开业大吉');
+  // 说明只有一行时，右上角的通关章也不能压住第四张进度卡。
+  expect(await dialog.evaluate(el => el.querySelector('.agent-map')!.getBoundingClientRect().top - el.querySelector('.done-stamp')!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+  await dialog.getByRole('button', { name: '先留在这里看看' }).click();
 }
 test('第一关演示：从空画布开始，一路“帮我做这一步”到通关；带走以后填上自己的 key，运行一次就算通关', async ({ page, model }) => {
   await page.goto('/?demo=connect-model');

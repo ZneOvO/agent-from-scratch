@@ -31,7 +31,7 @@ export function Clamp({ children, label = '看完整的' }: { children: ReactNod
 }
 /** 格式要求拆出来收成一句，点开能看。 */
 export function FormatNote({ format }: { format: string }) {
-  return format ? <p className="chat-format">后面还有 {[...format].length.toLocaleString()} 字的格式要求，是写给她的，您不用读。<Fold label="看看" close="收起来">{() => <RawText wrap text={format} label="格式要求" />}</Fold></p> : null;
+  return format ? <div className="chat-format">后面还有 {[...format].length.toLocaleString()} 字的格式要求，是写给她的，您不用读。<Fold label="看看" close="收起来">{() => <RawText wrap text={format} label="格式要求" />}</Fold></div> : null;
 }
 /** 那几条消息原来的样子。平时只有作品格式不对时有，打开“显示开发信息”每一条都有。 */
 export function SourceView({ messages, text, always = false }: { messages?: readonly Message[]; text?: string; always?: boolean }) {

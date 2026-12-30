@@ -98,7 +98,7 @@ export function LetterResults(p: {
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
     </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{waiting ? '正在等回信' : '还没有回信'}</strong><span>{waiting ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
-    {big && answered && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
+    {big && answered && <CenterDialog icon="mail" className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
       <div className="letter-results">{asked}<LetterReply {...answered} /></div>
     </CenterDialog>}
     {p.children}

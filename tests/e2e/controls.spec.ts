@@ -1,0 +1,78 @@
+// 只在真实浏览器里能看到的部分。焦点、动画和弹窗滚动都用实际应用的控件检查。
+import { button, expect, test } from './support';
+
+test('新建会话的键盘焦点、退出和两种减少动态效果设置', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?demo=session-control');
+  const sessions = page.getByRole('tab', { name: '会话', exact: true });
+  await expect(sessions).toBeVisible({ timeout: 60_000 });
+  await sessions.click();
+  const create = button(page, '新建会话'), prompt = page.getByRole('dialog', { name: '新建会话' });
+  const name = prompt.getByRole('textbox', { name: '会话名称' });
+  await create.click();
+  await expect(name).toBeFocused();
+  await expect(prompt.getByRole('button', { name: '确定' })).toBeDisabled();
+  await name.fill('周末来信');
+  await expect(prompt.getByRole('button', { name: '确定' })).toBeEnabled();
+  const duration = () => prompt.evaluate(node => Number.parseFloat(getComputedStyle(node).transitionDuration));
+  expect(await duration()).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(prompt).toHaveCount(0);
+  await expect(create).toBeFocused();
+  await expect(page.locator('[data-leaving]')).toHaveCount(0);
+
+  await button(page, '打开目录').click();
+  const navigation = page.getByRole('navigation', { name: '课程导航' });
+  const reduced = navigation.getByRole('checkbox', { name: '减少动态效果' });
+  await reduced.check();
+  await navigation.getByRole('button', { name: '关闭目录' }).click();
+  await create.click();
+  await expect(name).toBeFocused();
+  expect(await duration()).toBe(0);
+  await prompt.getByRole('button', { name: '取消' }).click();
+  await expect(create).toBeFocused();
+  await button(page, '打开目录').click();
+  await reduced.uncheck();
+  await navigation.getByRole('button', { name: '关闭目录' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 960, height: 480 });
+  await create.click();
+  expect(await duration()).toBe(0);
+  await expect(name).toBeFocused();
+  await expect(prompt.getByRole('button', { name: '确定' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(create).toBeFocused();
+});
+
+test('折叠组件箱隐藏两级标题，鼠标和键盘仍能认出图标，展开后还原', async ({ page }) => {
+  await page.goto('/?demo=call-tools');
+  const shelf = page.getByRole('complementary', { name: '组件架' });
+  const role = shelf.getByRole('heading', { name: '只给数据' });
+  const group = shelf.getByRole('heading', { name: '输入与数据' });
+  const parts = shelf.locator('.canvas-shelf-part'), hint = shelf.locator('.canvas-shelf-hint');
+  await expect(role).toBeVisible({ timeout: 60_000 });
+  await expect(group).toBeVisible();
+  const names = await parts.allTextContents();
+  await button(page, '收起组件箱').click();
+  await expect(shelf.locator('h2:visible, h3:visible, h4:visible')).toHaveCount(0);
+  await expect(parts).toHaveText(names);
+  const toggle = button(page, '展开组件箱'), first = parts.first();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(parts.last()).toBeInViewport({ ratio: 1 });
+  await first.hover();
+  await expect(hint).toContainText('本轮用户消息');
+  await expect(hint).toContainText('已放置 1/1');
+  await toggle.hover();
+  await expect(hint).toHaveCount(0);
+  await toggle.focus();
+  await page.keyboard.press('Tab');
+  const available = shelf.getByRole('button', { name: '消息组装' });
+  await expect(available).toBeFocused();
+  await expect(hint).toHaveText('消息组装');
+  await page.keyboard.press('Escape');
+  await expect(hint).toHaveCount(0);
+  await toggle.click();
+  await expect(role).toBeVisible();
+  await expect(group).toBeVisible();
+  await expect(available).toBeVisible();
+});

@@ -1,12 +1,6 @@
 @import './styles/tokens.css';
 
-/*
- * Global base and app shell.
- *
- * The element-level rules below (button, section, details, small…) reach every screen.
- * They stay until each screen has moved to component classes (docs/plans/ui-refresh-b,
- * phases 3-5); only their colours and shapes come from the design tokens for now.
- */
+/* Global base and app shell. Interactive elements share styles/controls.css. */
 
 /* ---------- Base elements ---------- */
 :root { font-family: var(--font-ui); font-size: 14px; line-height: 1.6; font-synthesis: none; color: var(--ink); background: var(--bg-canvas); }
@@ -18,18 +12,6 @@ h2 { font-size: 20px; margin-bottom: 14px; }
 h3 { font-size: 17px; }
 small { display: block; color: var(--ink-muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; max-height: 400px; overflow: auto; }
-
-button, input, textarea { font: inherit; }
-button { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 7px 13px; background: var(--bg-surface); color: var(--ink); cursor: pointer; }
-button:hover { background: var(--bg-hover); }
-button:disabled { opacity: .5; cursor: not-allowed; }
-/* Hover and press. --press is how far a button gives; wide rows give less, drag handles on the canvas not at all. */
-button, summary, .demo-link { transition: var(--dur-fast) var(--ease); transition-property: background-color, border-color, color, box-shadow, opacity, scale; }
-button:active:enabled { scale: var(--press, .96); }
-input, textarea { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px; background: var(--bg-surface); color: var(--ink); }
-textarea { resize: vertical; min-height: 80px; }
-input[type=checkbox] { width: auto; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 section { margin-bottom: 18px; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--bg-surface); }
 section section { margin-bottom: 12px; padding: 0; border: 0; }
@@ -45,14 +27,6 @@ summary { margin-bottom: 12px; font-weight: 600; cursor: pointer; }
 dialog { color: var(--ink); background: var(--bg-surface); border-color: var(--line); }
 
 /* ---------- Shared building blocks ---------- */
-button.primary, .primary, button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible, button.primary:active, .primary:active { color: var(--ink-on-accent); }
-button.primary, .primary { background: var(--accent); border-color: var(--accent); }
-button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible { background: var(--accent-hover); border-color: var(--accent-hover); }
-.primary:hover:enabled { box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 30%, transparent); }
-button.primary:active, .primary:active { background: var(--accent-active); border-color: var(--accent-active); }
-.danger { color: var(--danger-ink); border-color: var(--danger-line); }
-.field { display: block; margin-bottom: 15px; }
-.field > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .actions span { font-size: 12px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
@@ -75,16 +49,20 @@ button.primary:active, .primary:active { background: var(--accent-active); borde
 .app > .banner { margin: 0; padding: 7px 24px; border-radius: 0; font-size: 12px; }
 .app-notice { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
 /* 演示模式：顶部一直挂着一条说明，顶栏里有进出演示的链接。要紧的那几句用正文颜色，后面的提示用次要文字色。 */
-.demo-notice strong { flex: none; }
+.demo-notice { padding-block: 6px; background: var(--accent-wash); box-shadow: inset 0 -1px var(--line); }
+.demo-notice strong { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 8px; border-radius: 999px; color: var(--accent-ink); background: var(--accent-soft); font-size: var(--text-xs); }
 .demo-notice-main { flex: 0 1 auto; min-width: 0; color: var(--ink); font-weight: 500; }
 .demo-notice-more { flex: 1 1 0; min-width: 160px; color: var(--ink-muted); font-size: 12px; }
-.demo-notice a { flex: none; color: inherit; font-weight: 600; }
-.demo-link { order: 7; flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.demo-link:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.demo-notice a { flex: none; color: inherit; font-weight: 600; text-underline-offset: 3px; text-decoration-color: var(--accent-line); }
+.demo-notice a:hover { text-decoration-color: currentColor; }
+.demo-link { order: 7; flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-2); background: var(--bg-surface); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.demo-link:hover { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-ink); }
+.demo-link:active { background: var(--accent-soft); }
+.demo-door { max-height: calc(100dvh - 24px); }
 .app-notice-text { flex: 1; min-width: 0; }
 .app-notice button { flex: none; }
 .demo-door { width: min(480px, calc(100vw - 32px)); }
-.demo-door-body { padding: 14px 20px 16px; overflow: auto; }
+.demo-door-body { padding: 4px var(--gutter) 20px; overflow: auto; }
 .demo-door-body p { margin: 0; color: var(--ink-2); }
 .demo-door-body p + ul, .demo-door-body ul + p { margin-top: 12px; }
 .demo-door-body ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -108,44 +86,40 @@ button.course-demo { width: 100%; height: auto; border: 0; border-top: 1px solid
 .app-workbench .canvas-workbench { flex: 1; height: auto; }
 
 /* Course directory: a drawer over the workspace. */
-.course-backdrop { position: fixed; z-index: 40; inset: 0; background: var(--scrim); }
-.course-navigation { position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; display: none; flex-direction: column; width: 320px; max-width: 85vw; border-radius: 0 14px 14px 0; background: var(--bg-surface); box-shadow: var(--shadow-dialog); translate: -100% 0; pointer-events: none; transition: translate var(--dur-fast) var(--ease-exit), display var(--dur-fast) allow-discrete; }
-.navigation-open .course-navigation { display: flex; translate: none; pointer-events: auto; transition: translate var(--dur) var(--ease), display var(--dur) allow-discrete; }
+.course-backdrop { position: fixed; z-index: 40; inset: 0; background: var(--scrim); backdrop-filter: blur(5px); }
+.course-navigation { position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; display: none; flex-direction: column; width: 356px; max-width: 92vw; border-radius: 0 var(--radius-dialog) var(--radius-dialog) 0; overflow: hidden; background: var(--bg-surface); box-shadow: var(--shadow-dialog); translate: -100% 0; pointer-events: none; transition: translate var(--dur-fast) var(--ease-exit), display var(--dur-fast) allow-discrete; }
+.navigation-open .course-navigation { display: flex; translate: none; pointer-events: auto; transition: translate var(--dur-dialog) var(--ease), display var(--dur-dialog) allow-discrete; }
 .course-backdrop { transition: opacity var(--dur) var(--ease); }
 @starting-style {
   .navigation-open .course-navigation { translate: -100% 0; }
   .course-backdrop { opacity: 0; }
 }
 .panel-fullscreen .course-navigation { display: none; }
-.course-heading { display: flex; align-items: center; gap: 10px; flex: none; padding: 16px 12px 12px 20px; }
+.course-heading { display: flex; align-items: center; gap: 12px; flex: none; padding: 18px 14px 16px 20px; border-bottom: 1px solid var(--line-soft); }
+.course-heading small { margin-top: 3px; }
 .course-heading > div { flex: 1; min-width: 0; line-height: 1.35; }
 .course-heading strong { display: block; font-size: 16px; font-weight: 600; }
 .course-heading small { font-size: 12px; }
-.course-levels { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding: 4px 10px 12px; }
+.course-levels { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; }
 .course-level { --press: .985; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: center; flex: none; padding: 10px; border: 0; border-radius: var(--radius-lg); background: transparent; text-align: left; }
-.course-level:hover:enabled { background: var(--bg-hover); }
+.course-level:hover:enabled { background: var(--accent-wash); }
 .course-level:disabled { opacity: 1; }
 .course-level-mark { display: grid; place-items: center; grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; font-weight: 600; }
 .course-level[data-state=passed] .course-level-mark { background: var(--success-soft); color: var(--success-ink); }
-.course-level[data-state=open] .course-level-mark { border: 2px solid var(--accent); color: var(--accent); }
+.course-level[data-state=open] .course-level-mark { background: var(--accent-wash); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-glow); }
 .course-level:is([data-state=locked], [data-state=upcoming]) .course-level-mark { background: var(--bg-hover); color: var(--ink-muted); }
 .course-level strong { font-weight: 600; }
 .course-level:is([data-state=locked], [data-state=upcoming]) strong { color: var(--ink-muted); }
 .course-level small { grid-column: 2; font-size: 12px; }
-.course-level[aria-current=step], .course-level[aria-current=step]:hover:enabled { background: var(--accent-soft); }
+.course-level[aria-current=step], .course-level[aria-current=step]:hover:enabled { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent-glow); }
+.course-level[aria-current=step][data-state=open] .course-level-mark { color: var(--ink-on-accent); background: var(--button-sheen), var(--accent); box-shadow: var(--shadow-primary); }
+.course-level-mark { transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .course-level[aria-current=step] strong { color: var(--accent-ink); }
 .course-level[data-state=upcoming] small { color: var(--ink-muted); line-height: 1.6; }
-.course-version { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px; border-top: 1px solid var(--line-soft); color: var(--ink-muted); font-size: 12px; }
+.course-version { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0; padding: 14px 18px; border-top: 1px solid var(--line-soft); background: var(--bg-subtle); color: var(--ink-muted); font-size: 12px; }
+.course-version > * { white-space: nowrap; }
+.course-dev-info input { margin: 0; }
 .course-dev-info { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-
-/*
- * These navs were styled by a global `nav button` rule and then partly overridden.
- * The rule is now scoped to them (at zero specificity, so their own CSS still wins)
- * and goes away when each screen is rebuilt.
- */
-:where(.tutorial-topics, .session-tabs) button { display: grid; grid-template-columns: 28px 1fr; width: 100%; margin-bottom: 10px; padding: 15px 12px; border-color: transparent; background: transparent; text-align: left; }
-:where(.tutorial-topics, .session-tabs) button span { grid-row: span 2; color: var(--ink-muted); font-size: 12px; }
-:where(.tutorial-topics, .session-tabs) button small { grid-column: 2; }
 
 /* ---------- Completion reward ---------- */
 .completion-reward { margin: 18px 0 0; padding: 22px; border: 1px solid transparent; border-radius: var(--radius-xl); background: var(--success-soft); }
@@ -190,7 +164,18 @@ button.course-demo { width: 100%; height: auto; border: 0; border-top: 1px solid
 .session-artifact .model-markdown a { display: inline; }
 
 /* ---------- Environment ---------- */
+/* The demo exit also appears in the notice. Leave the space in the bar to the level tabs. */
+@media (max-width: 960px) {
+  .app:has(> .demo-notice) > .app-header .demo-link { display: none; }
+}
 @media (max-width: 760px) {
+  .demo-notice { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 10px; }
+  .demo-notice-main, .demo-notice-more { grid-column: 1 / -1; min-width: 0; font-size: 12px; }
+  .demo-notice a { grid-area: 1 / 3; }
+  .app-header:has(.session-heading) { flex: none; align-items: flex-start; height: auto; padding-block: 7px; }
+  .app-header .session-heading .workbench-bar { flex-wrap: wrap; row-gap: 5px; }
+  .session-heading .session-bar-tabs { order: 8; flex: 0 0 100%; margin-inline: 0; }
+  .session-heading .session-bar-tabs > button { flex-grow: 1; }
   .workspace-content { padding: 20px; }
 }
 @media (pointer: coarse) { button { min-height: 44px; } input, textarea { font-size: 16px; } }

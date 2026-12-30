@@ -7,15 +7,18 @@
 [data-person="5"] { --person: var(--warning); }
 [data-person="6"] { --person: var(--success); }
 
-.helpers-layout { display:grid; grid-template-columns:minmax(180px, 240px) 1fr; gap:18px; margin:0 0 18px; }
+.helpers-layout { display:grid; grid-template-columns:minmax(180px, 240px) minmax(0,1fr); gap:18px; margin:0 0 18px; }
 .helpers-list ul { margin:8px 0; padding:0; list-style:none; }
 .helpers-list li + li { margin-top:4px; }
 .helpers-list li button { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left; }
 .helpers-list li button small { color:var(--ink-2); font-size:12px; }
-.helpers-list li button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); }
+.helpers-list li button[aria-pressed="true"] { border-color:var(--accent-line); background:var(--accent-wash); color:var(--accent-ink); box-shadow:var(--shadow-node); }
+.helpers-list li button:focus-visible { outline-offset:-2px; }
 .helpers-concurrency { display:flex; align-items:center; gap:8px; }
-.helpers-editor fieldset { margin:0; padding:0; border:none; }
-.helpers-editor .field { display:flex; flex-direction:column; gap:2px; margin:0 0 10px; }
+.helpers-editor fieldset { min-width:0; margin:0; padding:0; border:none; }
+.helpers-editor .field { display:flex; flex-direction:column; gap:5px; margin:0 0 14px; font-weight:600; }
+.helpers-editor .field :is(input,textarea,small) { font-weight:400; }
+.helpers-editor .field:focus-within { color:var(--accent-ink); }
 .helpers-editor .field small { color:var(--ink-2); font-size:12px; }
 .helpers-editor textarea { min-height:96px; }
 .helpers-editor .write-sample dd button { display:block; margin:4px 0 0; }
@@ -31,7 +34,8 @@
 /* “保存”钉在这一页最底下：只有上面那块滚，卡片再长、滚到哪都看得见它，也不会压着谁。 */
 .helpers-page { display:flex; flex-direction:column; height:100%; }
 .helpers-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
-.helpers-save { flex:none; position:sticky; z-index:2; bottom:0; padding:10px 22px; border-top:1px solid var(--line); background:var(--bg-surface); }
+.helpers-save { flex:none; position:sticky; z-index:2; bottom:0; padding:10px 22px; border-top:1px solid var(--line-soft); background:var(--bg-subtle); }
+.session-tab-content .helpers-save .actions button { min-height:36px; padding:6px 16px; font-size:13px; }
 .session-tab-content .helpers-save .actions { align-items:center; margin:0; }
 .helpers-save .helpers-problems { max-width:900px; margin-top:0; }
 .helpers-looser { margin:6px 0; color:var(--ink-muted); font-size:12px; }
@@ -88,8 +92,7 @@
 @media (max-width: 760px) { .helpers-layout { grid-template-columns:1fr; } }
 
 /* 导入的三本意见簿、任务 4 的冲突回放。 */
-.year-end-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-.year-end-tabs button[aria-selected="true"] { border-color:var(--accent); background:var(--accent-soft); }
+.year-end-tabs { width:fit-content; max-width:100%; flex-wrap:wrap; margin:8px 0; }
 .conflict-replay h4 { margin:12px 0 4px; font-size:13px; font-weight:600; }
 .conflict-replay-letter { margin:0; padding:8px 12px; border-left:3px solid var(--line); background:var(--bg-inset); }
 .conflict-replay-steps { margin:8px 0; padding-left:20px; }

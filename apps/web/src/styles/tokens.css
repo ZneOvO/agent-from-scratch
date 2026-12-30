@@ -6,22 +6,22 @@
   color-scheme: light;
 
   /* Surfaces */
-  --bg-canvas: #f3f4f6;
+  --bg-canvas: #f3f5fa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f9fafb;
-  --bg-hover: #f3f4f6;
-  --bg-inset: #eef0f4;
+  --bg-subtle: #f8f9fd;
+  --bg-hover: #f0f3fa;
+  --bg-inset: #edf0f7;
 
   /* Lines */
-  --line: #e3e6eb;
-  --line-soft: #eef0f3;
-  --line-strong: #d0d5dd;
+  --line: #e0e5ef;
+  --line-soft: #ecf0f6;
+  --line-strong: #cdd5e4;
 
   /* Text */
-  --ink: #111827;
-  --ink-2: #374151;
-  --ink-muted: #5b6472;
-  --ink-disabled: #8a919c;
+  --ink: #19253e;
+  --ink-2: #39465f;
+  --ink-muted: #5b6881;
+  --ink-disabled: #8994aa;
   --ink-on-accent: #ffffff;
 
   /* Accent: primary actions, selection, focus, links */
@@ -30,6 +30,9 @@
   --accent-active: #23389b;
   --accent-soft: #e8ecfb;
   --accent-ink: #23389b;
+  --accent-wash: color-mix(in srgb, var(--accent-soft) 52%, var(--bg-surface));
+  --accent-line: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
+  --accent-glow: color-mix(in srgb, var(--accent) 14%, transparent);
 
   /* Component categories. The plain value is for icons, dots and wires; -ink is for text. */
   --tone-data: #2f7dd1;
@@ -78,17 +81,23 @@
   --text-xl: 20px;
 
   /* Shape */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 11px;
+  --radius-xl: 14px;
+  --radius-dialog: 20px;
 
   /* Elevation */
-  --shadow-node: 0 1px 3px rgb(17 24 39 / 8%);
-  --shadow-panel: 0 4px 16px rgb(17 24 39 / 6%);
-  --shadow-pop: 0 8px 24px rgb(17 24 39 / 12%);
-  --shadow-dialog: 0 24px 60px rgb(17 24 39 / 28%);
-  --scrim: rgb(17 24 39 / 45%);
+  --shadow-node: 0 1px 3px rgb(32 50 94 / 8%);
+  --shadow-panel: 0 1px 3px rgb(32 50 94 / 4%), 0 5px 18px rgb(32 50 94 / 6%);
+  --shadow-pop: 0 2px 6px rgb(32 50 94 / 6%), 0 12px 32px rgb(32 50 94 / 13%);
+  --shadow-dialog: 0 2px 6px rgb(17 24 39 / 8%), 0 24px 60px rgb(17 24 39 / 26%);
+  --scrim: color-mix(in srgb, var(--group) 48%, transparent);
+  --button-sheen: linear-gradient(rgb(255 255 255 / 10%), transparent);
+  --button-light: inset 0 1px rgb(255 255 255 / 18%);
+  --shadow-primary: 0 3px 7px var(--accent-glow), var(--button-light);
+  --shadow-primary-hover: 0 5px 14px color-mix(in srgb, var(--accent) 25%, transparent), var(--button-light);
+  --focus-halo: inset 0 0 0 .5px var(--accent), 0 0 0 4px var(--accent-glow);
 
   /* Motion: -fast for hover, press and leaving; plain for arriving; -confirm for "that worked". */
   --ease: cubic-bezier(.2, .6, .2, 1);
@@ -96,6 +105,7 @@
   --ease-pop: cubic-bezier(.3, 1.6, .5, 1);
   --dur-fast: 120ms;
   --dur: 180ms;
+  --dur-dialog: calc(var(--dur) + var(--dur-fast));
   --dur-confirm: 480ms;
 }
 

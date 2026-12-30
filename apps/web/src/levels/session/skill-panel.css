@@ -1,9 +1,16 @@
 /* 第七关的 Skill 页、设置里的 read_skill 和第 3 轮的对比表。颜色只用视觉规范里的变量。 */
 .skill-panel { max-width:1040px; padding:18px 22px 24px; line-height:1.7; }
-.skill-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+.skill-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:16px; }
 .skill-columns > section,.skill-import { margin:0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
 .skill-import { margin-top:16px; }
-.skill-panel h3 { margin:0 0 8px; font-size:14px; font-weight:600; }
+.skill-panel h3 { display:flex; align-items:center; gap:7px; margin:0 0 10px; font-size:14px; font-weight:600; }
+.skill-panel h3 .ui-icon { color:var(--accent); }
+.skill-columns > section,.skill-import { border-radius:var(--radius-xl); box-shadow:var(--shadow-node); }
+.skill-card[data-skill] { animation:ui-appear var(--dur-dialog) var(--ease); }
+.skill-card .skill-add,.skill-added { display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:5px 12px; border-radius:var(--radius-md); font-weight:600; }
+.skill-add { color:var(--accent-ink); border-color:var(--accent-line); }
+.skill-added { background:var(--success-soft); }
+.skill-columns .ui-empty { gap:12px; margin:0; padding-block:clamp(28px,12vh,110px); }
 .skill-card { margin:0 0 10px; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
 .skill-card h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
 .skill-card p { margin:0 0 6px; }
@@ -15,8 +22,8 @@
 .skill-message { color:var(--ink-2); }
 .skill-editor { display:grid; gap:8px; }
 .skill-editor textarea,.skill-import textarea { width:100%; resize:vertical; }
-.skill-file { position:relative; display:inline-flex; align-items:center; padding:7px 13px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); cursor:pointer; }
-.skill-file:hover { background:var(--bg-hover); }
+.skill-file { position:relative; gap:6px; transition:background-color var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease); display:inline-flex; align-items:center; padding:7px 13px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); cursor:pointer; }
+.skill-file:hover { background:var(--accent-wash); border-color:var(--accent-line); }
 .skill-file:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
 .skill-file:has(input:disabled) { opacity:.5; cursor:not-allowed; }
 /* 浏览器自己的“选择文件”按钮改不了样子：盖满整块、看不见，点哪里都是它。 */

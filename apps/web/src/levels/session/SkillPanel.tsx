@@ -7,6 +7,8 @@ import type { SessionArchive } from '@agent-learning/contracts';
 import type { Skill } from '@agent-learning/contracts';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import { modelRequests, skillBodyIn, skillListSize, skillsInContext } from '../../../../../packages/levels/src/skills-level';
+import { Icon } from '../../ui/Icon';
+import { Done } from '../../ui/Done';
 import { RawText } from '../../components/ReadContent';
 import { SkillStoreError } from '../../workspace/skill-store';
 import type { SkillStore, StoredSkill } from '../../workspace/skill-store';
@@ -60,17 +62,18 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
     {locked && <p className="session-readonly">正在运行，可用列表暂时不能改。这次运行用的是开始时的那一份。</p>}
     <div className="skill-columns">
       <section aria-label="示例">
-        <h3>示例</h3>
+        <h3><Icon name="book" />示例</h3>
         <p className="skill-note">预览不等于发给了模型。加入可用列表以后，模型才看得到它的名称和用途。</p>
         {examples.map(example => { const added = list.some(item => item.example === example.name); return <article key={example.name} className="skill-card" {...(previewing === example.name ? { ref: opened } : {})}>
           <h4>{example.label} · <code>{example.name}</code></h4><p>{example.skill.description}</p>
           <details open={previewing === example.name}><summary onClick={event => { event.preventDefault(); setPreviewing(previewing === example.name ? null : example.name); }}>预览</summary><RawText wrap text={example.file} label={`${example.name} 原文`} /></details>
-          <button disabled={disabled || added || full} onClick={() => void change(() => store.add(workspaceId, example.skill, example.name), `加入了 ${example.name}。`)}>{added ? '已在可用列表' : '加入可用列表'}</button>
+          {added ? <span className="skill-added"><Done>已在可用列表</Done></span>
+            : <button className="skill-add" disabled={disabled || full} onClick={() => void change(() => store.add(workspaceId, example.skill, example.name), `加入了 ${example.name}。`)}><Icon name="plus" />加入可用列表</button>}
         </article>; })}
       </section>
       <section aria-label="可用列表">
-        <h3>可用列表（{list.length} / {SKILL_LIMITS.maxAvailable}）</h3>
-        {skills && !list.length && <p className="skill-note">还没有。从左边加一份示例，或者在下面导入。</p>}
+        <h3><Icon name="folder" />可用列表（{list.length} / {SKILL_LIMITS.maxAvailable}）</h3>
+        {skills && !list.length && <p className="ui-empty"><span className="station-symbol"><Icon name="folder" size={21} /></span>还没有。从左边加一份示例，或者在下面导入。</p>}
         {list.map(skill => { const example = examples.find(item => item.name === skill.example); return <article key={skill.name} className="skill-card" data-skill={skill.name}>
           <h4><code>{skill.name}</code></h4><p>{skill.description}</p><p className="skill-state">{skillState(archive, skill.name)}</p>
           {editing === skill.name ? <SkillEditor skill={skill} disabled={disabled} onCancel={() => setEditing(null)} onSave={async next => { if (await change(() => store.update(workspaceId, skill.name, next), `改好了 ${next.name}。`)) setEditing(null); }} />
@@ -79,11 +82,11 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
       </section>
     </div>
     <section aria-label="导入" className="skill-import">
-      <h3>导入</h3>
+      <h3><Icon name="plus" />导入</h3>
       <p className="skill-note">贴一份 SKILL.md，或者选一个文件。只收文字：名称、用途和正文。</p>
       <textarea aria-label="SKILL.md 原文" rows={6} value={pasted} disabled={disabled} onChange={event => setPasted(event.target.value)} />
-      <div className="actions"><button disabled={disabled || full || !pasted.trim()} onClick={() => void importText(pasted)}>导入</button>
-        <label className="skill-file">选文件<input type="file" accept=".md,text/markdown,text/plain" disabled={disabled || full} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void file.text().then(importText); }} /></label></div>
+      <div className="actions"><button className="primary" disabled={disabled || full || !pasted.trim()} onClick={() => void importText(pasted)}>导入</button>
+        <label className="skill-file"><Icon name="folder" size={15} />选文件<input type="file" accept=".md,text/markdown,text/plain" disabled={disabled || full} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void file.text().then(importText); }} /></label></div>
     </section>
     {message && <p className="skill-message" role="status">{message}</p>}
   </div>;

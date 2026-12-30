@@ -65,7 +65,11 @@ it('选人：四张卡片，写明回信的是接上的模型；选完放她的�
   expect(screen.getAllByRole('radio').map(item => item.getAttribute('aria-label'))).toEqual(['DeepSeek，憨厚可爱', 'GPT，沉稳冷静', 'Gemini，调皮活泼', 'Claude，成熟优雅']);
   expect(document.querySelector('.staff-note')?.textContent).toBe('名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型：deepseek-flash。');
   fireEvent.click(screen.getByRole('radio', { name: /Claude/ })); expect(screen.getByPlaceholderText('Claude')).toBeTruthy();
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: ' 阿书 ' } }); press('就是她了');
+  const name = screen.getByRole<HTMLInputElement>('textbox', { name: '叫什么？' });
+  expect(name.form).toBe(screen.getByRole<HTMLInputElement>('radio', { name: /Claude/ }).form);
+  expect(document.getElementById(name.getAttribute('aria-describedby')!)).toBe(document.querySelector('.staff-note'));
+  fireEvent.change(name, { target: { value: ' 阿书 ' } });
+  screen.getByText(`4 / ${name.maxLength}`); press('就是她了');
   expect(picked()).toEqual({ id: 'reader', name: '阿书' }); expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog').querySelector('h2')?.textContent).toBe('认识一下阿书'); expect(document.querySelector('.story-text')?.textContent).toBe('站长，您好。我是阿书，幸会。');
   expect(document.querySelectorAll('.story-text')).toHaveLength(5); screen.getByRole('button', { name: '开工' }); expect(document.querySelector('.story-count')).toBeNull();
@@ -196,6 +200,19 @@ it('收尾一页：感谢信还是一封信，下面是员工说的话，按一�
 it('只有一封信的时候没人说话：人物待着，也没有“台词”标签', () => {
   render(<StoryDialog scene="level-01/opening" onClose={() => {}} />);
   expect(portrait()).toBe('idle'); expect(screen.queryByText('台词')).toBeNull(); screen.getByRole('button', { name: '去接线' });
+});
+it('开业第一天没选人时显示信封，选好人重看时显示自己的员工', () => {
+  const opening = <StoryDialog scene="level-01/opening" vacant onClose={() => {}} />;
+  const ui = render(opening);
+  expect(ui.container.querySelector('.opening-letter')?.getAttribute('aria-hidden')).toBe('true');
+  expect(ui.container.querySelector('.story-letter')?.textContent).toContain('老站长');
+  expect(ui.container.querySelector('.employee-portrait')).toBeNull();
+  ui.unmount();
+  hire('cat');
+  const replay = render(opening);
+  expect(replay.container.querySelector('.opening-letter')).toBeNull();
+  expect(portrait()).toBe('idle');
+  expect(replay.container.querySelector('.story-figure img')?.getAttribute('src')).toContain('/cat/');
 });
 
 it('没看过就自动打开，关掉以后记住；重看不受影响', () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../../ui/Icon';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
 import { componentAppearance, componentTitle, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
@@ -64,10 +65,10 @@ interface IntroDialogProps { kinds: readonly string[]; agent: boolean; ports(kin
 const AGENT = 'agent';
 function ComponentIntroDialog({ kinds, agent, ports, replay, close }: IntroDialogProps) {
   const pages = agent ? [AGENT, ...kinds] : kinds, [at, setAt] = useState(0), kind = pages[Math.min(at, pages.length - 1)]!, last = at >= pages.length - 1, count = pages.length > 1 ? ` ${at + 1} / ${pages.length}` : '';
-  return <CenterDialog className="intro-dialog" kicker={replay ? '组件介绍' : `${kind === AGENT ? '开始之前' : '新组件'}${count}`} title={kind === AGENT ? 'Agent 是什么' : COMPONENT_INTROS[kind]?.title ?? kind} close={close}
-    actions={<>{at > 0 && <button type="button" onClick={() => setAt(at - 1)}>上一个</button>}{last
-      ? <button type="button" className="primary" data-autofocus onClick={close}>{replay ? '看好了' : '知道了'}</button>
-      : <button type="button" className="primary" data-autofocus onClick={() => setAt(at + 1)}>下一个</button>}</>}>
+  return <CenterDialog icon={kind === AGENT ? 'book' : 'component'} className="intro-dialog" kicker={replay ? '组件介绍' : `${kind === AGENT ? '开始之前' : '新组件'}${count}`} title={kind === AGENT ? 'Agent 是什么' : COMPONENT_INTROS[kind]?.title ?? kind} close={close}
+    actions={<>{at > 0 && <button type="button" onClick={() => setAt(at - 1)}><Icon name="arrowLeft" />上一个</button>}{last
+      ? <button type="button" className="primary" data-autofocus onClick={close}><Icon name="check" />{replay ? '看好了' : '知道了'}</button>
+      : <button type="button" className="primary" data-autofocus onClick={() => setAt(at + 1)}>下一个<Icon name="arrowRight" /></button>}</>}>
     {kind === AGENT ? <AgentPage /> : <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} pairPorts={COMPONENT_INTROS[kind]?.pair ? ports(COMPONENT_INTROS[kind]!.pair!) : undefined} />}
   </CenterDialog>;
 }

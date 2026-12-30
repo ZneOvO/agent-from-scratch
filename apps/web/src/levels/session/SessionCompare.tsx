@@ -51,7 +51,7 @@ export function SessionCompareDialog({ compare, now, close, chat, Extra, Before 
   const did = Extra && (runs.before && before || runs.after && after) ? <section className="compare-did" aria-label="她做了什么"><h4>她做了什么</h4><div className="compare-row" data-kind="did">
     {one(compare.before, runs.before && before ? <Extra now={now} run={runs.before} /> : !runs.before && Before ? <Before now={now} /> : <p className="compare-gap">{missing}</p>)}
     {one(compare.after, runs.after && after ? <Extra now={now} run={runs.after} /> : <p className="compare-gap">{none}</p>)}</div></section> : null;
-  return <CenterDialog title={`对照：${compare.before} 和 ${compare.after}`} close={close} className="session-dialog compare-dialog">
+  return <CenterDialog icon="compare" title={`对照：${compare.before} 和 ${compare.after}`} close={close} className="session-dialog compare-dialog">
     {!did && found && <p className="compare-said">最后一次叫她时递过去的东西，一段对一段。{comparisonSaid(found)}</p>}
     {heads}
     {did ? <>{did}{found && <details className="compare-sent"><summary>最后一次叫她，递过去的东西<small>{comparisonSaid(found)}</small></summary>{sent}</details>}</> : sent}

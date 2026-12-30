@@ -95,7 +95,7 @@ const goneText = ({ gone = '（丢了）' }: { readonly label: string; readonly 
 /** “试两种设置”的窗口：同一段历史，用两种设置各压缩一次，并排看大小和丢了什么。 */
 export function TrialsDialog({ archive, status, attempt: latest, lesson, disabled: locked, unready = null, onWiring, columns, onChange, onTry, onChoose, close }: TrialsDialogProps) {
   const attempt = latest?.sessionId === archive.session.agentSessionId ? latest : undefined, disabled = locked || archive.history.groups.length === 0;
-  return <CenterDialog title="试两种设置" className="session-dialog trials-dialog" close={close}><div className="context-compare" data-look="trials">
+  return <CenterDialog icon="sliders" title="试两种设置" className="session-dialog trials-dialog" close={close}><div className="context-compare" data-look="trials">
     {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经压缩过。先点“撤销”，让两种设置压缩同一段对话。</p>}
     <p>各试一次，比一比大小，再看站长的要求还在不在。试的结果不影响现在的上下文。</p>
     {unready && <Unready block={unready} onWiring={onWiring} />}

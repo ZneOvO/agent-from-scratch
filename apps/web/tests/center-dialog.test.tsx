@@ -106,6 +106,10 @@ it('任务完成页：盖章（通关盖大的）、这次的回信、学到了�
   const view = render(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} reply={<pre>您好</pre>} learned="LLM Call 把您的话交给模型" onward={{ label: '下一个任务：回第一封信', run }} close={close} />);
   expect(screen.getByRole('dialog', { name: '任务 1 完成' }).textContent).toContain('任务完成');
   expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('false');
+  const stamp = () => dialog()!.querySelector<SVGSVGElement>('.done-stamp > .postmark')!;
+  expect(stamp().textContent).toBe('线通了');
+  expect(stamp().getAttribute('aria-hidden')).toBe('true');
+  expect(stamp().getAttribute('focusable')).toBe('false');
   expect(dialog()?.textContent).toContain('这次的回信'); expect(dialog()?.textContent).toContain('LLM Call 把您的话交给模型'); expect(document.activeElement).toBe(next());
   fireEvent.click(screen.getByRole('button', { name: '先留在这里看看' })); expect([close.mock.calls.length, run.mock.calls.length]).toEqual([1, 0]);
   fireEvent.click(next()); expect([close.mock.calls.length, run.mock.calls.length]).toEqual([2, 1]);
@@ -113,8 +117,11 @@ it('任务完成页：盖章（通关盖大的）、这次的回信、学到了�
   expect(next().hasAttribute('disabled')).toBe(true); expect(dialog()?.textContent).toContain('方案还有要改的地方');
   view.rerender(<TaskDoneDialog title="这一关通关了" stamp={stampLines('一件没落')} last onward={{ label: '进入第二关', run }} close={close} />);
   expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('true'); expect(dialog()?.textContent).not.toContain('学到了');
+  expect([...stamp().querySelectorAll('text')].map(line => line.textContent)).toEqual(['一件', '没落']);
   // 后面没有关卡了：不放往下走的按钮，还能留下看看。
   view.rerender(<TaskDoneDialog title="这一关通关了" stamp={['毕业']} last onward={null} close={close} />); expect([...document.querySelectorAll('footer button')].map(button => button.textContent)).toEqual(['先留在这里看看']);
+  expect(stampLines('')).toEqual([]);
+  expect(stampLines('留下要紧的')).toEqual(['留下', '要紧的']);
   expect(stampLines('各办各的事情')).toEqual(['各办各', '的事情']);
 });
 

@@ -35,10 +35,10 @@ function height(page: ReturnType<typeof pagesOf>[number]): number {
   const reply = page.asked ? Math.max(...page.asked.options.map(option => rows(option.reply, 25))) : 0;
   const says = page.lines.flatMap(line => line.kind === 'say' ? [rows(line.text, 25)] : []), letters = page.lines.flatMap(line => line.kind === 'letter' ? [line] : []);
   const spoken = [...(reply ? [reply] : []), ...says];
-  const body = (page.asked ? 43 : 0) + (spoken.length ? 27 + spoken.reduce((sum, count) => sum + count * 27.2 + 8, 0) : 0)
+  const body = (page.asked ? 47 : 0) + (spoken.length ? 31 + spoken.reduce((sum, count) => sum + count * 27.2 + 8, 0) : 0)
     + letters.reduce((sum, letter) => sum + 62 + 27 + letter.lines.reduce((total, text) => total + rows(text, 26) * 26.6, 0), 0) + (page.ask ? 47 + page.ask.options.length * 52 : 0);
-  // 标题行约 70，按钮行约 62，正文上下留白 32。
-  return 70 + 62 + Math.max(232, body + 32);
+  // 标题行约 84，按钮行最多 77，正文上下留白 28，人物连留白高 240。
+  return 2 + 84 + 77 + 28 + Math.max(240, body);
 }
 
 describe.each(SCENE_KEYS)('%s', (key: SceneKey) => {

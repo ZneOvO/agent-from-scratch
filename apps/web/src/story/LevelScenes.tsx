@@ -6,7 +6,7 @@ import type { SceneKey } from './lines';
 
 interface Props {
   opening: SceneKey; closing: SceneKey;
-  /** 第一关用：还没选过员工时，开场里的人物画剪影。 */
+  /** 第一关用：还没选过员工时，开场画老站长的来信。 */
   vacant?: boolean;
   /** 教学页这类弹窗都关掉了，才放剧情。 */
   ready: boolean;

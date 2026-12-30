@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../style.css';
 import './preview.css';
+import { setReduceMotion } from '../../ui/motion';
 import { ModelReply } from '../../components/ModelReply';
 import { EmployeeCard, StaffPicker, StaffProvider, StoryDialog, createStaffStore, createStorySeen, useScene } from '../index';
 import type { SceneKey } from '../index';
@@ -21,14 +22,14 @@ function SceneButton({ scene, seen, reduceMotion }: { scene: SceneKey; seen: Ret
   // 预览页里不自动弹，几段会叠在一起。
   const view = useScene(scene, { seen, ready: false }), employee = useEmployee(false);
   return <><button type="button" onClick={view.replay}>{sceneFor(scene, employee).title}</button>
-    {view.open && <StoryDialog scene={scene} reduceMotion={reduceMotion} onClose={view.close} />}</>;
+    {view.open && <StoryDialog scene={scene} vacant={scene === 'level-01/opening'} reduceMotion={reduceMotion} onClose={view.close} />}</>;
 }
 
 function Preview() {
   const [model, setModel] = useState<string | null>('deepseek-flash');
   const [reaction, setReaction] = useState<ReactionKey | null>('level-06/start');
-  const [picking, setPicking] = useState(false);
-  const system = useStill(), [override, setOverride] = useState<boolean | null>(null), reduceMotion = override ?? system;
+  const [picking, setPicking] = useState(() => location.hash === '#staff');
+  const reduceMotion = useStill();
   const [{ seen, visit }, restart] = useState(() => ({ seen: createStorySeen(seenKey), visit: 0 }));
   const store = useStaffStore(), employee = useEmployee(false);
   return <main className="story-preview">
@@ -37,7 +38,7 @@ function Preview() {
       <div role="group" aria-label="员工">{allEmployees().map(item => <button type="button" key={item.id} aria-pressed={employee.id === item.id} onClick={() => store.set({ id: item.id!, name: '' })}>{item.name}</button>)}</div>
       <button type="button" onClick={() => setPicking(true)}>打来应聘</button>
       <label>模型名称 <input value={model ?? ''} placeholder="没连接" onChange={event => setModel(event.target.value || null)} /></label>
-      <label><input type="checkbox" checked={reduceMotion} onChange={event => setOverride(event.target.checked)} /> 减少动态效果</label>
+      <label><input type="checkbox" checked={reduceMotion} onChange={event => setReduceMotion(event.target.checked)} /> 减少动态效果</label>
     </div>
     {picking && <StaffPicker model={model} onClose={() => setPicking(false)} />}
 

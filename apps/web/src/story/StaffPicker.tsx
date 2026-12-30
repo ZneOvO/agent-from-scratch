@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Icon } from '../ui/Icon';
 import { playExit } from '../ui/motion';
 import { EmployeePortrait, useStill } from './EmployeePortrait';
 import { StoryDialog } from './StoryDialog';
@@ -36,18 +37,31 @@ export function StaffPicker({ model, change = false, onClose }: Props) {
     store.set({ id, name: typed === employeeFor({ id, name: '' }).name ? '' : typed });
     if (change) onClose(); else setIntroducing(true);
   };
-  return <dialog ref={dialog} className="staff-dialog ui-dialog" aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header><h2 id={title}>{change ? '换人，或者改个名字' : '电话响了，有人来应聘'}</h2><button type="button" onClick={onClose}>{change ? '关闭' : '等会儿再选'}</button></header>
+  return <dialog ref={dialog} className="staff-dialog station-dialog ui-dialog" data-still={still} aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header>
+      <span className="station-symbol" data-ringing={!change}><Icon name={change ? 'pencil' : 'phone'} size={21} /></span>
+      <h2 id={title}>{change ? '换人，或者改个名字' : '电话响了，有人来应聘'}</h2>
+      <button type="button" onClick={onClose}>{change ? '关闭' : '等会儿再选'}<Icon name="close" /></button>
+    </header>
     <form id={`${title}-form`} className="staff-body" onSubmit={event => { event.preventDefault(); choose(); }}>
-        <div className="staff-cards" role="radiogroup" aria-label="选一位员工">{allEmployees().map(employee => <label key={employee.id} className="staff-card" data-selected={employee.id === id}>
-          <input type="radio" name="staff" value={employee.id!} checked={employee.id === id} aria-label={`${employee.name}，${employee.trait}`} onChange={() => setId(employee.id!)} />
-          <span className="staff-figure"><EmployeePortrait employee={employee} state={employee.id === id ? 'talk' : 'idle'} still={still} /></span>
-          <strong>{employee.name}</strong><small>{employee.trait}</small><span className="staff-ring">“{employee.ring}”</span>
-        </label>)}</div>
-        <label className="staff-name"><span>叫什么？</span><input value={name} maxLength={NAME_LIMIT} autoComplete="off" spellCheck={false} placeholder={employeeFor({ id, name: '' }).name} onChange={event => setName(event.target.value)} /></label>
-        <p className="staff-note">名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型{model ? `：${model}` : ''}。</p>
+      <div className="staff-cards" role="radiogroup" aria-label="选一位员工">{allEmployees().map(employee => <label key={employee.id} className="staff-card" data-character={employee.id} data-selected={employee.id === id}>
+        <input type="radio" name="staff" value={employee.id!} checked={employee.id === id} aria-label={`${employee.name}，${employee.trait}`} aria-describedby={`${title}-${employee.id}`} onChange={() => setId(employee.id!)} />
+        <span className="staff-figure"><EmployeePortrait employee={employee} state={employee.id === id ? 'talk' : 'idle'} still={still} /></span>
+        <span className="staff-check"><Icon name="check" size={14} /></span>
+        <strong>{employee.name}</strong><small>{employee.trait}</small>
+        <span className="staff-ring" id={`${title}-${employee.id}`}>“{employee.ring}”</span>
+      </label>)}</div>
     </form>
-    <footer><button type="submit" form={`${title}-form`} className="primary">{change ? '就这样' : '就是她了'}</button></footer>
+    <footer>
+      <label className="staff-name" htmlFor={`${title}-name`}>叫什么？</label>
+      <div className="staff-field">
+        <Icon name="pencil" />
+        <input className="station-field" id={`${title}-name`} form={`${title}-form`} aria-describedby={`${title}-note`} value={name} maxLength={NAME_LIMIT} autoComplete="off" spellCheck={false} placeholder={employeeFor({ id, name: '' }).name} onChange={event => setName(event.target.value)} />
+        <span aria-hidden="true">{name.length} / {NAME_LIMIT}</span>
+      </div>
+      <p id={`${title}-note`} className="staff-note">名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型{model && <>：<strong>{model}</strong></>}。</p>
+      <button type="submit" form={`${title}-form`} className="primary">{change ? '就这样' : '就是她了'}<Icon name={change ? 'check' : 'arrowRight'} size={18} /></button>
+    </footer>
   </dialog>;
 }
 

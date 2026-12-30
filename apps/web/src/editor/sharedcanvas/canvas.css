@@ -2,8 +2,7 @@
 
 .teaching-canvas { position:relative; font:14px/1.45 var(--font-ui); color:var(--ink); background:var(--bg-canvas); border:0; border-radius:0; overflow:hidden; height:100%; display:flex; flex-direction:column; min-height:360px; padding:0; margin:0; --shelf-inset:224px; }
 .teaching-canvas button,.teaching-canvas input,.teaching-canvas textarea { font:inherit; }
-.teaching-canvas button { cursor:pointer; border:1px solid var(--workshop-line); background:var(--workshop-node); border-radius:8px; padding:6px 10px; color:inherit; }
-.teaching-canvas button:hover { background:var(--bg-hover); }
+.teaching-canvas button { padding:6px 10px; }
 .teaching-canvas button:disabled { opacity:.45; cursor:default; }
 /* These are drag handles, sized and placed by the canvas: pressing must not move them. */
 .canvas-port-label,.canvas-curve,.canvas-reconnect { --press:1; }
@@ -55,7 +54,7 @@
 .canvas-inspector h2 { font-size:18px; margin:0; }
 .canvas-inspector small { overflow-wrap:anywhere; font-size:12px; }
 .canvas-inspector label { display:block; margin:10px 0; }
-.canvas-inspector input,.canvas-inspector textarea { box-sizing:border-box; width:100%; border:1px solid var(--workshop-line); padding:8px; border-radius:6px; background:var(--workshop-node); }
+.canvas-inspector input,.canvas-inspector textarea { padding:8px; }
 .canvas-inspector pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; background:var(--workshop-board); padding:10px; }
 .canvas-inspector h3 { font-size:14px; border-top:1px solid var(--workshop-line); padding-top:12px; }
 .canvas-inspector>button { margin:4px 5px 4px 0; }
@@ -242,30 +241,34 @@
 .canvas-surface { flex:1; min-width:0; position:relative; transition:box-shadow var(--dur-fast) var(--ease); }
 .teaching-canvas .react-flow__controls { display:none; }
 .teaching-canvas .icon-button { width:32px; height:32px; padding:0; border:0; border-radius:8px; background:transparent; }
-.teaching-canvas .icon-button:hover:enabled { background:var(--bg-hover); }
+.teaching-canvas .icon-button:hover:enabled { color:var(--accent-ink); background:var(--accent-wash); }
 
 /* Component box */
 .canvas-shelf { position:relative; z-index:4; display:flex; flex-direction:column; flex:none; width:212px; margin:12px 0 12px 12px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 /* Folding: the box changes width, and what it gains fades in. */
 .canvas-shelf { transition:width var(--dur) var(--ease); }
-.canvas-shelf h2 { white-space:nowrap; }
-.canvas-shelf :is(h2,h3,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { transition:opacity var(--dur) var(--ease) var(--dur-fast); }
-@starting-style { .canvas-shelf :is(h2,h3,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { opacity:0; } }
+.canvas-shelf :is(h2,h3,h4) { white-space:nowrap; }
+.canvas-shelf :is(h2,h3,h4,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { transition:opacity var(--dur) var(--ease) var(--dur-fast); }
+@starting-style { .canvas-shelf :is(h2,h3,h4,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { opacity:0; } }
 .canvas-toolbar,.canvas-edge-actions,.canvas-toast { transition:left var(--dur) var(--ease); }
-.canvas-shelf-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 4px 14px; }
-.canvas-shelf h2 { margin:0; font-size:13px; font-weight:600; }
+.canvas-shelf-head { display:flex; align-items:center; flex:none; padding:8px 7px 4px 14px; }
+.canvas-shelf-head .icon-button { flex:none; margin-left:auto; }
+.canvas-shelf h2 { display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden; margin:0; font-size:14px; font-weight:600; }
+.canvas-shelf h2 .ui-icon { color:var(--accent); }
 .canvas-shelf .canvas-notice.repair { display:block; flex:none; margin:4px 10px 6px; padding:6px 8px; border-radius:var(--radius-sm); background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
-.teaching-canvas .canvas-locate { flex:none; height:32px; margin:2px 10px 6px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-subtle); color:var(--ink); font:inherit; font-size:12px; }
-.canvas-shelf-list { flex:1; min-height:0; overflow-y:auto; padding:0 6px 8px; }
+.teaching-canvas .canvas-locate { flex:none; height:34px; margin:4px 10px 6px; padding-block:0; padding-left:10px; border-radius:var(--radius-md); font-size:12px; }
+.teaching-canvas .canvas-locate:not(:hover,:focus) { background-color:var(--bg-subtle); border-color:var(--line); color:var(--ink-2); box-shadow:none; }
+.canvas-shelf-list { flex:1; min-height:0; overflow:hidden auto; padding:0 6px 8px; }
+.canvas-shelf-role { border-radius:0; background:transparent; }
 .canvas-shelf-role + .canvas-shelf-role { margin-top:6px; padding-top:4px; border-top:1px solid var(--line-soft); }
 .canvas-shelf .canvas-shelf-role h3 { margin:0; padding:10px 8px 0; color:var(--ink); font-size:12.5px; font-weight:650; }
 .canvas-shelf-role[data-role=act] h3::before { content:""; display:inline-block; width:3px; height:11px; margin-right:6px; border-radius:2px; background:var(--tone-control); vertical-align:-1px; }
 .canvas-shelf-group h4 { margin:0; padding:8px 8px 4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .canvas-shelf-item { display:flex; align-items:center; gap:4px; }
-.teaching-canvas .canvas-shelf-part { --press:.975; display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:36px; padding:0 8px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; touch-action:none; user-select:none; }
-.teaching-canvas .canvas-shelf-part:hover:enabled { background:var(--bg-hover); }
+.teaching-canvas .canvas-shelf-part { --press:.975; display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:36px; padding:0 8px; border:0; border-radius:var(--radius-md); background:transparent; font-size:13px; text-align:left; touch-action:none; user-select:none; }
+.teaching-canvas .canvas-shelf-part:hover:enabled { color:var(--ink); background:color-mix(in srgb,var(--component-accent,var(--accent)) 9%,var(--bg-surface)); }
 .teaching-canvas .canvas-shelf-part:disabled { opacity:1; color:var(--ink-muted); }
-.canvas-shelf-part > span:not(.canvas-shelf-icon) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.canvas-shelf-part > span:not(.canvas-shelf-icon) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:opacity var(--dur-fast) var(--ease) var(--dur-fast); }
 .canvas-shelf-icon { display:grid; place-items:center; flex:none; width:24px; height:24px; color:var(--component-accent); }
 .canvas-shelf-icon svg { width:17px; height:17px; }
 /* 组件箱里的小图标也分两种：做事的是带紫边的方块，只给数据的是折了角的小纸片。 */
@@ -274,7 +277,7 @@
 .canvas-shelf-role[data-role=data] .canvas-shelf-icon::before { content:""; position:absolute; top:-1px; right:-1px; width:var(--fold); height:var(--fold); background:linear-gradient(to top right,color-mix(in srgb,var(--tone-data) 30%,var(--bg-surface)) calc(50% - 1px),var(--fold-rim) calc(50% - 1px) 50%,transparent 50%); }
 .canvas-shelf-role[data-role] .canvas-shelf-icon svg { width:16px; height:16px; }
 .canvas-shelf-icon { transition:scale var(--dur) var(--ease-pop); }
-.canvas-shelf-part:hover:enabled .canvas-shelf-icon { scale:1.18; }
+.canvas-shelf-part:hover:enabled .canvas-shelf-icon { scale:1.1; }
 .canvas-shelf-part:disabled .canvas-shelf-icon { opacity:.55; }
 .canvas-shelf-existing { display:flex; align-items:center; flex:none; gap:4px; color:var(--ink-muted); font-size:12px; }
 .teaching-canvas .canvas-shelf-existing button { height:22px; padding:0 8px; border:0; border-radius:999px; background:var(--bg-hover); color:var(--ink-muted); font-size:12px; white-space:nowrap; }
@@ -290,15 +293,35 @@
 .teaching-canvas .canvas-shelf-brought > summary { margin:0; padding:4px 8px; color:var(--ink-muted); font-size:12.5px; cursor:pointer; }
 .teaching-canvas .canvas-shelf-brought > button { display:flex; align-items:center; gap:10px; width:100%; height:32px; padding:0 8px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; }
 .teaching-canvas .canvas-shelf-brought > button:hover { background:var(--bg-hover); }
-.canvas-shelf-foot { flex:none; padding:8px 14px 10px; border-top:1px solid var(--line-soft); color:var(--ink-muted); font-size:12px; }
+.canvas-shelf-foot { flex:none; padding:10px 14px 12px; background:var(--bg-subtle); border-top:1px solid var(--line-soft); color:var(--ink-muted); font-size:12px; }
 .canvas-shelf-foot p { margin:0; }
 .teaching-canvas .canvas-shelf-tip { margin:6px 0 0; padding:0; border:0; }
 .teaching-canvas .canvas-shelf-tip > summary { margin:0; color:var(--accent); font-weight:600; cursor:pointer; }
 .canvas-shelf-tip > p { margin-top:4px; line-height:1.8; }
-.canvas-shelf[data-collapsed=true] { width:48px; }
-.canvas-shelf[data-collapsed=true] :is(h2,.canvas-shelf-own,.canvas-shelf-empty,.canvas-shelf-brought,.canvas-locate,.canvas-shelf-group h3,.canvas-shelf-existing,.canvas-shelf-foot,.canvas-notice) { display:none; }
-.canvas-shelf[data-collapsed=true] .canvas-shelf-head { justify-content:center; padding:8px 0 4px; }
+.canvas-shelf[data-collapsed=true] { align-self:flex-start; width:48px; max-height:calc(100% - 24px); }
+/* 折叠时只用一道分隔线区分「只给数据」和「做事」，两级分类标题都随组件箱收起。 */
+.canvas-shelf[data-collapsed=true] :is(h2,h3,h4,.canvas-shelf-empty,.canvas-shelf-brought,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot,.canvas-notice) { display:none; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-head { padding:8px 7px 6px; }
+/* 固定图标列，面板变窄时图标不跟着面板的中心来回移动。 */
+.canvas-shelf[data-collapsed=true] .canvas-shelf-list { flex:0 1 auto; width:min(100%,46px); scrollbar-width:thin; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-role { margin-bottom:0; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-role + .canvas-shelf-role { margin-top:7px; padding-top:7px; border-color:var(--line); }
 .canvas-shelf[data-collapsed=true] .canvas-shelf-part { justify-content:center; padding:0; }
+@media (max-height:540px) {
+  .canvas-shelf[data-collapsed=true] .canvas-shelf-part { height:34px; }
+}
+@supports (interpolate-size:allow-keywords) and (transition-behavior:allow-discrete) {
+  .canvas-shelf :is(h3,h4,.canvas-locate) {
+    interpolate-size:allow-keywords; overflow:hidden;
+    transition:height var(--dur) var(--ease), padding-block var(--dur) var(--ease), margin-block var(--dur) var(--ease), opacity var(--dur-fast) var(--ease) var(--dur-fast), display var(--dur) allow-discrete;
+  }
+  .canvas-shelf[data-collapsed=true] :is(h3,h4,.canvas-locate) { height:0; padding-block:0; margin-block:0; visibility:hidden; transition-delay:0s; }
+  @starting-style {
+    .canvas-shelf[data-collapsed=false] :is(h3,h4,.canvas-locate) { height:0; padding-block:0; margin-block:0; opacity:0; }
+  }
+}
+.canvas-shelf-hint { position:fixed; z-index:1; translate:0 -50%; padding:6px 10px; border-radius:var(--radius-md); pointer-events:none; background:var(--ink); color:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:13px; font-weight:500; white-space:nowrap; transition:opacity var(--dur-fast) var(--ease), translate var(--dur-fast) var(--ease); }
+@starting-style { .canvas-shelf-hint { opacity:0; translate:-4px -50%; } }
 /* The title stays in the accessibility tree: it is the button's name. */
 .canvas-shelf-fresh { flex:none; margin-left:auto; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-style:normal; font-weight:600; line-height:18px; }
 .canvas-shelf[data-collapsed=true] .canvas-shelf-fresh { display:none; }
@@ -307,28 +330,31 @@
 .canvas-shelf-part[data-flash] .canvas-shelf-icon { animation:canvas-shelf-pop var(--dur-confirm) var(--ease-pop) 2; }
 @keyframes canvas-shelf-flash { 0% { background:var(--accent-soft); box-shadow:0 0 0 0 color-mix(in srgb,var(--component-accent,var(--accent)) 55%,transparent); } 100% { box-shadow:0 0 0 10px transparent; } }
 @keyframes canvas-shelf-pop { 40% { scale:1.3; } }
-.canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:not(.canvas-shelf-icon) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:not(.canvas-shelf-icon) { position:absolute; opacity:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* Toolbar: a pill centred under the surface */
 .canvas-toolbar { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset) - var(--side-inset,0px)) / 2); bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:4px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
 .teaching-canvas .canvas-toolbar .canvas-arrange { display:inline-flex; align-items:center; gap:6px; flex:none; height:32px; padding:0 10px; border:0; border-radius:8px; background:transparent; font-size:12px; white-space:nowrap; }
 .teaching-canvas .canvas-toolbar .canvas-arrange:hover:enabled { background:var(--bg-hover); }
 .canvas-toolbar-divider { flex:none; width:1px; height:20px; margin:0 4px; background:var(--line); }
-.canvas-layers { display:flex; flex:none; gap:2px; }
+.canvas-layers { display:flex; flex:none; gap:2px; padding:2px; margin:-2px; border-radius:var(--radius-lg); background:var(--bg-inset); }
 .teaching-canvas .canvas-layers button { height:32px; padding:0 12px; border:0; border-radius:8px; background:transparent; }
-.teaching-canvas .canvas-layers button:hover { background:var(--bg-hover); }
-.teaching-canvas .canvas-layers button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+.teaching-canvas .canvas-layers button:hover { background:var(--bg-subtle); }
+.teaching-canvas .canvas-layers button[aria-pressed=true] { background:var(--bg-surface); color:var(--accent-ink); box-shadow:var(--shadow-node); font-weight:600; }
 .canvas-zoom { position:relative; display:grid; place-items:center; flex:none; min-width:44px; height:32px; border-radius:8px; color:var(--ink); font-variant-numeric:tabular-nums; }
-.canvas-zoom:hover { background:var(--bg-hover); }
+.canvas-zoom { transition:color var(--dur-fast) var(--ease),background-color var(--dur-fast) var(--ease); }
+.canvas-zoom:hover { background:var(--accent-wash); color:var(--accent-ink); }
 .canvas-zoom select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-.canvas-zoom:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.canvas-zoom:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
 .teaching-canvas .canvas-view-menu { position:relative; flex:none; margin:0; padding:0; border:0; }
 .teaching-canvas .canvas-view-menu > summary { display:grid; place-items:center; width:32px; height:32px; margin:0; border-radius:8px; list-style:none; cursor:pointer; }
 .canvas-view-menu > summary::-webkit-details-marker { display:none; }
 .teaching-canvas .canvas-view-menu > summary:hover,.teaching-canvas .canvas-view-menu[open] > summary { background:var(--bg-hover); }
-.canvas-view-menu > div { position:absolute; right:0; bottom:calc(100% + 10px); display:grid; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-pop); }
+.canvas-view-menu > div { position:absolute; right:0; bottom:calc(100% + 10px); display:grid; gap:2px; padding:6px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); }
 .teaching-canvas .canvas-view-menu label { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; font-size:13px; white-space:nowrap; }
-.teaching-canvas .canvas-view-menu label input { width:auto; accent-color:var(--accent); }
+.teaching-canvas .canvas-view-menu label { padding:6px 10px; border-radius:var(--radius-md); cursor:pointer; transition:background-color var(--dur-fast) var(--ease); }
+.teaching-canvas .canvas-view-menu label:is(:hover,:focus-within) { background:var(--accent-wash); }
+.teaching-canvas .canvas-view-menu label input { margin:0; }
 .canvas-toolbar .canvas-edit-state { display:inline-flex; align-items:center; gap:5px; flex:none; height:26px; margin-left:4px; padding:0 10px; border-radius:999px; background:var(--warning-soft); color:var(--warning-ink); }
 /* Being editable is the normal case: said to assistive technology, not drawn. */
 .canvas-toolbar .canvas-edit-state[data-state=editable] { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip-path:inset(50%); }
@@ -337,6 +363,10 @@
 .react-flow__node.inspected .component-assembly { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
 .react-flow__node.inspected .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-rim-width:2.5px; }
 
+@media (max-width: 860px) {
+  .teaching-canvas .canvas-toolbar { left:50%; bottom:8px; width:max-content; max-width:calc(100% - 16px); flex-wrap:wrap; justify-content:center; }
+  .teaching-canvas .canvas-toolbar .canvas-toolbar-divider { margin-inline:2px; }
+}
 /* A side panel in a narrow window leaves the toolbar little room: drop what has another way in. */
 @media (max-width:1280px) {
   .teaching-canvas[data-side=open] .canvas-toolbar :is([aria-label="缩小画布"],[aria-label="放大画布"],[aria-label="配置详情"],.canvas-edit-more) { display:none; }

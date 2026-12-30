@@ -19,7 +19,7 @@ afterEach(() => { cleanup(); setReduceMotion(null); delete proto.getAnimations; 
 
 function Sample({ open }: { open: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null), leaving = useExit(dialog);
-  return <section>{open && <dialog ref={leaving} open className="ui-dialog"><h2 id="title">运行设置</h2><input type="password" name="key" defaultValue="secret" /><select defaultValue="b"><option value="a">a</option><option value="b">b</option></select></dialog>}</section>;
+  return <section>{open && <dialog ref={leaving} open className="ui-dialog"><h2 id="title">运行设置</h2><input type="password" name="key" defaultValue="secret" /><select defaultValue="b"><option value="a">a</option><option value="b">b</option></select><video autoPlay muted src="/sample.webm" poster="/cover.png" /></dialog>}</section>;
 }
 
 it('弹窗关掉时留一个点不到的副本，放完动画就删；副本不算“有弹窗开着”，也不带 key', async () => {
@@ -31,6 +31,9 @@ it('弹窗关掉时留一个点不到的副本，放完动画就删；副本不�
   expect(ghost.inert).toBe(true); expect(ghost.getAttribute('aria-hidden')).toBe('true'); expect(ghost.style.left).toBe('40px');
   expect(document.querySelector('dialog')).toBeNull(); expect(document.getElementById('title')).toBeNull();
   expect(ghost.querySelector('input')!.value).toBe(''); expect(ghost.querySelector('select')!.value).toBe('b');
+  expect(ghost.querySelector('input')!.hasAttribute('value')).toBe(false);
+  const video = ghost.querySelector('video')!;
+  expect(video.autoplay).toBe(false); expect(video.hasAttribute('src')).toBe(false); expect(video.getAttribute('poster')).toBe('/cover.png');
   await motion.end();
   expect(document.querySelector('[data-leaving]')).toBeNull();
 });

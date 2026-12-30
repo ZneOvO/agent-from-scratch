@@ -39,9 +39,18 @@
 
 /* 对话这一块：上面一行名字，中间自己滚，底下是写字的框。 */
 .session-talk { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+.session-none { display:grid; justify-items:center; margin:auto; padding:24px; text-align:center; overflow:auto; }
+.session-none svg { width:min(160px, 24vh); margin-bottom:14px; }
+.session-none use { animation:session-plane var(--dur-confirm) var(--ease) backwards; }
+@keyframes session-plane { from { opacity:0; translate:-20px 12px; } }
+.session-none h3 { font-size:17px; }
+.session-none p { max-width:36em; margin:0; color:var(--ink-muted); font-size:14px; line-height:1.8; }
 .session-talk-head { display:flex; align-items:center; gap:12px; flex:none; min-width:0; padding:10px 18px; border-bottom:1px solid var(--line-soft); }
 .session-talk-head h3 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:15px; text-overflow:ellipsis; white-space:nowrap; }
 .session-talk-head > button { flex:none; }
+.session-talk-head .chat-link { display:inline-flex; align-items:center; gap:5px; padding:3px 6px; color:var(--ink-muted); border-radius:var(--radius-sm); }
+.session-talk-head .chat-link:enabled:hover { color:var(--accent); background:var(--accent-wash); text-decoration:none; }
+.session-talk-head .chat-link:last-child:enabled:hover { color:var(--danger-ink); background:var(--danger-soft); }
 .session-talk-note { flex:none; margin:0; padding:7px 18px; background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
 .session-scroll { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
 .session-messages { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
@@ -50,13 +59,14 @@
 .session-newer { position:absolute; right:0; bottom:10px; left:0; display:flex; justify-content:center; pointer-events:none; }
 .session-newer > button { padding:4px 14px; border-radius:999px; box-shadow:var(--shadow-panel); font-size:12px; pointer-events:auto; }
 .session-empty { margin:auto; padding:24px 16px; color:var(--ink-muted); text-align:center; }
-.chat-mine { align-self:flex-end; max-width:80%; padding:9px 14px; border-radius:var(--radius-lg); background:var(--accent-soft); color:var(--ink); }
+.chat-mine { align-self:flex-end; max-width:80%; padding:9px 14px; border-radius:var(--radius-xl) var(--radius-xl) 4px var(--radius-xl); background:var(--accent-soft); color:var(--ink); }
 .chat-mine > small { display:block; color:var(--accent-ink); font-size:12px; font-weight:600; }
 .chat-hers { align-self:flex-start; max-width:92%; min-width:0; }
 .chat-hers > small { display:block; margin:0 0 3px 2px; color:var(--ink-muted); font-size:12px; }
-.chat-bubble { padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); overflow-wrap:anywhere; }
+.chat-bubble { padding:10px 14px; border:1px solid var(--line); border-radius:4px var(--radius-xl) var(--radius-xl); box-shadow:var(--shadow-node); background:var(--bg-surface); overflow-wrap:anywhere; }
 .chat-bubble > :first-child { margin-top:0; }
 .chat-bubble > :last-child { margin-bottom:0; }
+.session-messages :is(.chat-mine,.chat-hers,.chat-done),.session-newer > button { animation:ui-appear var(--dur) var(--ease); }
 .chat-done { align-self:stretch; min-width:0; }
 .chat-faded { opacity:.55; }
 .chat-line { align-self:center; margin:4px 0; color:var(--ink-muted); font-size:12px; text-align:center; }
