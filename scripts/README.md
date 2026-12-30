@@ -10,6 +10,7 @@
 | `build-share-image.ts` | `corepack pnpm exec tsx scripts/build-share-image.ts` | 生成分享链接时用的预览图 `apps/web/public/share.jpg`。标题或者人物换了才要重做。不联网 |
 | `level04-context-sizing.ts` | `packages/integrations/tests/context-sizing.test.ts` | 按网页内容测算第四关的上下文容量。纯计算，不联网 |
 | `tutorials/` | 手动运行 | 教学页的内容源文件，以及图解、录像、素材清单的生成和核对工具。见 [tutorials/README.md](tutorials/README.md) |
+| `walkthrough/` | 手动运行 | 初学者走查的工具：开着一个浏览器全程录、初学者用的操作命令、看走到哪了、合成带心里话的录像。见[初学者走查怎么做](../docs/plans/learner-experience/walkthrough-method.md) |
 
 `pnpm dev`、`build`、`preview` 直接调用 Vite，`typecheck`、`test`、`test:e2e` 也不经过这个目录。
 
