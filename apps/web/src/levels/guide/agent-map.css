@@ -3,12 +3,18 @@
 .agent-map li { min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-subtle); color:var(--ink-muted); font-size:12px; line-height:1.5; }
 .agent-map small { font-size:12px; }
 .agent-map strong { display:block; margin:2px 0; font-size:14px; font-weight:600; }
-.agent-map li[data-lit=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--ink-2); }
+.agent-map li[data-lit=true] { border-color:var(--accent); background:linear-gradient(var(--accent-wash),var(--accent-soft)); color:var(--ink-2); box-shadow:var(--shadow-node); }
 .agent-map li[data-lit=true] strong { color:var(--accent-ink); }
 .agent-page p { margin:0 0 10px; font-size:15px; line-height:1.7; }
 .agent-page .agent-map { margin-top:16px; }
+.agent-page .agent-map li { animation:ui-appear var(--dur-dialog) var(--ease) backwards; }
+.agent-page .agent-map li:nth-child(2) { animation-delay:calc(var(--dur-fast) / 3); }
+.agent-page .agent-map li:nth-child(3) { animation-delay:calc(2 * var(--dur-fast) / 3); }
+.agent-page .agent-map li:nth-child(4) { animation-delay:var(--dur-fast); }
 /* 完成弹窗里邮戳压在右上角：字让开，四格图在下面铺满。 */
-.task-done > .done-stamp + .agent-progress { padding-right:0; }
-.agent-progress > p { min-height:3.4em; margin:0 100px 0 0; font-size:15px; line-height:1.7; }
-.agent-progress .agent-map { margin-top:24px; }
+.agent-progress > p { align-self:start; margin:0; font-size:15px; line-height:1.7; }
+.task-done > .done-stamp + .agent-progress { display:grid; grid-template-columns:minmax(0,1fr) var(--stamp-gutter); }
+.task-done > .done-stamp + .agent-progress::before { content:""; grid-area:1/2/3/3; min-height:var(--stamp-size); }
+.agent-progress > h3 { align-self:end; }
+.agent-progress .agent-map { grid-column:1/-1; margin-top:24px; }
 @media (max-width:560px) { .agent-map { grid-template-columns:1fr 1fr; } }

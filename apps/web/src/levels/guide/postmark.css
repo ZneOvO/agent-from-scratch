@@ -1,0 +1,51 @@
+/* 邮戳用朱红印泥。通关章加一圈烫金齿边，缩小时仍靠形状区分。 */
+.postmark {
+  --stamp-paper: #fff9f5;
+  --stamp-foil: #ffdc8a;
+  --stamp-gold: #c17b1f;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: #d24a38;
+  rotate: -11deg;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+.postmark[data-level=true] { color: #b93429; --stamp-paper: #fffaed; rotate: -8deg; }
+.postmark-type {
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", "STZhongsong", "Songti SC", var(--font-ui);
+  font-weight: 700;
+  letter-spacing: .045em;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: .45;
+  stroke-linejoin: round;
+}
+
+/* 弹窗出现后落印，触纸时轻轻压缩。收藏册里的小印章保持静止。 */
+:is(.done-stamp, .graduation-stamp) > .postmark {
+  animation: postmark-press var(--dur-confirm) var(--ease) var(--dur) backwards;
+}
+:is(.done-stamp, .graduation-stamp)::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid #d24a38;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: postmark-ring var(--dur-dialog) var(--ease-exit) calc(var(--dur-dialog) + var(--dur-fast) / 2) backwards;
+}
+:is(.done-stamp[data-big=true], .graduation-stamp)::after { border-color: #d89432; }
+@keyframes postmark-press {
+  0% { opacity: 0; scale: 1.38; translate: 2px -7px; transform: rotate(-9deg); animation-timing-function: cubic-bezier(.5, 0, .85, .4); }
+  38% { opacity: 1; scale: .93; translate: 0 1px; transform: rotate(1deg); }
+  61% { scale: 1.035; translate: 0 0; transform: rotate(-.6deg); }
+  100% { scale: 1; transform: rotate(0); }
+}
+@keyframes postmark-ring {
+  0% { opacity: 0; scale: .92; }
+  16% { opacity: .28; }
+  100% { opacity: 0; scale: 1.28; }
+}

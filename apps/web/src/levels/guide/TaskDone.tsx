@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
+import { Icon } from '../../ui/Icon';
 import { CenterDialog } from '../../ui/CenterDialog';
+import { Postmark } from './Postmark';
 import './task-done.css';
 
-/** 章上的字：四个字以内一行，再长就折成两行。会话关的章是一句话，画布关本来就分好了行。 */
-export const stampLines = (text: string): string[] => text.length <= 4 ? [text] : [text.slice(0, Math.ceil(text.length / 2)), text.slice(Math.ceil(text.length / 2))];
+export { stampLines } from './Postmark';
 
 /** 盖邮戳（动效第四层“完成时刻”）：任务完成盖小的，通关盖大的。只是画出来，读屏软件读标题就够了。 */
 export function DoneStamp({ lines, big = false }: { lines: readonly string[]; big?: boolean }) {
-  return <span className="done-stamp" data-big={big} aria-hidden="true">{lines.map(line => <span key={line}>{line}</span>)}</span>;
+  return <span className="done-stamp" data-big={big} aria-hidden="true"><Postmark lines={lines} level={big} /></span>;
 }
 
 export interface TaskDoneProps {
@@ -34,8 +35,8 @@ export interface TaskDoneProps {
  * 主按钮直接进下一个任务。想先看看就留下，同样的按钮在右边的引导里。
  */
 export function TaskDoneDialog({ title, stamp, last, lead, reply, learned, compare, onward, close }: TaskDoneProps) {
-  return <CenterDialog className="task-done-dialog" kicker={last ? '通关' : '任务完成'} title={title} close={close}
-    actions={<>{onward?.blocked && <p className="task-done-blocked">{onward.blocked}</p>}<button type="button" onClick={close}>先留在这里看看</button>{onward && <button type="button" className="primary" data-autofocus disabled={Boolean(onward.blocked) || onward.busy} onClick={() => { close(); onward.run(); }}>{onward.label}</button>}</>}>
+  return <CenterDialog icon="award" className="task-done-dialog" kicker={last ? '通关' : '任务完成'} title={title} close={close}
+    actions={<>{onward?.blocked && <p className="task-done-blocked">{onward.blocked}</p>}<button type="button" onClick={close}>先留在这里看看</button>{onward && <button type="button" className="primary" data-autofocus disabled={Boolean(onward.blocked) || onward.busy} onClick={() => { close(); onward.run(); }}>{onward.label}<Icon name="arrowRight" /></button>}</>}>
     <div className="task-done">
       {stamp.length > 0 && <DoneStamp lines={stamp} big={last} />}
       {lead}
