@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DisplayEvent, RunReport, SessionArchive } from '@agent-learning/contracts';
+import { EmployeeFace } from '../../../story/EmployeeFace';
+import { Icon } from '../../../ui/Icon';
 import { MarkdownText } from '../../../components/ModelReply';
 import { Reasoning } from '../../../components/Reasoning';
 import type { SessionChatRules } from '../page';
@@ -26,7 +28,7 @@ const amount = (value: number) => value.toLocaleString('en-US');
 function Item({ item, chat, name, path, onRefill }: { item: ChatItem } & Pick<SessionChatProps, 'chat' | 'name' | 'path' | 'onRefill'>) {
   const faded = item.faded ? ' chat-faded' : '';
   if (item.kind === 'user') return <article className={`chat-mine${faded}`} aria-label={item.label ?? '您说的'}>{item.label && <small>{item.label}</small>}<LongText text={item.text} /><FormatNote format={item.format} />{item.refill !== undefined && onRefill !== undefined && <button type="button" className="chat-link" disabled={!onRefill} onClick={() => onRefill?.(item.refill!)}>填回输入框</button>}<SourceView messages={item.raw} /></article>;
-  if (item.kind === 'said') return <article className={`chat-hers${faded}`} aria-label={`${name}说的`}><small>{name}</small><Thoughts list={[item.reasoning]} /><div className="chat-bubble"><SaidView body={item.body} chat={chat} /></div><SourceView messages={item.raw} /></article>;
+  if (item.kind === 'said') return <article className={`chat-hers${faded}`} aria-label={`${name}说的`}><small><EmployeeFace still />{name}</small><Thoughts list={[item.reasoning]} /><div className="chat-bubble"><SaidView body={item.body} chat={chat} /></div><SourceView messages={item.raw} /></article>;
   if (item.kind === 'tools') return <div className={`chat-done${faded}`}><Thoughts list={item.reasoning} /><ul className="chat-tools" aria-label={`${name}用的工具`}>{item.groups.map(group => <ToolRow key={group.id} group={group} />)}</ul><SourceView messages={item.raw} /></div>;
   if (item.kind === 'delegate') return <div className={`chat-done${faded}`}><Thoughts list={item.reasoning} /><DelegateCard line={item.line} /><SourceView messages={item.raw} /></div>;
   if (item.kind === 'compaction') return <div className="chat-line"><span>{item.automatic ? '快满了，自动压缩了一次' : '压缩了一次'}：约 {amount(item.before)} → 约 {amount(item.after)} token。以上写成了摘要，原文还在。</span><Fold label="看摘要" close="收起摘要">{() => <p className="chat-text">{item.summary}</p>}</Fold></div>;
@@ -35,8 +37,10 @@ function Item({ item, chat, name, path, onRefill }: { item: ChatItem } & Pick<Se
 }
 function RunEnd({ item, broken, onRequests, path }: { item: Extract<ChatItem, { kind: 'end' }>; broken: boolean } & Pick<SessionChatProps, 'onRequests' | 'path'>) {
   const way = broken ? null : path(item.runId, null);
-  return <p className="chat-end">{item.calls ? `这次叫了她 ${item.calls} 次` : '这次还没叫到她'}{item.unsaved > 0 && `，有 ${item.unsaved} 段没存进会话`}
-    {item.calls > 0 && <> · <button type="button" className="chat-link" onClick={() => onRequests(item.runId)}>看每次递给她什么</button></>}{way && <> · <button type="button" className="chat-link" onClick={way.go}>{way.label}</button></>}</p>;
+  return <p className="chat-end"><span><Icon name="refresh" size={13} />{item.calls ? `这次叫了她 ${item.calls} 次` : '这次还没叫到她'}{item.unsaved > 0 && `，有 ${item.unsaved} 段没存进会话`}</span>
+    {item.calls > 0 && <button type="button" className="chat-link" onClick={() => onRequests(item.runId)}><Icon name="book" size={14} />看每次递给她什么</button>}
+    {way && <button type="button" className="chat-link" onClick={way.go}><Icon name="component" size={14} />{way.label}</button>}
+  </p>;
 }
 
 export function SessionChat(props: SessionChatProps) {
@@ -76,8 +80,8 @@ export function SessionChat(props: SessionChatProps) {
     {empty && <p className="session-empty">{props.children ?? '这里还没有对话。'}</p>}
     {saved.slice(0, cut).map(draw)}
     {taken.map(draw)}
-    {lost.length > 0 && <section className="chat-unsaved" aria-label="没存进会话的">{lost.map(draw)}<p>这一段没有存进会话。下次她看不到；刷新以后，您也看不到。</p></section>}
-    {live && (live.text || live.reasoning.trim()) && <article className="chat-hers" aria-label={`${name}正在说`}><small>{name}</small><Reasoning text={live.reasoning} thinking={!live.text && !writing} />{live.text && <div className="chat-bubble"><MarkdownText text={live.text} /></div>}</article>}
+    {lost.length > 0 && <section className="chat-unsaved" aria-label="没存进会话的">{lost.map(draw)}<p><Icon name="alert" size={16} />这一段没有存进会话。下次她看不到；刷新以后，您也看不到。</p></section>}
+    {live && (live.text || live.reasoning.trim()) && <article className="chat-hers" aria-label={`${name}正在说`}><small><EmployeeFace still />{name}</small><Reasoning text={live.reasoning} thinking={!live.text && !writing} />{live.text && <div className="chat-bubble"><MarkdownText text={live.text} /></div>}</article>}
     {doing && <p className="chat-doing" role="status">{doing}{way && <button type="button" className="chat-link" onClick={way.go}>{way.label}</button>}</p>}
     {saved.slice(cut).map(draw)}
   </div></div>{newer && <p className="session-newer"><button type="button" onClick={toEnd}>有新的</button></p>}</div>;

@@ -292,9 +292,15 @@
 .teaching-canvas .canvas-shelf-brought > button:hover { background:var(--bg-hover); }
 .canvas-shelf-foot { flex:none; padding:10px 14px 12px; background:var(--bg-subtle); border-top:1px solid var(--line-soft); color:var(--ink-muted); font-size:12px; }
 .canvas-shelf-foot p { margin:0; }
-.teaching-canvas .canvas-shelf-tip { margin:6px 0 0; padding:0; border:0; }
-.teaching-canvas .canvas-shelf-tip > summary { margin:0; color:var(--accent); font-weight:600; cursor:pointer; }
-.canvas-shelf-tip > p { margin-top:4px; line-height:1.8; }
+.teaching-canvas .canvas-shelf-tip {
+  display:flex; align-items:center; gap:8px; width:100%; margin:9px 0 0; padding:8px 10px;
+  border:1px solid var(--accent-soft); border-radius:var(--radius-lg); background:var(--accent-wash); color:var(--accent-ink);
+  font-size:13px; font-weight:600; line-height:1.5;
+}
+.teaching-canvas .canvas-shelf-tip:hover { background:var(--accent-soft); border-color:var(--accent-line); }
+.canvas-shelf-tip .ui-icon { color:var(--accent); }
+.canvas-shelf-tip .ui-icon:last-child { margin-left:auto; transition:translate var(--dur-fast) var(--ease); }
+.canvas-shelf-tip:hover .ui-icon:last-child { translate:2px 0; }
 .canvas-shelf[data-collapsed=true] { align-self:flex-start; width:48px; max-height:calc(100% - 24px); }
 /* 折叠时只用一道分隔线区分「只给数据」和「做事」，两级分类标题都随组件箱收起。 */
 .canvas-shelf[data-collapsed=true] :is(h2,h3,h4,.canvas-shelf-empty,.canvas-shelf-brought,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot,.canvas-notice) { display:none; }

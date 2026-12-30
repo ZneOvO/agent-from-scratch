@@ -37,31 +37,76 @@
 .guide-lookup-toggle[aria-expanded=true] { background:var(--accent-soft); color:var(--accent); }
 .guide-card:not(.guide-over):has(> .guide-head .guide-lookup-panel) { position:relative; }
 .guide-card > .guide-head:has(.guide-lookup-panel) { position:static; }
-.guide-lookup-panel { position:absolute; z-index:4; top:49px; right:0; bottom:0; left:0; overflow:auto; overscroll-behavior:contain; padding:4px 14px 18px; background:var(--bg-subtle); font-size:13px; line-height:1.6; transition:opacity var(--dur) var(--ease),translate var(--dur) var(--ease); }
-.guide-lookup-panel[data-page=entry] { padding:10px 16px 20px; background:var(--bg-surface); }
+.guide-lookup-panel {
+  position:absolute; z-index:4; inset:49px 0 0; overflow:auto; overscroll-behavior:contain; scroll-padding-top:66px;
+  padding:0 14px 18px; background:var(--bg-subtle); font-size:14px; line-height:1.6;
+  transition:opacity var(--dur) var(--ease),translate var(--dur) var(--ease);
+}
+.guide-lookup-panel[data-page=entry] { padding:0 18px 20px; background:var(--bg-surface); }
 @starting-style { .guide-lookup-panel { opacity:0; translate:0 -5px; } }
-/* 触屏上按钮至少 44px 高（style.css），头部跟着高 12px。 */
 @media (pointer:coarse) { .guide-lookup-panel { top:61px; } }
+.guide-lookup-search { position:sticky; top:0; z-index:1; padding:14px 0 10px; background:var(--bg-subtle); }
+.guide-lookup-search > div {
+  display:flex; align-items:center; gap:8px; min-height:40px; padding:0 10px 0 12px;
+  background:var(--bg-surface); color:var(--ink-muted); border:1px solid var(--line-strong); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-node); transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
+}
+.guide-lookup-search > div:focus-within { color:var(--accent); border-color:var(--accent); box-shadow:var(--focus-halo); }
+.guide-lookup-search input, .guide-lookup-search input:focus {
+  flex:1; min-width:0; margin:0; padding:0; min-height:36px; border:0; outline:none; box-shadow:none; background:none; font:inherit; color:var(--ink);
+}
+.guide-lookup-search [role=status] { flex:none; color:var(--ink-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.guide-lookup-search button { display:grid; place-items:center; width:28px; height:28px; margin-right:-4px; border:0; padding:0; background:none; color:var(--ink-muted); }
+.guide-lookup-search button:hover { background:var(--bg-hover); color:var(--accent); }
+.guide-lookup-empty { display:grid; justify-items:center; gap:4px; margin-top:16%; color:var(--ink-muted); font-size:13px; }
+.guide-lookup-empty strong { margin-top:8px; color:var(--ink); font-size:15px; }
 .guide-lookup-panel ul { margin:0; padding:0; list-style:none; }
-.guide-lookup-group > h3 { margin:0; padding:12px 4px 6px; color:var(--ink-muted); font-size:12px; font-weight:600; line-height:1.5; }
-.guide-lookup-group > ul { overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.guide-lookup-panel [data-group] { --topic:var(--accent); --topic-bg:var(--accent-soft); }
+.guide-lookup-panel [data-group="接上模型"] { --topic:var(--tone-control-ink); --topic-bg:var(--tone-control-soft); }
+.guide-lookup-panel [data-group="花钱和 token"] { --topic:var(--tone-tool-ink); --topic-bg:var(--tone-tool-soft); }
+.guide-lookup-panel :is([data-group="画布和组件"],[data-group="组件"]) { --topic:var(--tone-result-ink); --topic-bg:var(--tone-result-soft); }
+.guide-lookup-group + .guide-lookup-group { margin-top:16px; }
+.guide-lookup-group > h3 {
+  display:flex; align-items:center; gap:8px; margin:0 0 7px; color:var(--ink-2); font-size:14px; font-weight:600; line-height:1.5;
+}
+.guide-lookup-group h3 .ui-icon { padding:5px; box-sizing:content-box; border-radius:8px; color:var(--topic); background:var(--topic-bg); }
+.guide-lookup-group > ul { overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-node); }
 .guide-lookup-group li + li { border-top:1px solid var(--line-soft); }
-.guide-lookup-row { --press:.99; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:auto; min-height:38px; padding:7px 12px; border:0; border-radius:0; background:transparent; color:var(--ink); font-size:13px; font-weight:400; line-height:1.5; text-align:left; white-space:normal; }
-.guide-lookup-row:hover { background:var(--accent-wash); color:var(--accent-ink); }
-.guide-lookup-group > ul { box-shadow:var(--shadow-node); }
-.guide-lookup-row .ui-icon { flex:none; color:var(--ink-muted); }
-/* 框会裁掉行外面的描边，键盘选中的那一行描在里面。 */
+.guide-lookup-row {
+  --press:.99; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:auto; min-height:41px;
+  padding:8px 12px; border:0; border-radius:0; background:transparent; color:var(--ink); font-size:14px;
+  font-weight:400; line-height:1.5; text-align:left; white-space:normal; overflow-wrap:anywhere;
+}
+.guide-lookup-row:is(:hover,:focus-visible) { background:var(--accent-wash); color:var(--accent-ink); }
+.guide-lookup-row .ui-icon { flex:none; color:var(--ink-muted); transition:translate var(--dur-fast) var(--ease); }
+.guide-lookup-row:hover .ui-icon { translate:2px 0; color:var(--accent); }
 .guide-lookup-row:focus-visible { outline-offset:-2px; }
-.guide-lookup-back { display:inline-flex; align-items:center; gap:4px; height:32px; margin-left:-8px; padding:0 8px; border:0; background:transparent; color:var(--accent); font-size:13px; font-weight:600; }
-.guide-lookup-back:hover { background:var(--accent-soft); }
-.guide-lookup-back .ui-icon { rotate:180deg; }
-.guide-lookup-panel article > h3 { margin:6px 0 8px; font-size:16px; font-weight:600; line-height:1.4; }
-.guide-lookup-panel article > p { margin:0 0 10px; color:var(--ink-2); font-size:14px; line-height:1.75; }
-.guide-lookup-links { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-.guide-lookup-links a { display:flex; align-items:center; justify-content:space-between; gap:6px; box-sizing:border-box; height:100%; min-height:34px; padding:5px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--accent); font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; }
-.guide-lookup-links a:hover { border-color:var(--accent); background:var(--accent-soft); }
-.guide-lookup-links small { flex:none; color:var(--ink-muted); font-size:12px; font-weight:400; }
-/* 同一条，从问号、气泡的链接点开时放在屏幕中间（LookupDialog.tsx）。 */
+.guide-lookup-row small { display:block; margin-top:3px; color:var(--ink-muted); line-height:1.6; font-size:12px; }
+.guide-lookup-panel mark { background:var(--accent-soft); color:var(--accent-ink); font-weight:600; border-radius:3px; }
+
+.guide-lookup-panel article { animation:ui-appear var(--dur) var(--ease); }
+.guide-lookup-nav { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 0; background:var(--bg-surface); }
+.guide-lookup-nav > span { display:flex; align-items:center; gap:5px; padding:3px 8px; color:var(--topic); background:var(--topic-bg); border-radius:7px; font-size:12px; }
+.guide-lookup-back { display:inline-flex; align-items:center; gap:6px; height:32px; margin-left:-8px; padding:0 8px; border:0; background:transparent; color:var(--accent); font-size:13px; font-weight:600; }
+.guide-lookup-back:hover { background:var(--accent-wash); }
+.guide-lookup-panel article > h3 { margin:4px 0 14px; color:var(--ink); font-size:19px; font-weight:650; line-height:1.4; text-wrap:pretty; }
 .lookup-dialog.center-dialog { width:min(560px,calc(100vw - 32px)); }
-.lookup-dialog .center-dialog-body > p { margin:0 0 10px; color:var(--ink-2); font-size:15px; line-height:1.75; }
-.lookup-dialog .guide-lookup-links { gap:8px; }
+.guide-lookup-panel article > p,.lookup-dialog .center-dialog-body > p {
+  margin:0 0 14px; color:var(--ink-2); font-size:14px; line-height:1.85; overflow-wrap:anywhere; text-wrap:pretty;
+}
+.lookup-dialog .center-dialog-body > p { font-size:15px; }
+.guide-lookup-panel article > .guide-lookup-lead,.lookup-dialog .center-dialog-body > .guide-lookup-lead {
+  padding:11px 13px; border-radius:4px var(--radius-lg) var(--radius-lg) 4px; border-left:3px solid var(--topic,var(--accent));
+  background:color-mix(in srgb,var(--topic-bg,var(--accent-soft)) 55%,var(--bg-surface)); color:var(--ink); line-height:1.75;
+}
+.guide-lookup-links { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.guide-lookup-links a {
+  display:flex; align-items:center; gap:5px; height:100%; min-height:40px; box-sizing:border-box; padding:7px 9px;
+  border:1px solid var(--line); border-radius:var(--radius-md); color:var(--accent-ink); font-size:13px; font-weight:500;
+  line-height:1.45; text-decoration:none; overflow-wrap:anywhere; transition:background-color var(--dur-fast),border-color var(--dur-fast);
+}
+.guide-lookup-links a:is(:hover,:focus-visible) { border-color:var(--accent-line); background:var(--accent-wash); }
+.guide-lookup-links a span { margin-right:auto; word-break:keep-all; text-wrap:balance; }
+.guide-lookup-links small { flex:none; color:var(--ink-muted); font-size:12px; font-weight:400; }
+.guide-lookup-links .ui-icon { flex:none; color:var(--accent); }
+@media (forced-colors:active) { .guide-lookup-search > div:focus-within { outline:2px solid Highlight; } }

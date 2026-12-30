@@ -3,6 +3,9 @@ import './ui.css';
 
 /** The app's icon vocabulary: local stroke icons, no icon font or runtime dependency. */
 const shapes = {
+  tool: <path d="M21 7.4a6 6 0 0 1-7.6 5.8l-7.2 7.2a2.1 2.1 0 0 1-3-3l7.2-7.2A6 6 0 0 1 17 2.6l-3.9 3.9 1.1 3.1 3.2 1L21 7z" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.75" /><path d="m16 16 5 5" /></>,
+  external: <path d="M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5" />,
   panel: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   close: <path d="M18 6 6 18M6 6l12 12" />,
   check: <path d="M20 6 9 17l-5-5" />,

@@ -95,6 +95,26 @@ it('随手查在引导头部：点开是分好组的目录，点一条翻到那�
   fireEvent.click(toggle); expect(groups()).toEqual(contents); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(panel()).toBeNull();
   fireEvent.click(toggle); fireEvent.click(toggle); expect(panel()).toBeNull();
 });
+it('随手查能搜标题、正文和文档名，翻回来保留搜索词和焦点，清空后可以继续搜', () => {
+  render(<GuideRail {...props()} />); press('随手查');
+  const panel = within(screen.getByRole('region', { name: '随手查' }));
+  const field = () => panel.getByRole('textbox', { name: '搜索随手查' }) as HTMLInputElement;
+  const search = (value: string) => fireEvent.change(field(), { target: { value } });
+  search('  ToKeN ');
+  expect(panel.getByRole('button', { name: SHORT_LETTER_TOKENS.title }).querySelector('mark')?.textContent).toBe('token');
+  search('固定的部分'); press(SHORT_LETTER_TOKENS.title);
+  expect(panel.getByText('固定的部分', { selector: 'mark' })).toBeTruthy();
+  press('全部条目');
+  expect(field().value).toBe('固定的部分');
+  expect(document.activeElement).toBe(panel.getByRole('button', { name: SHORT_LETTER_TOKENS.title }));
+  search('command code'); expect(panel.getByRole('status').textContent).toBe('1 条');
+  press('API 文档在哪看'); expect(panel.getByRole('link', { name: /Command Code/ }).querySelector('mark')?.textContent).toBe('Command Code');
+  press('全部条目'); search('没收录的词[.*');
+  expect(panel.getByText('没有找到相关条目')).toBeTruthy();
+  press('清空搜索');
+  expect(field().value).toBe(''); expect(document.activeElement).toBe(field());
+  expect(panel.getByRole('button', { name: 'Agent 是什么' })).toBeTruthy();
+});
 it('随手查翻回目录时，还停在刚才滚到的地方；翻到一条从头看起', () => {
   render(<GuideRail {...props()} />); fireEvent.click(screen.getByRole('button', { name: '随手查' })); const panel = screen.getByRole('region', { name: '随手查' });
   panel.scrollTop = 120; press('执行线'); expect(panel.scrollTop).toBe(0); press('全部条目'); expect(panel.scrollTop).toBe(120);

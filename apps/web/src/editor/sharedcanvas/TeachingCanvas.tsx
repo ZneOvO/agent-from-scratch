@@ -18,6 +18,7 @@ import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
 import { ShelfList } from './ShelfList';
+import { CanvasTips } from './CanvasTips';
 import type { FolderMember } from './FolderFace';
 import { CONTROLS_TAUGHT, componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';
@@ -375,6 +376,7 @@ function CanvasInner(given: TeachingCanvasProps) {
   const [inspect, setInspect] = useState<string | null>(null), [layer, setLayer] = useState<Layer>('all');
   const [dropReady, setDropReady] = useState(false);
   const [shelfCollapsed, setShelfCollapsed] = useState(false);
+  const [tipsOpen, setTipsOpen] = useState(false);
   // 要闪的组件先让组件箱打开、滚到看得见的地方。
   const flashing = props.flashKinds?.join(' ') ?? '';
   useEffect(() => {
@@ -1345,7 +1347,11 @@ function CanvasInner(given: TeachingCanvasProps) {
           </div>;
         })}</div>;
       })}</section>)}{session && <details className="canvas-shelf-brought"><summary>从{session.from}带来的 · {broughtNodes.length} 样</summary>{broughtNodes.map(node => <button key={node.id} data-locate-brought={node.id} title="点击定位" onClick={() => { locateNode(node.id, true); }}><span className="canvas-shelf-icon"><ComponentIcon kind={node.kind} /></span>{props.editorState.displayNames[node.id] || componentTitle(node.kind)}</button>)}</details>}</ShelfList>
-      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (session ? '这一关拿出来的，随时能删，也能撤销。' : undefined) ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />折了角的纸只给数据，紫色标题的做事{controlsTaught && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
+      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (session ? '这一关拿出来的，随时能删，也能撤销。' : undefined) ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p>
+        <button type="button" className="canvas-shelf-tip" aria-haspopup="dialog" onClick={() => setTipsOpen(true)}>
+          <Icon name="book" size={16} />搭建小提示<Icon name="chevronRight" size={14} />
+        </button>
+      </div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} {...(inside ? { 'data-inside': inside, 'data-tone': MODULES[inside].color } : {})} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) markView(true); layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'moduleCard') visit(node.data.card.module); else if (node.type === 'teaching') inspectNode(node.id); }}
@@ -1421,7 +1427,9 @@ function CanvasInner(given: TeachingCanvasProps) {
     </div>
 
     {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={controlsTaught} level={portLevel} withinCanvas={dropReady} />, globalThis.document.body)}
-  </section></InteractionContext.Provider>;
+  </section>
+    {tipsOpen && <CanvasTips controls={controlsTaught} close={() => setTipsOpen(false)} />}
+  </InteractionContext.Provider>;
 }
 
 /** Shares the exact body and socket classes with the mounted node, without registering Handles or graph state. */

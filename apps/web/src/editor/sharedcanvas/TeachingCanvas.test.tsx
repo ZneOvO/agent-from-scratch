@@ -284,19 +284,27 @@ it('执行端口讲到才露面，讲过后一直可见，切换连线视图也�
   // 执行线先拿掉：接着线的端口怎样都看得见。
   value.graph = { ...value.graph, edges: value.graph.edges.filter(edge => edge.kind !== 'control') };
   const ui = (portLevel?: number, level: 3 | 4 = 4) => <TeachingCanvas {...value} documentKey="controls" level={level} {...(portLevel ? { portLevel } : {})} onChange={() => {}} />, view = render(ui(3));
-  const port = () => view.queryByLabelText(`${node} 输入 enter`), box = () => view.queryByLabelText('显示执行端口'), tip = () => view.container.querySelector('.canvas-shelf-tip')!.textContent!;
-  const hidden = () => { expect(port()).toBeNull(); expect(box()).toBeNull(); expect(tip()).not.toContain('方的端口'); };
+  const port = () => view.queryByLabelText(`${node} 输入 enter`), box = () => view.queryByLabelText('显示执行端口');
+  const tip = () => {
+    fireEvent.click(view.getByRole('button', { name: '搭建小提示' }));
+    const text = view.getByRole('dialog', { name: '搭建小提示' }).textContent!;
+    expect(text).toContain('圆形端口传数据');
+    fireEvent.click(view.getByRole('button', { name: '回到画布' }));
+    expect(view.queryByRole('dialog')).toBeNull();
+    return text;
+  };
+  const hidden = () => { expect(port()).toBeNull(); expect(box()).toBeNull(); expect(tip()).not.toContain('方形端口'); };
   hidden(); fireEvent.click(view.getByRole('button', { name: '执行' })); hidden(); fireEvent.click(view.getByRole('button', { name: '全部' }));
   // 第三关讲到执行线、“原始响应”还没讲的那一档：执行端口都在，“原始响应”没有。
   view.rerender(ui(CONTROLS_TAUGHT)); expect(port()).toBeTruthy(); expect(view.queryByLabelText(`${node} 输出 response`)).toBeNull();
-  view.rerender(ui(4)); expect(port()).toBeTruthy(); expect(tip()).toContain('方的端口接执行线');
+  view.rerender(ui(4)); expect(port()).toBeTruthy(); expect(tip()).toContain('方形端口接执行线');
   for (const name of ['数据', '执行', '全部']) {
     fireEvent.click(view.getByRole('button', { name }));
     expect(port()).toBeTruthy(); expect(box()).toBeNull();
   }
   view.rerender(ui()); expect(port()).toBeTruthy();
   view.rerender(ui(undefined, 3)); hidden();
-  view.rerender(ui(CONTROLS_TAUGHT, 3)); expect(port()).toBeTruthy(); expect(box()).toBeNull(); expect(tip()).toContain('方的端口接执行线');
+  view.rerender(ui(CONTROLS_TAUGHT, 3)); expect(port()).toBeTruthy(); expect(box()).toBeNull(); expect(tip()).toContain('方形端口接执行线');
 });
 it('卡片挨着、叠着，线绕不过去，也不冒出看不懂的橙色提示（“端口可能重叠……控制点”）', () => {
   const value: CanvasDocument = demoDraft('canvas', 'build-loop'); value.editorState = { ...value.editorState, positions: Object.fromEntries(value.graph.nodes.map((node, index) => [node.id, { x: 100 + index * 12, y: 100 }])) };
