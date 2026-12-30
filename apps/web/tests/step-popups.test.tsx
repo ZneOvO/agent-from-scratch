@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ExecutionEvidence } from '@agent-learning/contracts';
 import { guidedLevel } from '../src/levels/canvas';
+import { parseMailingForm } from '../../../packages/levels/src/compose-messages';
 import { PassageToFind, ToolResults } from '../src/workspace/component-details/learner-views';
 import type { GuideStep } from '../src/levels/canvas/guide';
 import { ToolTour } from '../src/levels/canvas/ToolTour';
@@ -28,7 +29,8 @@ it('登记单刚跑出来先看她写的，点“看完了”才讲 JSON；看�
   await waitFor(() => expect(title()).toBe('她自己编的格式')); expect(document.querySelector('.letter-answer')?.hasAttribute('data-coached')).toBe(true); expect(document.querySelector('[data-open]')?.getAttribute('data-open')).toBe('false');
   press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('form');
   view.rerender(<Page step={step('format')} />); expect(title()).toBe('JSON 是什么'); expect(document.querySelector('[data-open]')?.getAttribute('data-open')).toBe('true');
-  for (const word of ['给程序看的登记单', '程序照着名字去取，不会认错', '程序分不清哪句是地址', '每周：3 次', '"timesPerWeek": 3', '三条寄信提醒']) expect(screen.getByRole('dialog').textContent).toContain(word);
+  for (const word of ['给程序读的数据格式', '方括号', '不能加问候语', '每周：3 次', '"timesPerWeek": 3', '三条寄信提醒']) expect(screen.getByRole('dialog').textContent).toContain(word);
+  expect(parseMailingForm(screen.getByRole('dialog').querySelector('pre')!.textContent!).ok).toBe(true);
   press('知道了'); expect(title()).toBeNull(); press('JSON 是什么'); expect(title()).toBe('JSON 是什么'); press('知道了');
   view.unmount(); render(<Page step={step('format')} />); expect(title()).toBeNull();
 });
@@ -97,7 +99,7 @@ it('写工牌时旁边放着要照抄的那句，能复制；写好了自己收�
   fireEvent.change(screen.getByLabelText('系统提示'), { target: { value: '你叫小白' } }); await waitFor(() => expect(title()).toBeNull()); vi.unstubAllGlobals();
 });
 it.each([
-  ['compose-messages', 4, 'format', '把格式接在后面', '接在原来的话后面，另起一行。原来写的都留着。', '你叫小白。说话客气一点。'],
+  ['compose-messages', 4, 'format', '把格式接在后面', '接在原来的话后面，另起一行。保留姓名和职责。若写过“每次先问好”，改成“平时先问好，出登记单时只填表”。', '你叫小白。说话客气一点。'],
   ['call-tools', 1, 'clear-format', '换掉登记单的格式', '您自己加过别的规矩，就留着', '你叫小白。只输出一个 JSON 对象。说话客气一点。'],
 ] as const)('%s 的格式由学习者自己改：气泡贴着那一栏，写着怎么改、整段话和“复制”；字一个没动，改对了自己收', async (levelId, task, id, heading, how, old) => {
   const writeText = vi.fn(async () => {}); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } })); localStorage.setItem('agent-learning-coach', '{}');

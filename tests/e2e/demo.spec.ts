@@ -29,7 +29,7 @@ async function walkFirstLevel(page: Page) {
   await nextCanvasTask(page, '任务 1', '下一个任务：回第一封信');
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await nextCanvasTask(page, '任务 2', '下一个任务：再来一封');
-  await help('回这封信'); await help('看看模型这次收到了什么'); await read(page, '只有一条消息'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  await help('回这封信'); await help('看看模型这次收到了什么'); await expect(page.locator('.detail-origin')).toHaveText('本次来信'); await read(page, '只有一条消息'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
   const dialog = doneDialog(page);
   await expect(dialog).toContainText('离 Agent 还差三块');
   await expect(dialog.locator('.done-stamp[data-big=true]')).toHaveText('开业大吉');
@@ -99,12 +99,12 @@ test('第二关演示：从第一关搭好的三样开始，先听听她怎么�
   await help('放上“系统提示”和“消息组装”'); await help('在工牌上写她的名字'); await help('把工牌接到组装上'); await help('把信接到组装上'); await help('删掉上一关那根直通的线'); await help('把叠好的消息交给电话线'); await help('再点“运行”，和导入那次比一比');
   await expect(page.getByRole('region', { name: '前后对照' })).toContainText('加工牌之前', { timeout: 60_000 }); await help('看看她这次收到了什么'); await expect(doneDialog(page)).toHaveCount(0); await read(page, '这回是两条消息');
   await done('任务 1', '放进聊天记录，去下一个任务');
-  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('再点“运行”，和导入那次比一比'); await help('看看她这次收到了什么'); await read(page, '这回有四条');
+  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('再点“运行”，和导入那次比一比'); await help('看看她这次收到了什么'); await expect(page.locator('.detail-origin')).toHaveText(['工牌', '历史消息 · 来信', '历史消息 · 回信', '本次来信']); await read(page, '这回有四条');
   await done('任务 2', '放进聊天记录，去下一个任务');
   await help('先点“运行”，看她自己写的登记单');
   // 先看她自己写的，点“看完了”才讲 JSON；讲完自己双击工牌，照气泡把格式接在原来的话后面。
   const bubble = page.locator('.coach-bubble'), card = page.locator('dialog.concept-card[open]'); await expect(bubble).toContainText('她自己编的格式', { timeout: 60_000 }); await expect(card).toHaveCount(0);
-  await bubble.getByRole('button', { name: '看完了' }).click(); await expect(card).toContainText('给程序看的登记单'); await button(page, '知道了').click();
+  await bubble.getByRole('button', { name: '看完了' }).click(); await expect(card).toContainText('给程序读的数据格式'); await button(page, '知道了').click();
   await expect(page.locator('.canvas-spot-tag')).toHaveCount(1); await page.locator('.canvas-node[data-node-id^="system"] header').dblclick(); await expect(bubble).toContainText('接在原来的话后面'); await expect(page.locator('.canvas-spot-tag')).toHaveCount(0);
   const badge = page.locator('textarea[aria-label="系统提示"]'), old = await badge.inputValue(); await badge.fill(`${old}\n${COMPOSE_FORMAT}`); await expect(bubble).toHaveCount(0); await button(page, '关闭组件详情').click();
   await help('再点“运行”，和第一次比一比');

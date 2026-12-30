@@ -56,6 +56,17 @@ it('“发给模型的消息”后面写一起发过去的工具：名字和说�
   expect(sent([]).textContent).not.toContain('工具定义');
 });
 
+it('对照两封信：在发给模型的消息里标清本次来信、历史问答和工牌，不把工具请求或这次回信标成历史', () => {
+  const sources = (...roles: string[]) => {
+    const messages = roles.map(role => ({ role, content: '内容' }));
+    const view = render(<Conversation call={{ request: { messages }, response: { message: { role: 'assistant', content: '这次的回答' } } } as never} />);
+    return [...view.container.querySelectorAll('.detail-messages li')].map(row => row.querySelector('.detail-origin')?.textContent ?? null);
+  };
+  expect(sources('user')).toEqual(['本次来信', null]);
+  expect(sources('system', 'user', 'assistant', 'user')).toEqual(['工牌', '历史消息 · 来信', '历史消息 · 回信', '本次来信', null]);
+  expect(sources('system', 'user', 'assistant', 'tool')).toEqual(['工牌', '本次来信', null, null, null]);
+});
+
 it('names the line left over from level one once the messages input is used', () => {
   const nodes: [string, string][] = [['input', 'input.current'], ['build', 'messages.build'], ['call', 'llm.call'], ['out', 'output']];
   expect(leftoverWireHint(doc(nodes, [['a', 'input', 'text', 'call', 'text'], ['b', 'call', 'text', 'out', 'text']]))).toBeUndefined();

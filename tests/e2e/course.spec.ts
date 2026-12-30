@@ -84,7 +84,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' }]);
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
   // 打开不算看完，点了气泡上的“看完了”才算。
-  await button(page, '看模型收到了什么').click(); await expect(bubble).toContainText('只有一条消息'); await expect(strip).toContainText('看看模型这次收到了什么'); await shot(page, '13-look'); await button(page, '看完了').click(); await expect(strip).toContainText('收好信，结束这一关');
+  await button(page, '看模型收到了什么').click(); await expect(bubble).toContainText('模型并不知道“还是我”指的是谁'); await expect(strip).toContainText('看看模型这次收到了什么'); await shot(page, '13-look'); await button(page, '看完了').click(); await expect(strip).toContainText('收好信，结束这一关');
   // “收好信”就在顶条上，不用先展开。
   await strip.getByRole('button', { name: '收好信', exact: true }).click(); await expect(dialog).toContainText('我明天还来');
   // 信和员工说的话在同一页，按一下就收工。

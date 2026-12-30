@@ -55,6 +55,16 @@ it('任务 3：运行就通关，看不看都能收信；图要等运行以后�
   expect([ready, { ...ready, passed: true }, { ...ready, passed: true, seen: ['look'] }, { ...ready, passed: true, finished: true }].map(item => current(at(3), item))).toEqual(['run', 'look', 'finish', 'done']);
   expect(guideView(level, at(3), ready).figure).toEqual([]); expect(guideView(level, at(3), { ...ready, passed: true }).figure).toHaveLength(5);
 });
+it('第二封信让学习者先猜再查，直接解释模型收到的消息，不引用员工台词；演示里说清能验证什么', () => {
+  const second = level.tasks[2]!, look = second.steps.find(step => step.id === 'look')!;
+  expect(second.teach).toContain('第一封信');
+  expect(look.look!.lines.join('')).toContain('模型并不知道“还是我”指的是谁');
+  expect(look.look!.lines.join('')).not.toMatch(/哪位|台词/);
+  expect(look.look!.lines.join('')).toContain('到了驿站怎么寄');
+  const badge = guidedLevel('compose-messages')!.tasks[1]!.steps.find(step => step.id === 'look')!;
+  expect(badge.demoHint).toContain('预设');
+  expect(badge.hint).not.toContain('预设');
+});
 it('做完的任务不退回：后来缺了东西就在最前面插一步，通关以后不再插', () => {
   const ready = { connected: true, hired: true, graph: graph(ALL, WIRES) };
   expect(current(at(2), now({ ...ready, connected: false }))).toBe('repair-connection');

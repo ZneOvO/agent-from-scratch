@@ -84,7 +84,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   await step('把 LLM Call 放到画布上'); await help();
   await step('双击 LLM Call，打开设置'); await help();
   // key 那一格锁着，不让填，也不能导入凭据文件。
-  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
+  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(document.querySelector('.connection-message')?.textContent).not.toContain('填好 key'); expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
   // 存好就打一次招呼，回话是预设的。先打通，电话才响。
   await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('听得到，线路很清楚。您请说。'), { timeout: 20_000 }); expect(document.querySelector('.guide-rail')?.textContent).toContain('演示不调用真模型，这句回复是预设好的。');
   await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
