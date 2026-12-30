@@ -62,8 +62,12 @@ it('第一关还没选人时是剪影，没人说话，也点不了；别的关�
 const picked = () => JSON.parse(localStorage.getItem('agent-learning-staff') ?? 'null') as unknown;
 it('选人：四张卡片，写明回信的是接上的模型；选完放她的自我介绍', () => {
   const onClose = vi.fn(); render(<StaffPicker model="deepseek-flash" onClose={onClose} />);
-  expect(screen.getAllByRole('radio').map(item => item.getAttribute('aria-label'))).toEqual(['DeepSeek，憨厚可爱', 'GPT，沉稳冷静', 'Gemini，调皮活泼', 'Claude，成熟优雅']);
-  expect(document.querySelector('.staff-note')?.textContent).toBe('名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型：deepseek-flash。');
+  expect(screen.getAllByRole('radio').map(item => item.getAttribute('aria-label'))).toEqual(['DeepSeek', 'GPT', 'Gemini', 'Claude']);
+  expect(screen.getByRole('radiogroup').textContent).not.toMatch(/憨厚可爱|沉稳冷静|调皮活泼|成熟优雅/);
+  expect(document.querySelectorAll('.staff-ring')).toHaveLength(4);
+  expect(screen.queryByText('在岗')).toBeNull();
+  expect(document.querySelector('.staff-note')?.textContent).toBe('只用于台词，留空使用默认名。');
+  expect(document.querySelector('.staff-model')?.textContent).toContain('deepseek-flash');
   fireEvent.click(screen.getByRole('radio', { name: /Claude/ })); expect(screen.getByPlaceholderText('Claude')).toBeTruthy();
   const name = screen.getByRole<HTMLInputElement>('textbox', { name: '叫什么？' });
   expect(name.form).toBe(screen.getByRole<HTMLInputElement>('radio', { name: /Claude/ }).form);
@@ -83,8 +87,19 @@ it('选人能先放着；名字没改就跟着默认名字走', () => {
 });
 it('员工卡上能换人、改名，改完就生效，不再放自我介绍', () => {
   hire('whale'); const ui = render(<EmployeeCard model="deepseek-flash" />);
-  press('换人 / 改名'); fireEvent.click(screen.getByRole('radio', { name: /Gemini/ })); fireEvent.change(screen.getByRole('textbox'), { target: { value: '铃铛' } }); press('就这样');
+  const active = () => screen.getByText('在岗').closest('label')?.dataset.character;
+  press('换人 / 改名');
+  expect(screen.getByRole('dialog', { name: '换人或改名' }).querySelector('.staff-ring')).toBeNull();
+  expect(screen.getByRole('radio', { name: 'DeepSeek', description: '在岗' })).toBe(document.activeElement);
+  fireEvent.click(screen.getByRole('radio', { name: 'Gemini' }));
+  expect(active()).toBe('whale');
+  fireEvent.change(screen.getByRole('textbox', { name: '员工名字' }), { target: { value: '铃铛' } });
+  press('保存更改');
+  expect(picked()).toEqual({ id: 'cat', name: '铃铛' });
   expect(screen.queryByRole('dialog')).toBeNull(); expect(ui.container.querySelector('.employee-name')?.textContent).toBe('铃铛'); expect(ui.container.querySelector('img')?.getAttribute('src')).toBe('/characters/cat/cat-idle-1.webp');
+  press('换人 / 改名'); expect(active()).toBe('cat');
+  fireEvent.click(screen.getByRole('radio', { name: 'GPT' })); press('关闭');
+  expect(picked()).toEqual({ id: 'cat', name: '铃铛' });
 });
 it('第一次接通模型，停 0.8 秒才响铃；先不选就不再自己响，还能再接；选过就不响', () => {
   vi.useFakeTimers();
@@ -98,7 +113,7 @@ it('第一次接通模型，停 0.8 秒才响铃；先不选就不再自己响�
 });
 it('演示里选的人和学习者选的分开记', () => {
   hire('whale'); render(<StaffProvider store={createStaffStore('agent-learning-demo-staff')}><StaffPicker change model={null} onClose={() => {}} /></StaffProvider>);
-  fireEvent.click(screen.getByRole('radio', { name: /GPT/ })); press('就这样');
+  fireEvent.click(screen.getByRole('radio', { name: /GPT/ })); press('保存更改');
   expect(picked()).toEqual({ id: 'whale', name: '' }); expect(localStorage.getItem('agent-learning-demo-staff')).toBe('{"id":"dragon","name":""}');
 });
 

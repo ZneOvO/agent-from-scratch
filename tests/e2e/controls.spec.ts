@@ -1,6 +1,36 @@
 // 只在真实浏览器里能看到的部分。焦点、动画和弹窗滚动都用实际应用的控件检查。
 import { button, expect, test } from './support';
 
+test('换人保留在岗标记，取消后还原，键盘能保存新名字', async ({ page }) => {
+  await page.goto('/?demo=build-loop');
+  const open = button(page, '换人 / 改名'), dialog = page.getByRole('dialog', { name: '换人或改名' });
+  const current = dialog.getByRole('radio', { name: 'DeepSeek', description: '在岗' });
+  await open.click();
+  await expect(current).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog.getByRole('radio', { name: 'GPT' })).toBeChecked();
+  await expect(current).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(current).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
+  const name = dialog.getByRole('textbox', { name: '员工名字' });
+  await expect(name).toBeFocused();
+  await name.fill('小白');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(button(page, '和 小白 聊一句')).toBeVisible();
+  await open.click();
+  await expect(dialog.getByRole('radio', { name: 'GPT', description: '在岗' })).toBeChecked();
+  for (const [width, height] of [[320, 560], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(button(page, '保存更改')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('新建会话的键盘焦点、退出和两种减少动态效果设置', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?demo=session-control');

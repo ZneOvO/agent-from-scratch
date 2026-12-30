@@ -1,5 +1,5 @@
 // 员工和剧情的预览页，只在开发时打开：/story-preview.html。正式构建里没有它。
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../style.css';
 import './preview.css';
@@ -17,6 +17,9 @@ import { useEmployee, useStaffStore } from '../staff';
 const stateNames: Record<EmployeeState, string> = { idle: '待机', talk: '说话', work: '干活', full: '桌子满了', tidy: '整理', happy: '高兴', confused: '困惑' };
 const seenKey = 'agent-learning-story-seen-preview';
 const staffStore = createStaffStore('agent-learning-staff-preview');
+function pickerRoute(): 'hire' | 'change' | null {
+  return location.hash === '#staff' ? 'hire' : location.hash === '#change' ? 'change' : null;
+}
 
 function SceneButton({ scene, seen, reduceMotion }: { scene: SceneKey; seen: ReturnType<typeof createStorySeen>; reduceMotion: boolean }) {
   // 预览页里不自动弹，几段会叠在一起。
@@ -28,7 +31,12 @@ function SceneButton({ scene, seen, reduceMotion }: { scene: SceneKey; seen: Ret
 function Preview() {
   const [model, setModel] = useState<string | null>('deepseek-flash');
   const [reaction, setReaction] = useState<ReactionKey | null>('level-06/start');
-  const [picking, setPicking] = useState(() => location.hash === '#staff');
+  const [picking, setPicking] = useState(pickerRoute);
+  useEffect(() => {
+    const sync = () => setPicking(pickerRoute());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
   const reduceMotion = useStill();
   const [{ seen, visit }, restart] = useState(() => ({ seen: createStorySeen(seenKey), visit: 0 }));
   const store = useStaffStore(), employee = useEmployee(false);
@@ -36,11 +44,11 @@ function Preview() {
     <h1>员工和剧情预览</h1>
     <div className="preview-controls">
       <div role="group" aria-label="员工">{allEmployees().map(item => <button type="button" key={item.id} aria-pressed={employee.id === item.id} onClick={() => store.set({ id: item.id!, name: '' })}>{item.name}</button>)}</div>
-      <button type="button" onClick={() => setPicking(true)}>打来应聘</button>
+      <button type="button" onClick={() => setPicking('hire')}>打来应聘</button>
       <label>模型名称 <input value={model ?? ''} placeholder="没连接" onChange={event => setModel(event.target.value || null)} /></label>
       <label><input type="checkbox" checked={reduceMotion} onChange={event => setReduceMotion(event.target.checked)} /> 减少动态效果</label>
     </div>
-    {picking && <StaffPicker model={model} onClose={() => setPicking(false)} />}
+    {picking && <StaffPicker key={picking} model={model} change={picking === 'change'} onClose={() => setPicking(null)} />}
 
     <h2>在任务旁边</h2>
     <div className="preview-pair">

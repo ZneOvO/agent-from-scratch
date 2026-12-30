@@ -10,7 +10,7 @@
 corepack pnpm dev
 ```
 
-打开 `http://127.0.0.1:5173/story-preview.html`。能换员工、改名、换状态、看完整的对话框和每一句台词。地址末尾加 `#staff` 可直接打开应聘窗口。预览页不进正式构建。
+打开 `http://127.0.0.1:5173/story-preview.html`。能换员工、改名、换状态、看完整的对话框和每一句台词。地址末尾加 `#staff` 可直接打开应聘窗口，`#change` 打开换人或改名窗口。预览页不进正式构建。
 
 ## 怎么用
 
@@ -49,7 +49,7 @@ const arrival = useArrival({ model: modelName, ready });
 
 | 文件 | 内容 |
 | --- | --- |
-| `employees.ts` | 四位员工：默认名字、性格、每个状态几帧、头像裁哪里、电话第一句、自我介绍、闲聊。照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md)第五节 |
+| `employees.ts` | 四位员工：默认名字、每个状态几帧、头像裁哪里、电话第一句、自我介绍、闲聊。照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md)第五节 |
 | `staff.ts` | 学习者选了谁、叫什么 |
 | `lines.ts` | 公用台词的登记处，换名字，挑闲聊 |
 | `pages.ts` | 一段剧情怎么分页 |
