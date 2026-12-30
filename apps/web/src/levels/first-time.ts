@@ -1,7 +1,7 @@
 // 第一次进一关时自己放出来的几样：剧情的开场和收尾、新组件和新模块的介绍、讲概念的卡片。看过没有都记在浏览器里。
 // 重走一关，把这一关头一回讲的那几样记成没看过；前面的关讲过的不动，不会又弹一遍。
 import { CANVAS_LEVEL_IDS } from '../../../../packages/levels/src/canvas-tasks';
-import { DEMO_STORY_SEEN_KEY, STORY_SEEN_KEY } from '../story/seen';
+import { DEMO_STORY_SEEN_KEY, STORY_SEEN_KEY } from '../story';
 import { COACH_SEEN_KEY } from '../ui/coach-tour';
 import { CANVAS_SCENES } from '../workspace/canvas-story';
 import type { CanvasStoryLevel } from '../workspace/canvas-story';

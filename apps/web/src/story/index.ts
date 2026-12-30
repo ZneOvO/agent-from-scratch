@@ -7,6 +7,6 @@ export { StaffPicker, useArrival } from './StaffPicker';
 export { StaffProvider, createStaffStore, staffName, useEmployee, useStaff } from './staff';
 export type { StaffStore } from './staff';
 export type { StaffChoice } from './employees';
-export { createStorySeen, useScene } from './seen';
+export { createStorySeen, DEMO_STORY_SEEN_KEY, STORY_SEEN_KEY, useScene } from './seen';
 export type { StorySeen } from './seen';
 export type { ReactionKey, SceneKey } from './lines';
