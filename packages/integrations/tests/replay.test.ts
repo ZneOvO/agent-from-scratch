@@ -47,7 +47,7 @@ describe('回放适配器', () => {
   it('脚本里没有的请求，回一句说明，而不是假装模型答了', async () => {
     const fetcher = createReplayFetch(() => undefined, pace);
     const { frames } = await read(await fetcher('https://api.example.com/v1', { method: 'POST', headers: {}, body: '不是 JSON' }));
-    expect(frames.map(item => item.choices[0].delta.content ?? '').join('')).toBe(REPLAY_FALLBACK_TEXT);
+    expect(frames.map(item => item.choices[0].delta.content ?? '').join('')).toBe(REPLAY_FALLBACK_TEXT); expect(REPLAY_FALLBACK_TEXT).toContain('示例文字');
   });
   it('脚本能让一次回复晚点开口：照节奏翻几倍；等的时候停得住；不等待的节奏，几倍也还是不等', async () => {
     const ask = async (given: ReplayPace, slow?: number) => { const since = performance.now(); await read(await createReplayFetch(() => ({ text: '好', ...slow ? { slow } : {} }), given)('https://api.example.com/v1', { method: 'POST', headers: {}, body: body([]) })); return performance.now() - since; };

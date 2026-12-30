@@ -67,7 +67,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   const api = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { requests.push(`${init?.method ?? 'GET'} ${String(input)}`); return original(input, init); });
 
   // 退出演示直接回到闯关页，带走的方案在那里接收。
-  expect(notice()).toContain('回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。'); expect(notice()).toContain('成绩不算数。'); expect(notice()).not.toContain('按字数模拟');
+  expect(notice()).toContain('回复是预设好的，不调用真实模型。自己加的要求可能不起作用，换了题目也可能接不上。想试自己的问题，请退出演示，用自己的 key。'); expect(notice()).toContain('成绩不算数。'); expect(notice()).not.toContain('按字数模拟');
   const exits = screen.getAllByRole('link', { name: '退出演示' });
   expect(exits.length).toBe(2);
   for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/?learn');
@@ -118,7 +118,7 @@ it('opens the level named in the address, including level 5 without doing level 
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
   // 第五关起是同一条说明。
-  expect(notice()).toContain('您自己多写的要求，回复不会跟着变。'); expect(notice()).toContain('不想动手，就点“帮我做这一步”。');
+  expect(notice()).toContain('换了题目也可能接不上。'); expect(notice()).toContain('不想动手，就点“帮我做这一步”。');
   expect(screen.queryByRole('dialog')).toBeNull();
 }, 120_000);
 

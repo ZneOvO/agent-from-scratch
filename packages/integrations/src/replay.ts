@@ -25,7 +25,7 @@ export type ReplayScript = (request: ReplayRequest) => ReplayReply | undefined;
 export interface ReplayPace { firstDelayMs: number; chunkDelayMs: number; chunkCharacters: number }
 export const REPLAY_PACE: ReplayPace = Object.freeze({ firstDelayMs: 450, chunkDelayMs: 28, chunkCharacters: 3 });
 export const REPLAY_INSTANT: ReplayPace = Object.freeze({ firstDelayMs: 0, chunkDelayMs: 0, chunkCharacters: 48 });
-export const REPLAY_FALLBACK_TEXT = '这一步不在演示脚本里。演示只回放事先写好的回复，不会真的去问模型；想让模型回答自己的问题，请退出演示并连接模型。';
+export const REPLAY_FALLBACK_TEXT = '这一步不在演示脚本里。想接着学，先换回课堂原题再运行。输入框旁有“示例文字”时，点它就能换回。想试自己的问题，请退出演示并连接模型。';
 
 export interface ReplayOptions {
   script: ReplayScript;

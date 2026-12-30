@@ -108,11 +108,11 @@ describe('第九关的页面', () => {
   });
 
   /** 任务 5（先问站长）：先跑的那次、换了档位再跑的那次，各发了哪些请求。返回引导现在的样子。 */
-  async function readmeRuns(first: [string, Record<string, unknown>][], second: [string, Record<string, unknown>][] | null, answers: PermissionAnswer[] = [], settings: PermissionSettings = permissionPlacement(solution(4)).settings) {
+  async function readmeRuns(first: [string, Record<string, unknown>][], second: [string, Record<string, unknown>][] | null, answers: PermissionAnswer[] = [], settings: PermissionSettings = permissionPlacement(solution(4)).settings, initial = solution(3)) {
     const turns = (calls: [string, Record<string, unknown>][]) => [ask(['read_file', { path: 'README.md' }]), ...calls.length ? [ask(...calls)] : [], say('办好了。')];
     const { page, projects, workspaceId, run } = await open([...turns(first), ...second ? turns(second) : []], answers);
-    await projects.restore(workspaceId, 'draft-2'); const trial = await run(solution(3), CODING_INPUTS.readme, '说明书');
-    const careful = withPermissionSettings(solution(4), settings); let draft = second ? careful : solution(3);
+    await projects.restore(workspaceId, 'draft-2'); const trial = await run(initial, CODING_INPUTS.readme, '说明书');
+    const careful = withPermissionSettings(solution(4), settings); let draft = second ? careful : initial;
     if (second) { await projects.restore(workspaceId, 'draft-2'); const runId = await run(careful, CODING_INPUTS.readme, '说明书再来'); draft = withAddedPermissionRules(careful, permissionRulesAdded(page.archive(), runId)); }
     const now: SessionGuideNow = { definition: codingDefinition, round: 4, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: draft, looked: ['changes'], tried: levelNineGuide.tasks[4]!.steps.find(step => step.id === 'mode')!.tries!, trials: { readme: { runId: trial, text: '' } }, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } };
     const shown = sessionGuideView(levelNineGuide, { task: 5, looked: now.looked, finished: false }, now);
@@ -149,6 +149,21 @@ describe('第九关的页面', () => {
     const mended = permissionPlacement(solution(4)).settings, after = sessionGuideView(levelNineGuide, { task: 5, looked: always.now.looked, finished: false }, { ...always.now, solution: withPermissionSettings(always.now.solution!, mended) }); expect(after.steps[after.at]!.step.id).toBe('run');
     const refused = await readmeRuns([LOG], [FIX, LOG], ['deny', 'deny']);
     expect(refused.step('run')).toMatchObject({ done: true, said: '她来问了 2 次：改 src/dispatch.py，您选了“拒绝”；改 data/parcels.csv，您选了“拒绝”。派件记录没动。' });
+  }, 60_000);
+
+  it('先锁了派件记录，最初试跑也不能代替换档后的运行或和自己对照', async () => {
+    const locked = solution(5), settings = { ...permissionPlacement(locked).settings, mode: 'askBeforeEdit' as const };
+    const first = await readmeRuns([LOG], null, [], settings, locked);
+    expect(first.step('mode').hint).toContain('已有拒绝规则');
+    expect(first.step('run').done).toBe(false);
+    const changed = { ...first.now, solution: withPermissionSettings(locked, settings) };
+    const view = sessionGuideView(levelNineGuide, { task: 5, looked: changed.looked, finished: false }, changed);
+    expect(view.steps[view.at]?.step.id).toBe('run');
+    const second = await readmeRuns([LOG], [FIX, LOG], ['once'], settings, locked);
+    expect(second.at).toBe('compare');
+    const pair = second.shown.task.compare!.runs(second.now);
+    expect(pair.before?.runId).toBeTruthy(); expect(pair.after?.runId).toBeTruthy();
+    expect(pair.before?.runId).not.toBe(pair.after?.runId);
   }, 60_000);
 
   it('自己先把派件记录管住了，话照实说，不说“什么也拦不住她”', () => {

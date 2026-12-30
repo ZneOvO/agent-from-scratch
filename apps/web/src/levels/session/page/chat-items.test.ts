@@ -48,7 +48,7 @@ describe('动的每一样写成一行', () => {
   });
   it('派活：派给谁、交代了什么、交回什么；没办成标红', () => {
     const slip = { helper: '读信的', task: '读三封信', memories: ['m1'] };
-    expect(line('delegate', slip, { 帮手: '读信的', 状态: '办完', 交回: '三封都读了', 用了: { 电话: 2, 工具: 3 } })).toMatchObject({ kind: 'delegate', failed: false, slip: { helper: '读信的', task: '读三封信', memories: ['m1'], back: { done: true, text: '三封都读了' }, refused: null } });
+    expect(line('delegate', slip, { 帮手: '读信的', 状态: '办完', 交回: '三封都读了', 用了: { 电话: 2, 工具: 3 } })).toMatchObject({ kind: 'delegate', failed: false, line: '派给「读信的」，已交回', slip: { helper: '读信的', task: '读三封信', memories: ['m1'], back: { done: true, text: '三封都读了' }, refused: null } });
     expect(line('delegate', slip, { 帮手: '读信的', 状态: '没办成', 原因: '次数用完了' })).toMatchObject({ failed: true, line: '派给「读信的」，没办成' });
     expect(line('delegate', slip, { error: { code: 'UNKNOWN_HELPER', message: '没有这个帮手' } })).toMatchObject({ failed: true, line: '想派给「读信的」，没派成：没有这个帮手', slip: { refused: '没有这个帮手' } });
   });

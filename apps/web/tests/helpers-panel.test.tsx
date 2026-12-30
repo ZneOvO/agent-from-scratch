@@ -265,8 +265,8 @@ describe('会话页上的帮手', () => {
     fireEvent.click(screen.getByRole('button', { name: '看帮手「读书的」的消息' }));
     const messages = screen.getByRole('region', { name: '帮手「读书的」的消息' });
     expect(within(messages).getByRole('group', { name: '派活单：给「读书的」' })).toBeTruthy();
-    expect(within(messages).getByRole('group', { name: '「读书的」交回：办完' }).textContent).toContain('读书的看完了。');
-    expect(within(messages).getByText('这个帮手还没叫过模型。')).toBeTruthy();
+    expect(within(messages).getByRole('group', { name: '「读书的」已交回' }).textContent).toContain('读书的看完了。');
+    expect(messages.textContent).toContain('叫了 2 次模型，这里没有可查看的消息明细。'); expect(messages.textContent).not.toContain('还没叫过模型');
     // 在居中的窗里看，关掉就回到时间线。
     expect(messages.closest('dialog')).toBeTruthy(); fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(screen.queryByRole('region', { name: '帮手「读书的」的消息' })).toBeNull();
@@ -281,13 +281,13 @@ describe('会话页上的帮手', () => {
   it('帮手交回的话照 Markdown 排好，不露出 ## 和 **：帮手的消息里、对话里都是', () => {
     const text = '## 码头线\n\n1. **晚到**：9 次\n2. 价钱：4 次', result = JSON.stringify({ 帮手: '读书的', 状态: '办完', 交回: text, 用了: { 叫模型: 2, 工具: 1 } });
     render(<DelegateReturnView value={delegateReturn(result)!} />); render(<DelegateCard line={toolLine({ id: 'c1', function: { name: 'delegate', arguments: JSON.stringify({ helper: '读书的', task: '读第一本' }) } }, result)} />);
-    for (const box of [screen.getByRole('group', { name: '「读书的」交回：办完' }), screen.getByRole('article', { name: '派给「读书的」的活' })]) {
+    for (const box of [screen.getByRole('group', { name: '「读书的」已交回' }), screen.getByRole('article', { name: '派给「读书的」的活' })]) {
       expect(within(box).getByRole('heading', { name: '码头线' })).toBeTruthy(); expect(box.querySelector('li strong')!.textContent).toBe('晚到'); expect(box.textContent).not.toMatch(/##|\*\*/);
     }
   });
-  it('时间线：帮手的名字和“办完”分开放，换行也不多一个点；“留给她”写在次数条底下，不挤在条里', () => {
+  it('时间线：帮手的名字和“已交回”分开放，换行也不多一个点；“留给她”写在次数条底下，不挤在条里', () => {
     render(<HelperRuns archive={ARCHIVE} />);
-    const names = [...document.querySelectorAll('.helper-timeline-name')].map(item => item.textContent); expect(names.length).toBeGreaterThan(1); for (const name of names) expect(name).not.toContain('·');
+    const names = [...document.querySelectorAll('.helper-timeline-name')].map(item => item.textContent); expect(names[1]).toContain('已交回'); for (const name of names) expect(name).not.toContain('·');
     const budget = screen.getByRole('region', { name: '次数条' }); expect(budget.querySelector('.helper-budget')!.textContent).toBe(''); expect(within(budget).getAllByRole('listitem').at(-1)!.textContent).toBe('留给她：最后 2 次');
   });
   it('派活单和交回写成一栏一栏的，不是一串 JSON', () => {
@@ -300,7 +300,7 @@ describe('会话页上的帮手', () => {
     expect(failed).toContain('做过：读了 src/report.py');
     expect(failed).toContain('在副本里改过：src/report.py（副本丢掉了，没合并）');
     render(<DelegateReturnView value={delegateReturn(JSON.stringify({ 帮手: '修保管费的', 状态: '办完', 交回: '好了', 用了: { 电话: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' }))!} />);
-    expect(screen.getByRole('group', { name: '「修保管费的」交回：办完' }).textContent).toContain('改了：src/fees.py · 合并：已合并');
+    expect(screen.getByRole('group', { name: '「修保管费的」已交回' }).textContent).toContain('改了：src/fees.py · 合并：已合并');
   });
 });
 
