@@ -21,6 +21,8 @@ const HIDDEN_KEY = 'agent-learning-guide-hidden';
 const storedHidden = () => { try { return globalThis.localStorage.getItem(HIDDEN_KEY) === '1'; } catch { return false; } };
 
 export interface GuideRailProps {
+  /** 通关后另写自己的信，上一位客人的评价只属于原题。 */
+  ownLetter?: boolean;
   level: GuidedLevel; view: GuideView;
   trouble: Trouble | null;
   /** LLM Call 的设置已经开着：卡住了时不放“打开 LLM Call 的设置”，点了什么都不会变。 */
@@ -73,8 +75,8 @@ export function GuideRail(p: GuideRailProps) {
 
   const named = useNamed();
   const name = taskName(p.level, view.number), position = taskPosition(p.level, view.number);
-  const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
-  const line = trouble ? trouble.short : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
+  const small = trouble ? '卡住了' : p.ownLetter ? '自己写的信' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
+  const line = trouble ? trouble.short : p.ownLetter ? '自由试写，不影响成绩' : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})}
     {...(p.help ? { help: { ...p.help, run: () => { setOpen(false); p.help!.run(); } } } : {})} />;
   const head = <header className="guide-head"><h2><Icon name="compass" size={17} />引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
@@ -92,7 +94,7 @@ export function GuideRail(p: GuideRailProps) {
     <div className="guide-staff"><EmployeeCard full vacant model={p.model} reaction={p.reaction} /></div>
     {body}
   </div></aside>;
-  const speaks = p.running || trouble !== null || done || view.steps.some(item => item.step.id === 'run' && item.done);
+  const speaks = p.running || trouble !== null || (!p.ownLetter && (done || view.steps.some(item => item.step.id === 'run' && item.done)));
   // 按钮以外的地方点哪里都能展开。真正的按钮是第一行，键盘和读屏软件用它。
   return <aside ref={rail} className="guide-rail" aria-label="引导和详情" data-panel-open="true">{announce}
     <div className="guide-strip" data-tone={trouble ? 'bad' : done ? 'done' : 'step'} onClick={event => { if (!(event.target instanceof Element && event.target.closest('button:not(.guide-strip-toggle)'))) setOpen(value => !value); }}>
@@ -118,6 +120,15 @@ function GuideBody(p: GuideRailProps) {
   const scroller = useRef<HTMLDivElement>(null), current = useRef<HTMLLIElement>(null);
   useEffect(() => { scroller.current?.scrollTo?.({ top: 0 }); }, [view.number, done, trouble?.kind]);
   useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }); }, [view.at]);
+  if (p.ownLetter) return <div className="guide-body">
+    {trouble && <TroubleCard trouble={trouble} fixable={canFix(p)} fix={p.fix} />}
+    <section className="guide-finished"><strong>自己写的信</strong>
+      <p>这次不核对，不影响成绩。想看模型收到了什么，双击 LLM Call，打开“本轮详情”。</p>
+      {p.level.levelId === 'compose-messages' && <p>课堂客人的旧记录没有带上。请把寄信地点、次数和数量写全。</p>}
+      <p>想回到原题，在“写自己的信”里点“换回客人的信”。</p>
+      <div className="guide-finished-actions"><button type="button" className="primary" onClick={p.onward}>{onwardLabel(p.level, view.number, p.nextLevel)}</button></div>
+    </section>
+  </div>;
   return <div ref={scroller} className="guide-body">
     <ProblemList problems={view.problems} name={staff} />
     <ol className="guide-trail" aria-label="这一关的任务">{tasks.map((task, index) => {

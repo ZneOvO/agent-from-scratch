@@ -119,6 +119,7 @@ describe('演示回放：打招呼和凭印象答的两封信', () => {
     const badge = '你叫小满，在 AI 驿站接待客人。', letters = [COMPOSE_LETTERS.badge, COMPOSE_LETTERS.form].map(item => item.text), asked = [COMPOSE_INPUTS[0]!, COMPOSE_INPUTS[1]!, COMPOSE_LETTERS.form.text];
     const form = chat(`${badge}\n${COMPOSE_FORMAT}`, ...asked), replies = [...[CONNECT_LETTERS.first, CONNECT_LETTERS.second].map(item => ask(item.text)!.text!), ...letters.map(item => chat(badge, item)), chat(badge, ...asked), form];
     for (const reply of replies) expect(reply).not.toMatch(/\d+\s*(?:克|元)|[一二三四五六七八九十]+点/);
+    for (const space of ['', ' ', '　']) expect(chat(`你叫${space}DeepSeek，在 AI 驿站接待客人。`, COMPOSE_LETTERS.badge.text)).toContain('我叫DeepSeek');
     expect(MailingFormSchema.safeParse(JSON.parse(form)).success).toBe(true); expect((JSON.parse(form) as { reminders: string[] }).reminders).toHaveLength(3);
   });
   it('没有工具目录时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {

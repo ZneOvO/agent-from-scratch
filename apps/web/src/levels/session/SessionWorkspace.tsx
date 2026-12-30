@@ -380,7 +380,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       pending.submitted = true;
       await controller.submitFor(pending.sessionId, pending.text, pending.kind, 'teachingPreset');
       clearAccepted(pending.sessionId, pending.kind, pending.text);
-      setMessage(pending.kind === 'supplement' ? '已经替您补上了。' : '已经替您排上了。');
+      setMessage(pending.kind === 'supplement' ? '补充已发出。她读到了吗？看看对话里有没有这句话。' : '下一件已排队，等这件办完。');
     } finally { pending.checking = false; } }, true);
   }, [state]);
   /** 第十一关还没有对话也能彩排、评测，那时候会话页上没有“先接上模型”。 */

@@ -214,7 +214,9 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
   const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '工具取回的资料' : REPLAY_FALLBACK_TEXT;
-  const draft = passedDraft(workspaceId, levelId); await store.save(workspaceId, levelId, draft);
+  const draft = passedDraft(workspaceId, levelId);
+  if (levelId === 'compose-messages') draft.history = [{ role: 'user', content: '小满寄到码头镇' }, { role: 'assistant', content: '知道了' }];
+  await store.save(workspaceId, levelId, draft);
   // 只在正式模式里能写。借演示的后端当现成的后端，页面按正式模式来渲染。
   localStorage.setItem(LEARNER_SELECTED_LEVEL, levelId); render(<WorkspaceApp services={{ ...runtime.services, demo: demoEntry(false, '/learn/') }} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
@@ -237,6 +239,15 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   await waitFor(() => expect(results()).toContain(answer), { timeout: 20_000 });
   await settle();
   expect(checks()).toBe(0); expect(flagged()).toBe(0); expect(document.body.textContent).not.toContain('没有送到');
+  if (levelId === 'compose-messages') {
+    expect(document.body.textContent).not.toContain('换了客人也没弄混');
+    expect(document.querySelector('.workbench-status')?.textContent).toContain('不核对');
+    await press('看模型收到了什么');
+    await waitFor(() => expect(document.querySelector('.detail-conversation')?.textContent).toContain(letter));
+    expect(document.querySelector('.detail-conversation')?.textContent).not.toContain('小满寄到码头镇');
+    expect((await saved()).history).toEqual(draft.history);
+    closeDetails();
+  }
 
   // 换回客人的信，再运行照常核对。
   await write(); fireEvent.click(screen.getByRole('button', { name: '换回客人的信' })); expect((await saved()).caseId).toBe(guest); close();

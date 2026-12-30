@@ -156,7 +156,11 @@ describe('她说的一段画成什么', () => {
   it('正在写：作品不往外出，只说正在写什么；存进会话的那一段不再算', () => {
     const calls = [{ identity: 'run1/a/call-g1', text: '存好了', reasoning: '' }, { identity: 'run1/a/call-2', text: '{"kind":', reasoning: '想了想' }];
     const value = archive({ history: { groups: [group('g1', 'run1', [{ role: 'assistant', content: '存好了' }])] } });
-    expect(liveWords(value, 'run1', calls, rules)).toMatchObject({ callId: 'call-2', text: '', writing: '问答' }); expect(liveWords(value, 'run1', calls.slice(0, 1), rules)).toBeNull();
+    expect(liveWords(value, 'run1', calls, rules)).toMatchObject({ callId: 'call-2', text: '', writing: '回答' }); expect(liveWords(value, 'run1', calls.slice(0, 1), rules)).toBeNull();
+    const writing = (text: string) => liveWords(value, 'run1', [{ ...calls[1]!, text }], rules)?.writing;
+    expect(writing('{"formatVersion":"1.0.0","kind":"notice","items":[')).toBe('告示');
+    expect(writing('{"kind": "faq",')).toBe('问答');
+    expect(writing('{"kind":"unknown"}')).toBe('回答');
     expect(liveWords(value, 'run1', [{ identity: 'run1/a/call-3', text: '昨晚的事', reasoning: '' }], rules)).toMatchObject({ text: '昨晚的事', writing: null }); expect(liveWords(value, 'run2', calls, rules)).toBeNull();
   });
 });

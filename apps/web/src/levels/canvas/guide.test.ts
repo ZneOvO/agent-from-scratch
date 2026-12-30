@@ -4,7 +4,7 @@ import type { CanvasGraph, Diagnostic, CanvasModule, JsonObject, Message } from 
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_SERVICES } from '../../../../../packages/integrations/src/model-presets';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
-import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
+import { alignTaskPosition, guidedLevel, historyThrough, practiceHistory, savedAnswers, taskTarget, withAnswer } from './index';
 import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, portLevel, stepWire, systemText, taskCount, taskName, taskPosition, withCapability, withGuide, writeText } from './guide';
 import { BADGE_LINE } from './level-02';
 import { isGivenBadge, withoutBadgeLine } from './handover';
@@ -54,6 +54,13 @@ it('任务 3：运行就通关，看不看都能收信；图要等运行以后�
   const ready = now({ connected: true, hired: true, graph: graph(ALL, WIRES) });
   expect([ready, { ...ready, passed: true }, { ...ready, passed: true, seen: ['look'] }, { ...ready, passed: true, finished: true }].map(item => current(at(3), item))).toEqual(['run', 'look', 'finish', 'done']);
   expect(guideView(level, at(3), ready).figure).toEqual([]); expect(guideView(level, at(3), { ...ready, passed: true }).figure).toHaveLength(5);
+});
+it('自写的信从空历史开始，不改动课堂存下的问答。再次打开旧草稿也不夹带旧客人的话', () => {
+  const levelId = 'compose-messages', task = guidedLevel(levelId)!.tasks.length, history: Message[] = [{ role: 'user', content: '给码头镇的奶奶寄信' }];
+  const own = { history, caseId: null, teachingState: { guide: { task, finished: true } } };
+  expect(practiceHistory(levelId, own)).toEqual([]);
+  expect(history).toHaveLength(1);
+  expect(practiceHistory(levelId, { ...own, teachingState: { guide: { task: 3, finished: false } } })).toEqual(history);
 });
 it('第二封信让学习者先猜再查，直接解释模型收到的消息，不引用员工台词；演示里说清能验证什么', () => {
   const second = level.tasks[2]!, look = second.steps.find(step => step.id === 'look')!;

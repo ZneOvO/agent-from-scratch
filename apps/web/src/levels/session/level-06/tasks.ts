@@ -125,13 +125,13 @@ export const levelSixGuide: SessionGuidedLevel = {
     },
     {
       title: '取舍', stamp: '留下要紧的', round: 3, opens: [], page: 'sessions',
-      teach: '摘要越短，省得越多，丢得也越多。丢了的要求，她就不知道了。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
+      teach: '先试一次。再只改一项，比如留下您说过的原话。看看哪条要求回来了，哪条还缺。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
       learned: '摘要短了会丢东西。要紧的要求，留下原话。',
       steps: [
         { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
         { id: 'trial-a', text: '点“试两种设置”，把设置 1 试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => triedColumn(now, 0) },
         { id: 'trial-b', text: '再把设置 2 试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => triedColumn(now, 1) },
-        { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '', go: 'sessions', look: 'context', bubble: { at: 'trials', title: '哪几条丢了', lines: ['大小在上面，打叉的是摘要里没留下的。'], needs: 'both', first: '两种设置，各点一次“试一次”。' } },
+        { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '', go: 'sessions', look: 'context', bubble: { at: 'trials', title: '哪几条丢了', lines: ['先看补偿天数，哪一次改过？再找下一份资料的地址。打叉的内容没留下。'], needs: 'both', first: '两种设置，各点一次“试一次”。' } },
         { id: 'use', text: '挑一份，点“用这份”', hint: '以后自动压缩也照它来。没留下一份地址的，读到一半压缩了，她就接不上。', go: 'sessions', help: { does: 'choose' }, done: now => practisedIn(now, 3, here(now)) },
       ],
     },
