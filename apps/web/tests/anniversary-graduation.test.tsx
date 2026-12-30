@@ -45,6 +45,29 @@ describe('毕业作品卡', () => {
     const svg = workCardSvg(workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }));
     expect(cardsOn(svg).sort()).toEqual(['上下文组装7 样', '工具执行6 样', '答复处理4 样', '上下文压缩4 样', '工具定义', 'LLM Call', '实际输出', '本轮新增上下文', '循环历史', '是否有工具请求', '更新本轮上下文'].sort());
     expect(svg).not.toContain('…');
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(parsed.querySelectorAll('g[data-card] > path')).toHaveLength(11);
+    expect([...parsed.querySelectorAll('text')].map(node => node.textContent)).toEqual(expect.arrayContaining(['数据线', '执行线', '是', '否']));
+  });
+  it.each([false, true])('标准方案的连线不相交，换组件编号不影响排版，断开的线不会补画（竖排 %s）', portrait => {
+    const diagram = diagramOf(graduated()), map = layoutDiagram(diagram, 0.6, portrait);
+    expect(map.height > map.width).toBe(portrait);
+    expect(map.wires).toHaveLength(18);
+    expect(map.wires.flatMap(wire => wire.label?.text ?? []).sort()).toEqual(['否', '是']);
+    type Point = { x: number; y: number };
+    const side = (a: Point, b: Point, p: Point) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    const segments = map.wires.flatMap(wire => wire.points.slice(1).map((b, i) => ({ a: wire.points[i]!, b, wire })));
+    for (const { a, b, wire } of segments) {
+      const overlap = segments.some(({ a: c, b: d, wire: other }) => other !== wire && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0);
+      expect(overlap, `${wire.from} → ${wire.to}`).toBe(false);
+    }
+    const first = map.wires[0]!;
+    const without = diagram.edges.filter(edge => edge.from.nodeId !== first.from || edge.to.nodeId !== first.to);
+    const edited = layoutDiagram({
+      nodes: diagram.nodes.map(node => ({ ...node, id: 'v2-' + node.id })),
+      edges: without.map(edge => ({ ...edge, from: { ...edge.from, nodeId: 'v2-' + edge.from.nodeId }, to: { ...edge.to, nodeId: 'v2-' + edge.to.nodeId } })),
+    }, 0.6, portrait);
+    expect(edited.wires.map(wire => wire.path)).toEqual(map.wires.slice(1).map(wire => wire.path));
   });
   it('线按收起来以后的样子连：方案里跨过两张卡的，图上都有一根；模块里面的不画，两张卡之间只画一根', () => {
     const solution = graduated(), graph = foldSession(solution), groups = findModules(graph), at = (id: string) => { const group = groups.find(item => item.nodeIds.includes(id)); return group ? moduleCardId(group.module) : id; };
@@ -63,6 +86,17 @@ describe('毕业作品卡', () => {
     // 多放了很多张也看得清：放进图框要缩到多小，不小于六成。
     expect(Math.min(540 / width, 340 / height)).toBeGreaterThan(0.6);
     for (const point of [...boxes, ...wires.flatMap(wire => wire.points)]) expect(point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height).toBe(true);
+  });
+  it('多放没接线的卡不改变主图的走线，额外的卡也在图框内', () => {
+    const base = diagramOf(graduated()), main = layoutDiagram(base, 0.6);
+    const spare = more(base, ...Array<string>(20).fill('本轮用户消息'));
+    const map = layoutDiagram({ nodes: spare.nodes, edges: base.edges }, 0.6);
+    expect(map.wires).toEqual(main.wires);
+    expect(map.boxes).toHaveLength(31);
+    for (const box of map.boxes.slice(11)) {
+      expect(box.y).toBeGreaterThan(main.height);
+      expect(box.x >= map.x && box.x + box.width <= map.x + map.width && box.y + box.height <= map.height).toBe(true);
+    }
   });
   it('长的名字换行，词不拆开；一张没有也画得出来', () => {
     expect(nameLines('是否有工具请求')).toEqual(['是否有', '工具请求']); expect(nameLines('本轮用户消息')).toEqual(['本轮用户', '消息']); expect(nameLines('LLM Call')).toEqual(['LLM Call']); expect(nameLines('')).toEqual([]); expect(nameLines('本轮新增上下文').join('')).toBe('本轮新增上下文');
@@ -93,6 +127,20 @@ describe('毕业作品卡', () => {
     expect(svg).not.toContain('sk-should-not-appear'); expect(svg).not.toContain('secret.example');
     expect(new DOMParser().parseFromString(svg, 'image/svg+xml').getElementsByTagName('parsererror')).toHaveLength(0);
   });
+  it('单独保存的演示卡也说明回复来源，正式卡仍显示实际模型', () => {
+    const facts = workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION });
+    const demo = workCardSvg({ ...facts, demo: true });
+    expect(demo).toContain('演示作品卡'); expect(demo).toContain('预设回复 · 未调用真实模型 · 不计入正式成绩');
+    expect(demo).not.toContain('deepseek-chat'); expect(demo).not.toContain('没通关');
+    expect(workCardSvg(facts)).toContain('DeepSeek · deepseek-chat'); expect(workCardSvg(facts)).not.toContain('演示作品卡');
+  });
+  it('六名帮手的名称保留末位编号，服务商名字很长也能看到模型', () => {
+    const facts = workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [], connection: { provider: '服务商'.repeat(14), model: 'model-1234' } });
+    const helpers = Array.from({ length: 6 }, (_, i) => ({ name: '负责处理本地文件的小帮' + i, keys: facts.tools }));
+    const printed = new DOMParser().parseFromString(workCardSvg({ ...facts, helpers }), 'image/svg+xml');
+    const labels = [...printed.querySelectorAll('text')].map(node => node.textContent);
+    expect(labels).toEqual(expect.arrayContaining([...helpers.map(h => h.name), 'model-1234']));
+  });
   it('名字里的尖括号、引号会转义；日期写成 YYYY-MM-DD', () => {
     const svg = workCardSvg({ diagram: { nodes: [{ id: 'a', kind: 'llm.call', name: '<script>"x"', module: null }], edges: [] }, tools: [], helpers: [], gate: null, notebook: false, levels: [], delivery: [], model: null });
     expect(svg).not.toContain('<script>'); expect(cardsOn(svg)).toEqual(['<script>"x"']);
@@ -108,6 +156,9 @@ describe('毕业页', () => {
     expect(screen.getByText(`员工说：“${GRADUATION_LINE}”`)).toBeTruthy();
     expect(screen.getByRole('list', { name: '十一关的通关章' }).children).toHaveLength(11);
     expect(screen.getByText('第 4 关 · 没通关')).toBeTruthy();
+    expect(document.querySelector('.graduation-stamp > .postmark')?.textContent).toBe('毕业');
+    expect(document.querySelectorAll('.level-stamp > .postmark[data-level=true]')).toHaveLength(10);
+    expect(document.querySelector('[data-passed=false] .level-stamp')?.textContent).toBe('4');
     for (const name of ['看毕业作品卡', '去自由试运行', '回关卡列表']) fireEvent.click(screen.getByRole('button', { name }));
     expect(clicks).toEqual(['card', 'free', 'levels']);
   });
@@ -137,5 +188,24 @@ describe('毕业页', () => {
     render(<WorkCard facts={facts} onBack={() => undefined} toPng={() => Promise.reject(new Error('这个浏览器画不了图片。'))} save={save} />);
     fireEvent.click(screen.getByRole('button', { name: '存成图片' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('这个浏览器画不了图片。'));
+  });
+  it('单看接线图时可以只看一张卡的连线，存图仍保留全部内容和演示标记', async () => {
+    const facts = { ...workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }), demo: true };
+    const toPng = vi.fn(async (_svg: string) => new Blob(['png'])), save = vi.fn();
+    render(<WorkCard facts={facts} onBack={() => undefined} toPng={toPng} save={save} />);
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    press('查看接线图');
+    const graph = () => document.querySelector('.work-wiring-map img')?.getAttribute('src');
+    const all = graph();
+    press('是否有工具请求');
+    expect(screen.getByRole('status').textContent).toContain('接入 2 条，接出 2 条');
+    expect(graph()).not.toBe(all);
+    press('显示全部');
+    expect(graph()).toBe(all);
+    press('LLM Call');
+    press('关闭');
+    press('存成图片');
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.any(Blob), '演示作品卡.png'));
+    expect(toPng.mock.calls[0]![0]).toBe(workCardSvg(facts));
   });
 });
