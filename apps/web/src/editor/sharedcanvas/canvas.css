@@ -43,8 +43,6 @@
 .canvas-port.input .canvas-port-label { left:18px; }
 .canvas-port.output .canvas-port-label { right:18px; }
 .teaching-canvas .canvas-port-label { max-width:116px; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; }
-.canvas-compact .canvas-port-label { padding-inline:0; }
-.canvas-compact .canvas-port:hover .canvas-port-label,.canvas-compact .canvas-port:focus-within .canvas-port-label { opacity:1; pointer-events:auto; }
 .canvas-port[data-compatible=true] .react-flow__handle::after,.react-flow__handle.connectingto.valid::after { box-shadow:0 0 0 5px color-mix(in srgb,var(--success) 25%,transparent); background:var(--success); }
 .canvas-port[data-invalid=true] .react-flow__handle::after { background:var(--workshop-error); box-shadow:0 0 0 5px color-mix(in srgb,var(--danger) 20%,transparent); }
 .canvas-port-label[aria-pressed=true] { outline:2px solid var(--workshop-primary); }
@@ -66,7 +64,7 @@
 @media(prefers-reduced-motion:reduce) { .canvas-node[data-state=running] .component-graphic { animation:none; filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 50%,transparent)); } }
 .canvas-surface.drop-ready { box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent); }
 .canvas-port[data-dimmed=true] { opacity:.4; }
-.canvas-port[data-snapped=true] { opacity:1; }
+.canvas-port:is(:hover,:focus-within,[data-fixed=true],[data-compatible=true],[data-snapped=true],[data-hinted=true]) { opacity:1; }
 .canvas-port[data-snapped=true] .react-flow__handle::after { background:var(--workshop-result); box-shadow:0 0 0 7px color-mix(in srgb,var(--success) 33%,transparent); }
 .canvas-wire-halo { fill:none; stroke:var(--workshop-board); stroke-width:6px; pointer-events:none; }
 .canvas-wire-preview { position:absolute; width:1px; height:1px; overflow:visible; pointer-events:none; }
@@ -216,7 +214,6 @@
 .teaching-canvas .canvas-port-label,.canvas-component-preview .canvas-port-label { position:absolute; top:0; transform:translateY(-50%); display:flex; align-items:center; white-space:nowrap; max-width:122px; min-height:24px; box-sizing:border-box; padding:3px 2px; border:0; border-radius:4px; background:transparent; color:var(--workshop-ink); font-size:19px; line-height:1.4; }
 .canvas-port.input .canvas-port-label { left:var(--label-inset,17px); }
 .canvas-port.output .canvas-port-label { right:var(--label-inset,17px); }
-.teaching-canvas:not(.canvas-compact) .canvas-port-label,.canvas-component-preview:not(.canvas-compact) .canvas-port-label { padding-inline:4px; }
 .canvas-port:hover .canvas-port-label,.canvas-port:focus-within .canvas-port-label { color:var(--component-accent); }
 .canvas-port[data-compatible=true] .canvas-port-label,.canvas-port[data-snapped=true] .canvas-port-label { color:var(--success-ink); background:color-mix(in srgb,var(--success) 7%,transparent); }
 .canvas-port[data-invalid=true] .canvas-port-label { color:var(--danger-ink); background:color-mix(in srgb,var(--danger) 7%,transparent); }
@@ -346,15 +343,6 @@
 .canvas-zoom:hover { background:var(--accent-wash); color:var(--accent-ink); }
 .canvas-zoom select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 .canvas-zoom:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
-.teaching-canvas .canvas-view-menu { position:relative; flex:none; margin:0; padding:0; border:0; }
-.teaching-canvas .canvas-view-menu > summary { display:grid; place-items:center; width:32px; height:32px; margin:0; border-radius:8px; list-style:none; cursor:pointer; }
-.canvas-view-menu > summary::-webkit-details-marker { display:none; }
-.teaching-canvas .canvas-view-menu > summary:hover,.teaching-canvas .canvas-view-menu[open] > summary { background:var(--bg-hover); }
-.canvas-view-menu > div { position:absolute; right:0; bottom:calc(100% + 10px); display:grid; gap:2px; padding:6px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); }
-.teaching-canvas .canvas-view-menu label { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; font-size:13px; white-space:nowrap; }
-.teaching-canvas .canvas-view-menu label { padding:6px 10px; border-radius:var(--radius-md); cursor:pointer; transition:background-color var(--dur-fast) var(--ease); }
-.teaching-canvas .canvas-view-menu label:is(:hover,:focus-within) { background:var(--accent-wash); }
-.teaching-canvas .canvas-view-menu label input { margin:0; }
 .canvas-toolbar .canvas-edit-state { display:inline-flex; align-items:center; gap:5px; flex:none; height:26px; margin-left:4px; padding:0 10px; border-radius:999px; background:var(--warning-soft); color:var(--warning-ink); }
 /* Being editable is the normal case: said to assistive technology, not drawn. */
 .canvas-toolbar .canvas-edit-state[data-state=editable] { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip-path:inset(50%); }

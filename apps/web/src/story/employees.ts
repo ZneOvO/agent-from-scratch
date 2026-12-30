@@ -12,8 +12,6 @@ export interface Face { x: number; y: number; size: number }
 interface Profile {
   /** 默认名字。学习者没改名时用它。 */
   name: string;
-  /** 一句性格，写在选人的卡片上。 */
-  trait: string;
   /** 打来应聘时，电话里的第一句。 */
   ring: string;
   /** 每个状态有几帧。没写的状态用待机图。文件名是 `<编号>-<状态>-<帧号>.webp`，帧号从 1 开始。 */
@@ -28,7 +26,7 @@ interface Profile {
 const PROFILES = {
   whale: {
     // 老实，实在，有点笨手笨脚。说短话，不绕弯，偶尔冒一句傻话。
-    name: 'DeepSeek', trait: '憨厚可爱', ring: '喂喂？是驿站吗？我、我想来上班！',
+    name: 'DeepSeek', ring: '喂喂？是驿站吗？我、我想来上班！',
     frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .255, y: .085, size: .485 },
     intro: [
       '站长好！我是{员工}，往后这根线归我接。',
@@ -50,7 +48,7 @@ const PROFILES = {
   },
   dragon: {
     // 不急不慢，有条理。不训人，也不卖弄。
-    name: 'GPT', trait: '沉稳冷静', ring: '您好，我来应聘。现在方便说话吗？',
+    name: 'GPT', ring: '您好，我来应聘。现在方便说话吗？',
     frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .06, size: .52 },
     intro: [
       '站长，您好。我是{员工}。',
@@ -72,7 +70,7 @@ const PROFILES = {
   },
   cat: {
     // 爱闹，爱接话，用感叹号最多。闹归闹，提示要说对。
-    name: 'Gemini', trait: '调皮活泼', ring: '喂喂？猜猜我是谁！……啊，我是来应聘的。',
+    name: 'Gemini', ring: '喂喂？猜猜我是谁！……啊，我是来应聘的。',
     frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .105, size: .5 },
     intro: [
       '站长！我是{员工}，两只耳朵都竖着呢。',
@@ -94,7 +92,7 @@ const PROFILES = {
   },
   reader: {
     // 客气，从容，说话像写信。不用感叹号。
-    name: 'Claude', trait: '成熟优雅', ring: '您好，冒昧打扰。请问驿站还招人吗？',
+    name: 'Claude', ring: '您好，冒昧打扰。请问驿站还招人吗？',
     frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .035, size: .515 },
     intro: [
       '站长，您好。我是{员工}，幸会。',
@@ -132,7 +130,7 @@ export interface Employee extends Profile {
   defaultName: string;
 }
 
-const NOBODY: Employee = { id: null, name: '员工', defaultName: '员工', trait: '', ring: '', frames: {}, face: { x: 0, y: 0, size: 1 }, intro: [], chats: [] };
+const NOBODY: Employee = { id: null, name: '员工', defaultName: '员工', ring: '', frames: {}, face: { x: 0, y: 0, size: 1 }, intro: [], chats: [] };
 
 export function employeeFor(choice: StaffChoice | null): Employee {
   if (!choice) return NOBODY;

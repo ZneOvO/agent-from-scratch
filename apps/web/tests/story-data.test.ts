@@ -11,8 +11,8 @@ import { preloadStaff } from '../src/story/preload';
 
 const named = (id: StaffId, name = '') => employeeFor({ id, name });
 
-it('四位员工，默认名字和性格是定好的；改了名就用新名字，默认名字还记得', () => {
-  expect(allEmployees().map(({ id, name, trait }) => [id, name, trait])).toEqual([['whale', 'DeepSeek', '憨厚可爱'], ['dragon', 'GPT', '沉稳冷静'], ['cat', 'Gemini', '调皮活泼'], ['reader', 'Claude', '成熟优雅']]);
+it('四位员工各有默认名字；改了名就用新名字，默认名字还记得', () => {
+  expect(allEmployees().map(({ id, name }) => [id, name])).toEqual([['whale', 'DeepSeek'], ['dragon', 'GPT'], ['cat', 'Gemini'], ['reader', 'Claude']]);
   expect(named('cat', '小铃铛')).toMatchObject({ id: 'cat', name: '小铃铛', defaultName: 'Gemini' });
 });
 it('还没选人时画剪影', () => {

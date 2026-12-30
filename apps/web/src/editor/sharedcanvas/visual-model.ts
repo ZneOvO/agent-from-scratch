@@ -15,7 +15,6 @@ export type NodeVisualModel = {
   dataOnly: boolean;
   /** 只给数据、却没有做事的组件用它，这次不跑。 */
   unused: boolean;
-  compact: boolean;
   state: NodeVisualState;
 };
 export type ComponentShape = 'message' | 'memory' | 'assemble' | 'model' | 'tool' | 'branch' | 'output';

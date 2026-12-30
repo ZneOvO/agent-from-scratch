@@ -292,7 +292,7 @@ const EXECUTION = ['接执行线：LLM Call 做完，轮到 Tool Use', '再接�
 const controlPort = () => document.querySelector('[aria-label$=" 输入 enter"]');
 async function chainTwo({ step, help }: Pick<ReturnType<typeof walker>, 'step' | 'help'>) {
   await step(EXECUTION[0]!); expect(controlPort()).toBeNull(); expect(document.body.textContent).not.toContain('显示执行端口');
-  fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' })); await waitFor(() => expect(controlPort()).toBeTruthy()); expect(document.body.textContent).toContain('显示执行端口');
+  fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' })); await waitFor(() => expect(controlPort()).toBeTruthy()); expect(document.body.textContent).not.toContain('显示执行端口');
   await help(...EXECUTION); await step('点“运行”');
 }
 /** 头一次收成一个模块，弹它的介绍，看完关掉。 */

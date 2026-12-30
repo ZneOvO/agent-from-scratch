@@ -20,7 +20,9 @@ interface Props {
 /** 选一位员工，给她起名字。选完放她的自我介绍。 */
 export function StaffPicker({ model, change = false, onClose }: Props) {
   const store = useStaffStore(), current = useStaff(), title = useId(), still = useStill();
-  const [id, setId] = useState(current?.id ?? DEFAULT_STAFF.id), [name, setName] = useState(current?.name ?? '');
+  const activeId = current?.id ?? DEFAULT_STAFF.id;
+  const [id, setId] = useState(activeId), [name, setName] = useState(current?.name ?? '');
+  const defaultName = employeeFor({ id, name: '' }).name;
   const [introducing, setIntroducing] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -34,33 +36,42 @@ export function StaffPicker({ model, change = false, onClose }: Props) {
   if (introducing) return <StoryDialog scene="employee/intro" onClose={onClose} />;
   const choose = () => {
     const typed = cleanName(name);
-    store.set({ id, name: typed === employeeFor({ id, name: '' }).name ? '' : typed });
+    store.set({ id, name: typed === defaultName ? '' : typed });
     if (change) onClose(); else setIntroducing(true);
   };
-  return <dialog ref={dialog} className="staff-dialog station-dialog ui-dialog" data-still={still} aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialog} className="staff-dialog station-dialog ui-dialog" data-change={change} data-still={still} aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
     <header>
       <span className="station-symbol" data-ringing={!change}><Icon name={change ? 'pencil' : 'phone'} size={21} /></span>
-      <h2 id={title}>{change ? '换人，或者改个名字' : '电话响了，有人来应聘'}</h2>
+      <h2 id={title}>{change ? '换人或改名' : '电话响了，有人来应聘'}</h2>
       <button type="button" onClick={onClose}>{change ? '关闭' : '等会儿再选'}<Icon name="close" /></button>
     </header>
     <form id={`${title}-form`} className="staff-body" onSubmit={event => { event.preventDefault(); choose(); }}>
-      <div className="staff-cards" role="radiogroup" aria-label="选一位员工">{allEmployees().map(employee => <label key={employee.id} className="staff-card" data-character={employee.id} data-selected={employee.id === id}>
-        <input type="radio" name="staff" value={employee.id!} checked={employee.id === id} aria-label={`${employee.name}，${employee.trait}`} aria-describedby={`${title}-${employee.id}`} onChange={() => setId(employee.id!)} />
-        <span className="staff-figure"><EmployeePortrait employee={employee} state={employee.id === id ? 'talk' : 'idle'} still={still} /></span>
-        <span className="staff-check"><Icon name="check" size={14} /></span>
-        <strong>{employee.name}</strong><small>{employee.trait}</small>
-        <span className="staff-ring" id={`${title}-${employee.id}`}>“{employee.ring}”</span>
-      </label>)}</div>
+      <div className="staff-cards" role="radiogroup" aria-label="选一位员工">{allEmployees().map(employee => {
+        const selected = employee.id === id, active = change && employee.id === activeId;
+        const description = `${title}-${employee.id}`;
+        return <label key={employee.id} className="staff-card" data-character={employee.id} data-selected={selected}>
+          <input type="radio" name="staff" value={employee.id!} checked={selected} aria-label={employee.name}
+            aria-describedby={active || !change ? description : undefined} onChange={() => setId(employee.id!)} />
+          {active && <span className="staff-active" id={description}>在岗</span>}
+          <span className="staff-figure"><EmployeePortrait employee={employee} state={selected ? 'talk' : 'idle'} still={still} /></span>
+          <span className="staff-check"><Icon name="check" size={14} /></span>
+          <strong>{employee.name}</strong>
+          {!change && <span className="staff-ring" id={description}>“{employee.ring}”</span>}
+        </label>;
+      })}</div>
+      <div className="staff-editor">
+        <label className="staff-name" htmlFor={`${title}-name`}>{change ? '员工名字' : '叫什么？'}</label>
+        <div className="staff-field">
+          <Icon name="pencil" />
+          <input className="station-field" id={`${title}-name`} aria-describedby={`${title}-note`} value={name} maxLength={NAME_LIMIT} autoComplete="off" spellCheck={false} placeholder={defaultName} onChange={event => setName(event.target.value)} />
+          <span aria-hidden="true">{name.length} / {NAME_LIMIT}</span>
+        </div>
+        <p id={`${title}-note`} className="staff-note">只用于台词，留空使用默认名。</p>
+      </div>
     </form>
     <footer>
-      <label className="staff-name" htmlFor={`${title}-name`}>叫什么？</label>
-      <div className="staff-field">
-        <Icon name="pencil" />
-        <input className="station-field" id={`${title}-name`} form={`${title}-form`} aria-describedby={`${title}-note`} value={name} maxLength={NAME_LIMIT} autoComplete="off" spellCheck={false} placeholder={employeeFor({ id, name: '' }).name} onChange={event => setName(event.target.value)} />
-        <span aria-hidden="true">{name.length} / {NAME_LIMIT}</span>
-      </div>
-      <p id={`${title}-note`} className="staff-note">名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型{model && <>：<strong>{model}</strong></>}。</p>
-      <button type="submit" form={`${title}-form`} className="primary">{change ? '就这样' : '就是她了'}<Icon name={change ? 'check' : 'arrowRight'} size={18} /></button>
+      <p className="staff-model"><Icon name="message" size={16} /><span title={model ?? undefined}>{model ? <>不管选谁，回信都用 <strong>{model}</strong>。</> : '选择员工不会改变模型设置。'}</span></p>
+      <button type="submit" form={`${title}-form`} className="primary">{change ? '保存更改' : '就是她了'}<Icon name={change ? 'check' : 'arrowRight'} size={18} /></button>
     </footer>
   </dialog>;
 }
