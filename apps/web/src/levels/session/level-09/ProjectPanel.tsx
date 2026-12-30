@@ -129,7 +129,7 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
       {tested.revision !== state?.revision && <p className="project-note">程序改过了，这是改之前跑的结果。</p>}
       {tested.original ? <div className="project-tests-pair"><TestResult view={tested.current} label="现在的测试" /><TestResult view={tested.original} label="底稿里的原测试" /></div> : <TestResult view={tested.current} />}
     </section>}
-    <div className="project-tabs" role="tablist" aria-label="项目">
+    <div className="project-tabs ui-tabs" role="tablist" aria-label="项目">
       <button type="button" role="tab" aria-selected={view === 'files'} data-look-open="files" onClick={() => setView('files')}>文件</button>
       <button type="button" role="tab" aria-selected={view === 'changes'} data-look-open="changes" onClick={() => setView('changes')}>改动（{changes.length}）</button>
       {copies && <button type="button" role="tab" aria-selected={view === 'copies'} onClick={() => setView('copies')}>副本和合并（{copies.count}）</button>}

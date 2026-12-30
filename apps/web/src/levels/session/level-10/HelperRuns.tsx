@@ -103,7 +103,7 @@ export function HelperRunDetail({ archive, report, beside }: { archive: SessionA
   const row = timeline?.rows.find(item => item.id === open && item.run);
   return <>
     {timeline && <Timeline timeline={timeline} longest={longest} onOpen={setOpen} />}
-    {row && <CenterDialog title={`${row.name}的消息`} className="session-dialog requests-dialog" close={() => setOpen(null)}><HelperMessages archive={archive} row={row} /></CenterDialog>}
+    {row && <CenterDialog icon="message" title={`${row.name}的消息`} className="session-dialog requests-dialog" close={() => setOpen(null)}><HelperMessages archive={archive} row={row} /></CenterDialog>}
     <Budget archive={archive} runId={report.runId} report={report} />
     <Workbench archive={archive} report={report} />
   </>;

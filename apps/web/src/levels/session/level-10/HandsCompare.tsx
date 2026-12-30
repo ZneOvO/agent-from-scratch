@@ -52,7 +52,7 @@ const Column = ({ title, hand, missing, opened }: { title: string; hand: Hand | 
 /** 其中一个帮手手里的东西，和它交回的那几行。派了几个，上面能换着看。 */
 function HelperHandsDialog({ helpers, first, close }: { helpers: readonly HelperHand[]; first: string | null; close(): void }) {
   const [picked, setPicked] = useState(first), at = Math.max(0, helpers.findIndex(item => item.id === picked)), { name, run, hand, back } = helpers[at]!;
-  return <CenterDialog title="帮手手里的东西" className="session-dialog hands-dialog hands-helper" close={close}>
+  return <CenterDialog icon="compare" title="帮手手里的东西" className="session-dialog hands-dialog hands-helper" close={close}>
     {helpers.length > 1 && <nav className="hands-tabs" aria-label="看哪个帮手">{helpers.map((item, index) => <button key={item.id} type="button" aria-pressed={index === at} onClick={() => setPicked(item.id)}>{item.name}{item.books && `：${item.books}`}</button>)}</nav>}
     {hand && <Bars rows={[{ label: `${name}最后一次`, hand }]} />}
     <Column key={run.agentId} title={`最后一次递给${name}的`} hand={hand} missing="还没叫过它，手里什么都没有。" />
@@ -63,7 +63,7 @@ function HelperHandsDialog({ helpers, first, close }: { helpers: readonly Helper
 export function HandsCompareDialog({ compare, now, close }: SessionCompareWindowProps) {
   const runs = compare.runs(now), key = `${runs.before?.runId}/${runs.after?.runId}`, value = useMemo(() => handsCompare(now.archives, runs), [now.archives, key]), [helper, setHelper] = useState(false);
   const rows = [...value.before ? [{ label: `${compare.before}：${value.who.before}`, hand: value.before }] : [], ...value.after ? [{ label: `${compare.after}：${value.who.after}`, hand: value.after }] : []], last = '最后一次递给她的';
-  return <CenterDialog title={`她手里的东西：${compare.before} 和 ${compare.after}`} className="session-dialog hands-dialog" close={close}>
+  return <CenterDialog icon="compare" title={`她手里的东西：${compare.before} 和 ${compare.after}`} className="session-dialog hands-dialog" close={close}>
     {value.said.length > 0 && <p className="hands-said"><SaidText parts={value.said} /></p>}
     {rows.length > 0 && <Bars rows={rows} />}
     <div className="hands-columns">

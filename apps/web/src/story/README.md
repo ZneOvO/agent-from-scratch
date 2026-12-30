@@ -10,7 +10,7 @@
 corepack pnpm dev
 ```
 
-打开 `http://127.0.0.1:5173/story-preview.html`。能换员工、改名、换状态、看完整的对话框和每一句台词。预览页不进正式构建。
+打开 `http://127.0.0.1:5173/story-preview.html`。能换员工、改名、换状态、看完整的对话框和每一句台词。地址末尾加 `#staff` 可直接打开应聘窗口。预览页不进正式构建。
 
 ## 怎么用
 
@@ -41,7 +41,7 @@ const arrival = useArrival({ model: modelName, ready });
 | `LevelScenes`、`useLevelScenes` | 一关的开场和收尾：开场先放，收尾在通过以后放一次。后者还告诉页面现在有没有剧情开着，别的弹窗可以等一等 |
 | `createStorySeen` | “看没看过”的记录，存在 `localStorage`。演示里传它自己的名字（`agent-learning-demo-` 开头） |
 
-- `vacant` 给第一关用：还没选过员工时画剪影。别的关不传，先由第一位顶上。
+- `vacant` 给第一关用。还没选人时，员工卡画剪影，开场展示老站长的信封。选人以后重看开场，会看到自己选的员工。别的关不传，先由第一位顶上。
 - “减少动态效果”跟着系统设置和页面的勾选（`ui/motion.ts`）；`reduceMotion` 给预览页单独控制用。
 - 开场要等别的弹窗关掉再放，用 `ready` 控制，免得叠在一起。
 

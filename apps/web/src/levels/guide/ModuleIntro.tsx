@@ -64,7 +64,7 @@ export function useModuleIntros({ documentKey, graph, groups, ready, ports }: Mo
   const kinds = module ? keptModule(groups, module)?.nodeIds.flatMap(id => graph.nodes.find(node => node.id === id)?.kind ?? []) ?? [] : [];
   return {
     open,
-    dialog: open ? <CenterDialog key={module} className="intro-dialog" kicker="新模块" title={MODULES[module].name} close={close} actions={<button type="button" className="primary" data-autofocus onClick={close}>知道了</button>}>
+    dialog: open ? <CenterDialog icon="folder" key={module} className="intro-dialog" kicker="新模块" title={MODULES[module].name} close={close} actions={<button type="button" className="primary" data-autofocus onClick={close}>知道了</button>}>
       <ModuleIntroPage module={module} ports={ports(module)} kinds={kinds} />
     </CenterDialog> : null,
   };

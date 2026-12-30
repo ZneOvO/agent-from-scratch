@@ -77,7 +77,7 @@ export function GuideRail(p: GuideRailProps) {
   const line = trouble ? trouble.short : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})}
     {...(p.help ? { help: { ...p.help, run: () => { setOpen(false); p.help!.run(); } } } : {})} />;
-  const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
+  const head = <header className="guide-head"><h2><Icon name="compass" size={17} />引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
   // 缩成顶条时，这一步要点的按钮也放上来，不用先展开再找。
   const actions = [
     trouble && fixable && <button key="fix" type="button" className="primary" onClick={() => p.fix(fixable)}>{fixLabel(trouble)}</button>,
@@ -160,7 +160,7 @@ function StepButtons({ step, swapped, act, showCard, help }: { step: GuideStep; 
     {step.action && <button type="button" className="primary" onClick={() => act(step.action!.does)}>{step.action.label}</button>}
     {step.skip && <button type="button" className="guide-link" onClick={() => act(step.skip!.does)}>{step.skip.label}</button>}
     {step.card && <button type="button" className="guide-link" onClick={() => showCard(step.card!)}>{cardTitle(step.card)}</button>}
-    {help && <button type="button" className="guide-help" disabled={help.busy} onClick={help.run}>帮我做这一步</button>}</>;
+    {help && <button type="button" className="guide-help" disabled={help.busy} onClick={help.run}><Icon name="spark" size={15} />帮我做这一步</button>}</>;
 }
 const fixLabel = (trouble: Trouble): string => trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次';
 /** 卡住了时放哪个按钮。要打开的设置已经开着，就不放。 */

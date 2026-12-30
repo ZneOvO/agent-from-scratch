@@ -1,9 +1,12 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { DialogHeader } from './DialogHeader';
+import type { IconName } from './Icon';
 import { playExit } from './motion';
 import './ui.css';
 
 export interface CenterDialogProps {
+  icon?: IconName | undefined;
   /** 标题上面的一行小字，例如“新组件 1 / 2”“任务完成”。 */
   kicker?: string | undefined;
   title: string;
@@ -22,7 +25,7 @@ export interface CenterDialogProps {
  * 通用的中心弹窗（访谈记录意见 6）：要看的放中间，要做的放右边。组件介绍、任务完成、前后对照都用它，不再每处各做一个。
  * 挂上就打开，随时能关；卸下时放退场动画，焦点回到原处。里面写了 data-autofocus 的元素先拿到焦点。
  */
-export function CenterDialog({ kicker, title, children, actions, close, className, closeLabel = '关闭' }: CenterDialogProps) {
+export function CenterDialog({ kicker, title, icon, children, actions, close, className, closeLabel }: CenterDialogProps) {
   const id = useId(), dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null, modal = dialog.current;
@@ -32,7 +35,7 @@ export function CenterDialog({ kicker, title, children, actions, close, classNam
     return () => { if (modal) playExit(modal); if (typeof modal?.close === 'function') modal.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }); };
   }, []);
   return <dialog ref={dialog} className={`center-dialog ui-dialog${className ? ` ${className}` : ''}`} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); close(); }}>
-    <header><div>{kicker && <small>{kicker}</small>}<h2 id={`${id}-title`}>{title}</h2></div><button type="button" onClick={close}>{closeLabel}</button></header>
+    <DialogHeader id={`${id}-title`} title={title} kicker={kicker} icon={icon} close={close} closeLabel={closeLabel} />
     <div className="center-dialog-body">{children}</div>
     {actions && <footer>{actions}</footer>}
   </dialog>;

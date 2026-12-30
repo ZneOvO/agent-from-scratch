@@ -15,13 +15,11 @@
 .current-task-scroll small { font-size:11px; overflow-wrap:anywhere; }
 /* Shared settings (task input, tool declaration, run budget), in the shared dialog frame. */
 .task-settings-dialog { width:min(620px,calc(100vw - 40px)); max-height:calc(100vh - 48px); }
-.task-settings-dialog [data-settings] { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 20px 20px; border:0; font-size:13px; }
+.task-settings-dialog [data-settings] { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:4px var(--gutter) 20px; border:0; font-size:13px; }
 .task-settings-dialog [data-settings] p { margin:0 0 10px; color:var(--ink-muted); }
 .task-settings-dialog [data-settings] label { color:var(--ink); font-weight:600; }
 .task-settings-dialog [data-settings] label :is(textarea,select,input:not([type=checkbox])) { font-weight:400; }
 .task-settings-dialog [data-settings] label:has(input[type=checkbox]) { align-items:center; gap:8px; font-weight:400; }
-.task-settings-dialog [data-settings] textarea { padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; }
-.task-settings-dialog [data-settings] textarea[readonly] { background:var(--bg-subtle); }
 /* Each model component is a row that opens its own details. */
 .task-settings-dialog [data-settings=limits] > button { --press:.985; display:block; width:100%; margin:0 0 6px; padding:8px 12px; text-align:left; }
 .task-settings-dialog [data-testid=output-token-errors] { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
@@ -37,9 +35,25 @@
 .run-settings-models [data-ready] { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--warning-soft); color:var(--warning-ink); }
 .run-settings-models [data-ready=true] { background:var(--success-soft); color:var(--success-ink); }
 .task-settings-dialog [data-settings] .run-settings-note { font-size:12px; }
-.task-settings-dialog [data-settings] .settings-inline-action { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.task-settings-dialog [data-settings] .settings-inline-action button { padding:6px 12px; border:0; border-radius:var(--radius-md); background:var(--accent); color:var(--ink-on-accent); font-weight:600; }
-.task-settings-dialog [data-settings] .settings-inline-action button:disabled { background:var(--bg-hover); color:var(--ink-muted); }
+
+/* 写自己的信。横线跟着文字滚动，输入到第二屏仍然对齐。 */
+.letter-caption { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.letter-caption span { color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; transition: color var(--dur) var(--ease); }
+.letter-caption:has(+ textarea:focus) span { color: var(--accent); }
+.letter-editor .letter-caption label { margin: 0; font-size: 14px; }
+.letter-editor [data-settings] textarea.station-field {
+  display: block; padding: 14px 18px; margin-bottom: 12px;
+  font: 16px/1.9 var(--font-ui);
+  background-image: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--line-soft) 0 1.9em);
+  background-origin: content-box; background-clip: content-box; background-attachment: local;
+}
+.letter-editor [data-settings] p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.letter-editor [data-settings] strong { color: var(--ink-2); font-weight: 600; }
+.letter-editor > footer button:first-child { margin-right: auto; }
+@media (max-width: 380px) {
+  .letter-editor > footer button:first-child { padding-inline: 6px; }
+  .letter-editor > footer .ui-icon { display: none; }
+}
 .run-settings-limits { display:grid; grid-template-columns:max-content 1fr; gap:8px 16px; align-items:center; margin:0; }
 .run-settings-limits dt { display:flex; align-items:center; color:var(--ink); font-weight:600; }
 .run-settings-limits dd { margin:0; color:var(--ink-2); }

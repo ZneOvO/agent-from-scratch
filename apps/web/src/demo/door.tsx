@@ -6,6 +6,7 @@ import { endpointOrigin } from '../local-backend/endpoint-policy';
 import { StaffName, createStaffStore } from '../story';
 import type { StaffStore } from '../story';
 import { useExit } from '../ui/motion';
+import { DialogHeader } from '../ui/DialogHeader';
 import type { PageBridge } from '../workspace/page-bridge';
 import type { CanvasWorkspaceStore } from '../workspace/canvas-store';
 import { carriedDraft, carryFate, dropCarry, readCarry, wantCarry } from './carry';
@@ -22,7 +23,7 @@ export function Door({ title, close, onClose, children, actions }: { title: stri
     return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
   }, []);
   return <dialog ref={leaving} className="demo-door ui-dialog" aria-labelledby={id} onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header><h2 id={id}>{title}</h2><button type="button" onClick={onClose}>{close}</button></header>
+    <DialogHeader id={id} icon="folder" title={title} close={onClose} closeLabel={close} />
     <div className="demo-door-body">{children}</div>
     <footer>{actions}</footer>
   </dialog>;

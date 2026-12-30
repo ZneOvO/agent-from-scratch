@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { DialogHeader } from '../ui/DialogHeader';
 import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
 import { useExit } from '../ui/motion';
 import { RunSettings } from './RunSettings';
+import { LetterEditor } from './LetterEditor';
 import { useRailInset } from '../levels/guide/rail-inset';
 import { diagnosticText, leftoverWireHint, MessageList, nodeName, PassageToFind } from './component-details/learner-views';
 import { HelpTip } from '../ui/HelpTip';
@@ -564,7 +566,7 @@ function WorkbenchView(p: ViewProps) {
   const decoration = useRuntimeDecoration(p.bridge);
   const root = useRef<HTMLElement>(null);
   const [settings, setSettings] = useState<'input' | 'limits' | 'tools' | null>(null);
-  const settingsDialog = useRef<HTMLDialogElement>(null), settingsLeaving = useExit(settingsDialog);
+  const settingsTitle = useId(), settingsDialog = useRef<HTMLDialogElement>(null), settingsLeaving = useExit(settingsDialog);
   const settingsOpener = useRef<HTMLElement | null>(null);
   const taskTrigger = useRef<HTMLButtonElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -993,9 +995,15 @@ function WorkbenchView(p: ViewProps) {
         {p.onTutorial && <button data-reader-action="tutorial" disabled={p.tutorialBlocked} onClick={() => { setReading(false); returnToTask.current = 'tutorial'; p.onTutorial?.(topic); }}>查看这一步的教学</button>}
         <button data-reader-action="story" disabled={p.tutorialBlocked} onClick={() => { closeTask(); setReplays(count => count + 1); }}>重看开场</button>
       </>} />}
-    {settings && <dialog ref={settingsLeaving} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' && guided ? '写自己的信' : settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2>{settings === 'tools' && guided && <ToolTour dialog={settingsDialog} confirmed={p.draft.tool.confirmed} />}<button onClick={closeSettings}>关闭</button></header>
+    {settings === 'input' && guided
+      ? <LetterEditor ref={settingsLeaving} value={ownLetter ? p.draft.currentInput : ''} disabled={p.locked} readOnly={!mayWrite}
+          example={number === 3 ? { text: TOOL_LETTERS.mailing.text, url: STATION_CABINET.mailing.url } : undefined} change={writeLetter} close={closeSettings} />
+      : settings && <dialog ref={settingsLeaving} className="task-settings-dialog ui-dialog" aria-labelledby={settingsTitle} onCancel={event => { event.preventDefault(); closeSettings(); }}>
+        <DialogHeader id={settingsTitle} icon={settings === 'input' ? 'mail' : settings === 'tools' ? 'component' : 'sliders'}
+          title={settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'} close={closeSettings}>
+          {settings === 'tools' && guided && <ToolTour dialog={settingsDialog} confirmed={p.draft.tool.confirmed} />}
+        </DialogHeader>
       {settings === 'limits' && <RunSettings limits={limits} maxModelCalls={p.draft.maxModelCalls} locked={p.locked} models={modelNodes.map(node => ({ id: node.id, name: modelName(node.id), ready: Boolean(p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready) }))} openModel={id => { setSettings(null); inspect(id); }} outputErrors={outputTokenReason ? invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).map(node => ({ id: node.id, name: modelName(node.id), current: String(node.config.maxOutputTokens) })) : []} outputLimit={outputTokenLimit} connectionMessage={p.connections.message} connectionsReady={p.connections.ready} retryConnections={p.connections.retry} changeModelCalls={value => p.update({ maxModelCalls: value })} />}
-      {settings === 'input' && guided && <div data-settings="input"><label>您的信<textarea aria-label="您的信" rows={5} disabled={p.locked} readOnly={!mayWrite} placeholder={number === 3 ? `例如：${TOOL_LETTERS.mailing.text}` : '想问什么都行，例如：怎么把信写得让奶奶一看就笑？'} value={ownLetter ? p.draft.currentInput : ''} onChange={e => writeLetter(e.target.value)} /></label>{number === 3 && <p>这一关的出口只放取回的资料。信里写上资料的网址，她才会去取，例如 {STATION_CABINET.mailing.url}</p>}<p>写好就关掉，点“运行”寄出去。每运行一次都会花钱。</p><p className="settings-inline-action"><button type="button" disabled={p.locked || !ownLetter} onClick={() => writeLetter('')}>换回客人的信</button></p></div>}
       {settings === 'input' && !guided && <div data-settings="input">{p.plugin && !task ? p.plugin.render(p.context) : <><label>本轮用户消息<textarea aria-label="本轮用户消息" readOnly={Boolean(task)} disabled={p.locked} value={task ? String(task.input.task.currentInput) : p.draft.currentInput} onChange={e => p.update({ currentInput: e.target.value })} /></label>{number >= 2 && <details><summary>{task ? '题目给出的之前的对话（只读）' : `之前加入的对话 · ${p.draft.history.length} 条`}</summary>{task ? <MessageList messages={task.input.task.history} empty="这道题没有之前的对话。" /> : !p.draft.history.length && <p>还没有加入对话。练习通过后，点下面的按钮把这次问答加进来。</p>}{!task && p.draft.history.map((message, index) => <label key={index}>{message.role === 'user' ? '用户' : message.role === 'assistant' ? '模型' : message.role}<textarea aria-label={`历史消息 ${index + 1}`} disabled={p.locked} value={message.content ?? ''} onChange={e => p.update({ history: p.draft.history.map((m, i) => i === index ? { ...m, content: e.target.value } : m) })} /></label>)}</details>}</>}</div>}
       {settings === 'tools' && <div data-settings="tools"><p>这个工具叫 read_webpage，作用是读一个网页。下面写的内容是给模型看的说明。工具定义是共用的：在这里改，画布上的工具定义和 Tool Use 会一起更新。</p><fieldset disabled={p.locked}><label data-coach="tool-description"><span>工具用途<HelpTip topic="toolDescription" /></span><textarea aria-label="工具用途" placeholder="例如：读取一个公开网页，返回网页的标题和正文。" value={p.draft.tool.description} onChange={e => changeTool({ description: e.target.value })} /></label><label data-coach="tool-type"><span>网址参数的类型<HelpTip topic="toolParamType" /></span><select aria-label="网址参数的类型" value={p.draft.tool.parameterType} onChange={e => changeTool({ parameterType: e.target.value as 'string' | 'number' })}><option value="string">字符串（string）</option><option value="number">数字（number）</option></select></label><label data-coach="tool-required"><input type="checkbox" checked={p.draft.tool.required} onChange={e => changeTool({ required: e.target.checked })} />网址必须填写<HelpTip topic="toolParamRequired" /></label><label data-coach="tool-parameter"><span>网址参数说明<HelpTip topic="toolParamDescription" /></span><textarea aria-label="网址参数说明" placeholder="例如：从客人的信里取完整的网址。" value={p.draft.tool.parameterDescription} onChange={e => changeTool({ parameterDescription: e.target.value })} /></label><button disabled={!p.draft.tool.description.trim() || p.draft.tool.parameterType !== 'string' || !p.draft.tool.required || !p.draft.tool.parameterDescription.trim()} onClick={confirmTool}>{p.draft.tool.confirmed ? '已确认' : '确认工具定义'}</button>{number !== 3 && <><p>还要在 LLM Call 的“需要模型支持”里勾上“能提出工具请求”。</p><p>确认不会调用模型。确认后，还要自己把工具定义和 Tool Use 放到画布上连好。</p></>}</fieldset></div>}
     </dialog>}

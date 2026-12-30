@@ -14,13 +14,15 @@
 .project-tests-result[data-tone="failed"] .project-tests-headline,.project-tests-result[data-tone="broken"] .project-tests-headline { color:var(--danger-ink); }
 .project-tests-result ul { margin:0; padding-left:20px; }
 .project-tests-result pre { margin:4px 0 0; padding:6px 8px; border-radius:var(--radius-md); background:var(--bg-subtle); font-size:12px; white-space:pre-wrap; }
-.project-tabs { display:flex; gap:4px; margin:0 0 8px; border-bottom:1px solid var(--line); }
-.project-tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; }
-.project-tabs button[aria-selected="true"] { border-bottom-color:var(--accent-ink); color:var(--accent-ink); font-weight:600; }
-.project-files { display:grid; grid-template-columns:minmax(160px, 220px) 1fr; gap:12px; align-items:start; }
+.project-tabs { width:fit-content; max-width:100%; overflow-x:auto; margin:0 0 12px; }
+.project-files { display:grid; grid-template-columns:minmax(160px, 220px) minmax(0,1fr); gap:12px; align-items:start; }
 .project-file-list { margin:0; padding:0; list-style:none; }
 .project-file-list button { width:100%; border:none; background:none; text-align:left; font-family:var(--font-mono); font-size:12px; }
-.project-file-list button[aria-pressed="true"] { background:var(--bg-inset); font-weight:600; }
+.project-file-list button:hover { background:var(--bg-hover); }
+.project-file-list button[aria-pressed="true"] { background:var(--accent-wash); color:var(--accent-ink); box-shadow:inset 0 0 0 1px var(--accent-glow); font-weight:600; }
+.project-file-list li + li { margin-top:2px; }
+.project-code-line { transition:background-color var(--dur-fast) var(--ease); }
+.project-code-line:hover { background:var(--bg-inset); }
 .project-code,.project-diff { margin:0; padding:8px 0; overflow-x:auto; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); font-family:var(--font-mono); font-size:12px; line-height:1.6; }
 .project-code-line,.project-diff-line { display:block; padding:0 10px 0 0; white-space:pre; }
 /* 说明文字（.md）换行：换下去的那行对着上一行的字，不压到行号底下。行号那一格连右边的空一共宽 3em，外面再隔 10px。 */

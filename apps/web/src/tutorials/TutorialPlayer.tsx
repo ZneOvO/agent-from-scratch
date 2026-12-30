@@ -5,7 +5,8 @@ import type { TutorialProgress } from './progress';
 import type { TutorialPersistence } from './progress-store';
 import { TutorialMedia } from './TutorialMedia';
 import type { TutorialMediaEvent } from './TutorialMedia';
-import { setReduceMotion, useReduceMotionChoice } from '../ui/motion';
+import { Icon } from '../ui/Icon';
+import { setReduceMotion, useExit, useReduceMotionChoice } from '../ui/motion';
 import '../workshop-tokens.css';
 import './tutorials.css';
 
@@ -36,7 +37,7 @@ export function TutorialPlayer(props: TutorialPlayerProps) {
 }
 function PlayerSession(props: TutorialPlayerProps) {
   const { tutorial, progress, mode } = props;
-  const dialog = useRef<HTMLDialogElement>(null), pagePanel = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null), leaving = useExit(dialog), pagePanel = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const callbacks = useRef(props); callbacks.current = props;
   const id = useId();
   const [cursor, setCursor] = useState(() => {
@@ -108,7 +109,7 @@ function PlayerSession(props: TutorialPlayerProps) {
     if (!canCompleteIntro(tutorial, displayedProgress)) return;
     const next = completeIntro(tutorial, displayedProgress); props.onProgressChange(next); props.onComplete(next);
   }
-  return <dialog ref={dialog} className="tutorial-player" data-layout={slide.layout ?? 'wide'} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); props.onExit('escape'); }} onKeyDown={event => {
+  return <dialog ref={leaving} className="tutorial-player" data-layout={slide.layout ?? 'wide'} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); props.onExit('escape'); }} onKeyDown={event => {
     event.stopPropagation();
     if (['ArrowLeft', 'ArrowRight'].includes(event.key) && !(event.target as HTMLElement).closest('input,textarea,select,[role="tablist"]')) {
       event.preventDefault(); go(index + (event.key === 'ArrowRight' ? 1 : -1), 'step'); return;
@@ -120,7 +121,7 @@ function PlayerSession(props: TutorialPlayerProps) {
     else if (!event.shiftKey && current === last) { event.preventDefault(); first?.focus(); }
   }}>
     <div className="tutorial-shell">
-      <header className="tutorial-heading"><div><p>{tutorial.title} · {mode === 'intro' ? progress.completedAt ? '重看入门' : '入门导览' : '更多教学'}</p><h2 ref={heading} tabIndex={-1} id={`${id}-title`}>{mode === 'intro' ? `开始之前 · 共 ${pages.length} 页` : topic.title}</h2></div><button className="tutorial-close" onClick={() => props.onExit('close')}>{props.exitLabel ?? (mode === 'intro' && !progress.completedAt ? '返回目录' : '关闭教学')} <span aria-hidden="true">×</span></button></header>
+      <header className="tutorial-heading"><span className="station-symbol"><Icon name="book" size={21} /></span><div><p>{tutorial.title} · {mode === 'intro' ? progress.completedAt ? '重看入门' : '入门导览' : '更多教学'}</p><h2 ref={heading} tabIndex={-1} id={`${id}-title`}>{mode === 'intro' ? `开始之前 · 共 ${pages.length} 页` : topic.title}</h2></div><button className="tutorial-close" onClick={() => props.onExit('close')}>{props.exitLabel ?? (mode === 'intro' && !progress.completedAt ? '返回目录' : '关闭教学')}<Icon name="close" /></button></header>
       {mode === 'more' && <div className="tutorial-topic-container"><nav className="tutorial-topics" role="tablist" aria-label={`${tutorial.title}教学主题`} onKeyDown={event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
@@ -130,7 +131,7 @@ function PlayerSession(props: TutorialPlayerProps) {
       }}>{tutorial.topics.map((value, i) => <button id={`${id}-tab-${value.id}`} key={value.id} role="tab" aria-selected={value.id === topic.id} aria-controls={`${id}-panel`} tabIndex={value.id === topic.id ? 0 : -1} onClick={() => chooseTopic(value.id)}><span>{String(i + 1).padStart(2, '0')}</span>{value.title}</button>)}</nav></div>}
       <section ref={pagePanel} className="tutorial-page" id={`${id}-panel`} role={mode === 'more' ? 'tabpanel' : 'region'} aria-labelledby={mode === 'more' ? `${id}-tab-${topic.id}` : `${id}-slide`} data-page-id={slide.id} data-layout={slide.layout ?? 'wide'}>
         <div className="tutorial-page-title"><span>{mode === 'intro' ? `入门 ${index + 1}` : `操作 ${index + 1}`}</span><h3 id={`${id}-slide`}>{slide.title}</h3><label className="tutorial-reduce"><input type="checkbox" checked={reducedMotion} onChange={event => setReduceMotion(event.target.checked)} />减少动态效果</label></div>
-        <div className="tutorial-content"><div className="tutorial-reading"><TutorialMedia key={slide.id} media={slide.media} active={active} reducedMotion={reducedMotion} onReady={() => setPageReadyId(slide.id)} onEvent={event => callbacks.current.onMediaEvent?.({ ...event, pageId: slide.id })} />
+        <div className="tutorial-content"><div key={slide.id} className="tutorial-reading"><TutorialMedia media={slide.media} active={active} reducedMotion={reducedMotion} onReady={() => setPageReadyId(slide.id)} onEvent={event => callbacks.current.onMediaEvent?.({ ...event, pageId: slide.id })} />
         <div className="tutorial-explanation">{slide.body.map((paragraph, i) => { const colon = paragraph.indexOf('：'), labelled = slide.layout === 'split' && colon > 0 && colon < 9; return <p key={i}>{labelled ? <><strong>{paragraph.slice(0, colon)}</strong><span>{paragraph.slice(colon + 1)}</span></> : paragraph}</p>; })}</div></div>
         {slide.notice && <p className="tutorial-notice">{slide.notice}</p>}</div>
       </section>

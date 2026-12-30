@@ -23,7 +23,7 @@ export function requestTurns(archive: SessionArchive, runId: string): RequestTur
 export function RequestsDialog({ archive, runId, rules, chat, parts, close }: { archive: SessionArchive; runId: string; rules: ChatRules; chat?: SessionChatRules | undefined; /** 第五关没有右边一栏，“各占多少”放在这里。 */ parts?: ((callId: string) => ReactNode) | undefined; close(): void }) {
   const turns = useMemo(() => requestTurns(archive, runId), [archive, runId]), [at, setAt] = useState(0), dev = useShowDevInfo(), turn = turns[Math.min(at, turns.length - 1)];
   const report = archive.reports.find(item => item.runId === runId), groups = archive.history.groups.filter(group => group.runId === runId);
-  return <CenterDialog title="每次递给她什么" close={close} className="session-dialog requests-dialog">
+  return <CenterDialog icon="send" title="每次递给她什么" close={close} className="session-dialog requests-dialog">
     {turns.length > 1 && <nav className="requests-turns" aria-label="第几次">{turns.map((item, index) => <button key={item.callId} type="button" aria-pressed={index === at} onClick={() => setAt(index)}>第 {index + 1} 次{item.summary && '，写摘要'}</button>)}</nav>}
     {!turn ? <p>这次还没叫到她，什么都没递过去。</p> : <section aria-label={`第 ${at + 1} 次递过去的`}>
       {turns.length === 1 && <p>只叫了她一次。递过去的是这些，从上往下。</p>}

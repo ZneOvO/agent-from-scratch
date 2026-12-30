@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { SESSION_CONTROL_BOUNDS } from '@agent-learning/contracts';
+import { Icon } from '../../../ui/Icon';
 import { HelpTip } from '../../../ui/HelpTip';
 import type { HelpTopic } from '../../../ui/help-text';
 import { FormatNote } from './ChatParts';
@@ -17,7 +18,7 @@ const joined = (words: string, format: string) => words.trim() ? words + format 
 
 function TextBox({ text, formatOf, label, placeholder, disabled, rows = 3 }: { text: ComposerText; formatOf?: FormatOf | undefined; label: string; placeholder: string; disabled: boolean; rows?: number }) {
   const [words, format] = halves(text.value, formatOf), count = [...text.value].length;
-  return <><textarea aria-label={label} rows={rows} placeholder={placeholder} disabled={disabled} value={words} onChange={event => text.change(joined(event.target.value, format))} />
+  return <><textarea aria-label={label} aria-invalid={count > LIMIT || undefined} rows={rows} placeholder={placeholder} disabled={disabled} value={words} onChange={event => text.change(joined(event.target.value, format))} />
     <FormatNote format={format.trim()} />{count > PLENTY && <small className="session-count" data-over={count > LIMIT || undefined}>{count.toLocaleString('en-US')} / {LIMIT.toLocaleString('en-US')} 字</small>}</>;
 }
 function SampleLinks({ text, disabled, name }: { text: ComposerText; disabled: boolean; name: string }) {
@@ -72,10 +73,10 @@ export function SessionComposer(p: SessionComposerProps) {
       {running.text ? <TextBox text={running.text} formatOf={formatOf} label={running.label} placeholder={running.placeholder} disabled={p.locked} /> : <textarea aria-label="当前任务文本" rows={3} disabled value="" readOnly placeholder="她正在忙，等这次跑完" />}
       <div className="session-write-row">{running.text && <SampleLinks text={running.text} disabled={p.locked} name={running.label} />}<i />{running.buttons.find(button => button.why)?.why && <small>{running.buttons.find(button => button.why)!.why}</small>}
         {running.text && running.buttons.map(button => <button key={button.kind} type="button" disabled={p.blocked || p.locked || button.disabled || !running.text!.value.trim() || tooLong(running.text!)} onClick={button.send}>{button.label}</button>)}
-        <button type="button" className="session-stop" disabled={running.stop.disabled} onClick={running.stop.go}>停止</button></div></div>
+        <button type="button" className="session-stop" disabled={running.stop.disabled} onClick={running.stop.go}><Icon name="stop" size={14} />停止</button></div></div>
       : <div className="session-write"><TextBox text={task} formatOf={formatOf} label="当前任务文本" placeholder="写下要她做的事" disabled={p.locked} />
         <div className="session-write-row"><SampleLinks text={task} disabled={p.locked} name="当前任务" /><i />{p.start?.why}
           {p.keep && <button type="button" disabled={p.blocked || p.locked || !task.value.trim() || tooLong(task)} onClick={p.keep}>先存着，不运行</button>}
-          {p.start && <button type="button" className="primary" disabled={p.start.disabled || tooLong(task)} onClick={p.start.go}>开始运行</button>}</div></div>}
+          {p.start && <button type="button" className="primary" disabled={p.start.disabled || tooLong(task)} onClick={p.start.go}><Icon name="play" size={14} />开始运行</button>}</div></div>}
   </div>;
 }

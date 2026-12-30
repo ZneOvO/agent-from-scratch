@@ -203,7 +203,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
-    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span className="demo-notice-main">回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。</span><span className="demo-notice-more">不想动手，就点“帮我做这一步”。成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
+    {demo?.active && <p className="app-notice demo-notice" role="status"><strong><Icon name="play" size={13} />这是演示</strong><span className="demo-notice-main">回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。</span><span className="demo-notice-more">不想动手，就点“帮我做这一步”。成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
     {carry.notice}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
@@ -211,7 +211,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {expired && <button disabled={connecting} onClick={() => { void load(true); }}>重新开始</button>}
     {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新读取课程</button>}
     <div className={`workspace-layout${navigationOpen ? ' navigation-open' : ''}${panelFullscreen ? ' panel-fullscreen' : ''}`}>{navigationOpen && !panelFullscreen && <div ref={backdropLeaving} className="course-backdrop" onClick={closeNavigation} />}<nav id="course-navigation" aria-label="课程导航" aria-hidden={!navigationOpen || panelFullscreen} inert={!navigationOpen || panelFullscreen} className="course-navigation">
-      <div className="course-heading"><div><strong>学习路线</strong><small>{course?.title}</small></div><button ref={navigationClose} className="icon-button navigation-close" aria-label="关闭目录" title="关闭目录" onClick={closeNavigation}><Icon name="close" /></button></div>
+      <div className="course-heading"><span className="station-symbol"><Icon name="compass" size={22} /></span><div><strong>学习路线</strong><small>{course?.title}</small></div><button ref={navigationClose} className="icon-button navigation-close" aria-label="关闭目录" title="关闭目录" onClick={closeNavigation}><Icon name="close" /></button></div>
       <div className="course-levels">{levels.map((level, index) => {
         const open = levelOpen(level), passed = levelPassed(level, index), current = selected?.id === level.id;
         return <button key={level.id} className="course-level" data-state={passed ? 'passed' : open ? 'open' : 'locked'} aria-current={current ? 'step' : undefined} disabled={canvasLocked || !open} onClick={() => { void openLevel(level); }}>

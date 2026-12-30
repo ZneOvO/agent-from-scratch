@@ -30,7 +30,8 @@
 .guide-under > aside[data-leaving]:has(~ aside) { animation-name:ui-leave !important; }
 .guide-announce { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .guide-head { position:relative; z-index:3; display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line-soft); }
-.guide-head h2 { margin:0; font-size:14px; font-weight:600; }
+.guide-head h2 { display:flex; align-items:center; gap:7px; margin:0; font-size:14px; font-weight:600; }
+.guide-head h2 .ui-icon { color:var(--accent); }
 /* 头部右边：随手查、收起。随手查的小面板挂在头部下面（样式在 ../guide/guide-shared.css）。 */
 .guide-head-tools { display:flex; align-items:center; gap:2px; }
 .guide-staff { flex:none; padding:10px 14px; border-bottom:1px solid var(--line-soft); background:var(--bg-subtle); }
@@ -49,7 +50,8 @@
 
 /* 顶条。字不截断，写得下两行。 */
 .guide-strip { flex:none; box-sizing:border-box; width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); cursor:pointer; }
-.guide-strip:hover { background:var(--bg-hover); }
+.guide-strip { transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease); }
+.guide-strip:hover { border-color:var(--accent-line); box-shadow:var(--shadow-pop); }
 /* 第一行是展开的按钮，下面是这一步的提示和要点的按钮：收着也看得到，不用先展开。 */
 .guide-strip-toggle { --press:.99; display:flex; align-items:center; gap:10px; width:100%; height:auto; min-height:0; padding:0; border:0; border-radius:var(--radius-md); background:none; text-align:left; white-space:normal; }
 .guide-strip-toggle:hover { background:none; }
@@ -78,7 +80,7 @@
 
 /* 任务进度 */
 .guide-trail { display:flex; gap:6px; margin:0 0 12px; padding:0; list-style:none; }
-.guide-trail li { flex:1; min-width:0; padding-top:4px; border-top:3px solid var(--line-strong); color:var(--ink-muted); font-size:12px; line-height:1.5; }
+.guide-trail li { flex:1; min-width:0; padding-top:5px; border-top:3px solid var(--line-strong); transition:border-color var(--dur-dialog) var(--ease),color var(--dur) var(--ease); color:var(--ink-muted); font-size:12px; line-height:1.5; }
 .guide-trail li[data-state=now] { border-color:var(--accent); color:var(--ink); font-weight:600; }
 .guide-trail li[data-state=done] { border-color:var(--success); color:var(--success-ink); }
 .guide-trail button { display:block; width:100%; min-height:0; height:auto; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; white-space:normal; }
@@ -102,15 +104,17 @@
 
 /* 步骤 */
 .guide-steps { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
-.guide-steps li { display:flex; gap:10px; padding:6px 8px; border-radius:var(--radius-md); color:var(--ink-muted); }
+.guide-steps li { display:flex; gap:10px; padding:6px 8px; border-radius:var(--radius-lg); transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease); color:var(--ink-muted); }
 .guide-steps li[data-section] { flex-wrap:wrap; }
 .guide-steps .guide-section { flex:1 0 100%; margin:4px 0 -4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .guide-steps li > i { display:grid; place-items:center; flex:none; width:20px; height:20px; margin-top:1px; border:1.5px solid var(--line-strong); border-radius:50%; font-size:11px; font-style:normal; }
 .guide-steps li > div { flex:1; min-width:0; }
 .guide-steps strong { font-weight:400; }
 .guide-steps li[data-state=done] > i { border-color:var(--success); background:var(--success); color:var(--ink-on-accent); }
-.guide-steps li[data-state=now] { padding:10px; background:var(--accent-soft); color:var(--ink); }
-.guide-steps li[data-state=now] > i { border-color:var(--accent); background:var(--accent); color:var(--ink-on-accent); }
+.guide-steps li[data-state=now] { padding:10px; background:var(--accent-wash); box-shadow:inset 0 0 0 1px var(--accent-glow); color:var(--ink); }
+.guide-steps li[data-state=now] > div { animation:ui-appear var(--dur) var(--ease); }
+.guide-steps li[data-state=done] > i .ui-icon { stroke-dasharray:24; animation:ui-tick var(--dur-dialog) var(--ease) backwards; }
+.guide-steps li[data-state=now] > i { border-color:var(--accent); background:var(--button-sheen),var(--accent); color:var(--ink-on-accent); box-shadow:var(--shadow-primary); }
 .guide-steps li[data-state=now] strong { font-size:14px; font-weight:600; }
 .guide-steps li[data-state=now] p { margin-top:3px; color:var(--ink-2); }
 .guide-steps li[data-state=now] p.guide-step-lead { margin:0 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line-soft); }
@@ -129,14 +133,17 @@
 .guide-steps details { margin-top:6px; }
 .guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }
 /* 只在演示里有。 */
-.guide-help { border-style:dashed; border-color:var(--accent); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; }
+.guide-help { display:inline-flex; align-items:center; gap:6px; border-color:var(--accent-line); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; box-shadow:var(--shadow-node); }
+.guide-help:hover:enabled { background:var(--accent-soft); border-color:var(--accent); box-shadow:0 2px 8px var(--accent-glow); }
+.guide-help .ui-icon { color:var(--accent); }
 .guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
 .guide-step-actions:empty { display:none; }
 /* 信换好了：“换下一封”收起来，原地写一句。 */
 .guide-swapped { display:inline-flex; align-items:center; gap:4px; color:var(--success-ink); font-weight:600; }
 .guide-step-actions > button { white-space:normal; }
 /* “编辑工具定义”窗口标题旁边的“逐栏介绍”，挨着“关闭”。 */
-.ui-dialog > header > .tool-tour { margin-left:auto; }
+.ui-dialog > header > .tool-tour { margin-left:auto; color:var(--accent-ink); background:var(--accent-wash); }
+.ui-dialog > header > .tool-tour + button { margin-left:0; }
 /* 演示里“帮我做这一步”把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
 .guide-toast { position:absolute; z-index:7; left:224px; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
 /* 左边让开组件箱，和工具条对齐。宽度照 canvas.css 的 --shelf-inset。 */
@@ -147,18 +154,15 @@
 .guide-trouble ol { margin:6px 0 0; padding-left:20px; }
 .guide-trouble button { margin-top:8px; }
 
-/* 做完了：盖章。通关盖大的。 */
+/* 邮戳在完成弹窗里，引导栏的文字用满整行。 */
 .guide-finished { position:relative; margin:0 0 14px; padding:12px; border:1px solid color-mix(in srgb,var(--success) 40%,transparent); border-radius:var(--radius-lg); background:var(--success-soft); }
 .guide-finished > strong { color:var(--success-ink); font-weight:600; }
-.guide-finished > p { margin:4px 72px 0 0; }
+.guide-finished > p { margin:4px 0 0; }
 .guide-free { color:var(--ink-2); font-size:12px; }
 .guide-finished > .guide-free { margin:10px 0 0; }
 /* 按钮另起一行。导入这类没有“学到了”的任务，标题和按钮原来挤在一行（experience-interview.md 第四节第 7 条）。 */
 .guide-finished-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
 .guide-finished-actions > button { white-space:normal; }
-.guide-stamp { position:absolute; top:-12px; right:10px; display:grid; align-content:center; width:62px; height:62px; border:2.5px solid currentColor; border-radius:50%; background:color-mix(in srgb,var(--bg-surface) 60%,transparent); color:var(--danger-ink); font-size:13px; font-weight:700; line-height:1.2; text-align:center; rotate:-12deg; opacity:.85; animation:guide-stamp var(--dur-confirm) var(--ease); }
-.guide-stamp[data-big=true] { top:-16px; width:74px; height:74px; font-size:16px; }
-@keyframes guide-stamp { from { scale:1.8; opacity:0; } }
 
 /* 运行结果里的回信：这是最值得看的东西，放最大。 */
 .letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }

@@ -28,7 +28,9 @@ export function playExit(element: HTMLElement): void {
   const ghost = modal ? document.createElement('div') : copy;
   if (modal) { ghost.className = copy.className; ghost.setAttribute('open', ''); ghost.append(...copy.childNodes); }
   for (const item of [ghost, ...ghost.querySelectorAll<HTMLElement>('[id],[name]')]) { item.removeAttribute('id'); item.removeAttribute('name'); }
-  for (const secret of ghost.querySelectorAll<HTMLInputElement>('input[type=password]')) secret.value = '';
+  for (const secret of ghost.querySelectorAll<HTMLInputElement>('input[type=password]')) { secret.removeAttribute('value'); secret.value = ''; }
+  // 教学退场只保留封面，副本不应重新加载或播放录像。
+  for (const video of ghost.querySelectorAll('video')) { video.removeAttribute('autoplay'); video.removeAttribute('src'); video.preload = 'none'; }
   ghost.inert = true; ghost.setAttribute('aria-hidden', 'true');
   ghost.dataset.leaving = modal ? 'dialog' : 'panel';
   Object.assign(ghost.style, { position: 'fixed', inset: 'auto', left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, margin: '0' });

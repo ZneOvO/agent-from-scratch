@@ -1,6 +1,6 @@
 /* 新组件的介绍页（访谈记录意见 5），放在通用的中心弹窗里。 */
 .intro-dialog.center-dialog { width: min(600px, calc(100vw - 32px)); }
-.intro-page { display: grid; gap: 16px; }
+.intro-page { display: grid; gap: 16px; animation: ui-appear var(--dur-dialog) var(--ease); }
 .intro-page h3 { margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
 .intro-page p { margin: 0; }
 .intro-page ul { margin: 0; padding-left: 18px; }

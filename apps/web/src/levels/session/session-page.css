@@ -44,6 +44,7 @@
 .session-tab-content h4 { margin:14px 0 6px; font-size:13px; font-weight:600; }
 .session-tab-content .actions { margin:10px 0; }
 .session-tab-content .actions button { padding:5px 11px; font-size:12px; }
+.session-tab-content > :is(.skill-panel,.memory-panel,.project-panel,.permissions-panel,.helpers-page,.session-work,.anniversary-page,.anniversary-delivery) { animation:ui-appear var(--dur) var(--ease); }
 
 /* Lesson and delivery read as documents. */
 .session-course,.session-work { max-width:880px; margin:0; padding:18px 22px 24px; border:0; background:transparent; line-height:1.7; }
@@ -55,12 +56,15 @@
 .session-format-reference[open] > summary { margin-bottom:8px; }
 .session-progress { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .session-progress span { padding:4px 10px; border-radius:999px; background:var(--bg-inset); font-size:12px; }
+.session-work > h3 { display:flex; align-items:center; gap:12px; margin-bottom:14px; font-size:18px; }
+.session-work > button.primary { display:inline-flex; align-items:center; gap:8px; min-height:38px; }
+.session-work > small { margin-top:8px; }
 .session-work > section { margin:16px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
 
 .session-readonly { margin:10px 12px; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
 
 /* Works: each paper is a card; the preferred one is marked. */
-.session-artifact { margin:14px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
+.session-artifact { animation:ui-appear var(--dur) var(--ease); margin:14px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
 .session-artifact a { display:block; overflow-wrap:anywhere; }
 .session-artifact h5 { white-space:pre-wrap; }
 .session-artifact .questions h5 { margin-bottom:8px; }
@@ -78,9 +82,21 @@
 .session-dialog .field { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; margin-bottom:12px; font-weight:600; }
 .session-dialog .field :is(input,select,textarea) { font-weight:400; }
 .session-dialog .field small { font-weight:400; }
-.session-dialog select { width:100%; min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
+.session-dialog select { width:100%; min-height:40px; padding-block:6px; }
 /* 各页上的下拉框和弹窗里的一样。画布上看缩放的那个是盖在字上的，不算。 */
-.session-tab-content select:where(:not(.canvas-zoom *)) { min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
+.session-tab-content select:where(:not(.canvas-zoom *)) { height:34px; padding-block:0; }
+/* Short questions and longer work selection share the same fixed action bar. */
+.session-dialog.session-prompt { width:min(480px,calc(100vw - 24px)); }
+.session-prompt .center-dialog-body > p { margin:0; font-size:14px; line-height:1.75; color:var(--ink-2); overflow-wrap:anywhere; }
+.session-prompt .field { gap:8px; margin-bottom:16px; }
+.session-prompt .field:last-child { margin-bottom:2px; }
+.session-prompt .field :is(input,select) { height:42px; }
+.session-name-field > span { position:relative; margin:0; font-size:14px; color:var(--ink-muted); }
+.session-name-field .ui-icon { position:absolute; left:13px; top:50%; translate:0 -50%; pointer-events:none; }
+.session-name-field input { padding-left:38px; }
+.session-prompt > footer .danger { border-color:var(--danger); background:var(--button-sheen),var(--danger-ink); color:var(--ink-on-accent); font-weight:600; }
+.session-prompt > footer .danger:hover { background-color:color-mix(in srgb,var(--danger-ink) 90%,var(--ink)); box-shadow:0 3px 9px color-mix(in srgb,var(--danger) 22%,transparent); }
+.session-delivery > footer [role=status] { margin-right:auto; color:var(--ink-muted); font-size:13px; }
 .session-dialog textarea { width:100%; min-height:220px; box-sizing:border-box; }
 
 @media (max-width:1100px) {
@@ -113,8 +129,8 @@
 .session-guide .session-guide-compare { margin:4px 0 0; }
 /* “（做到了）”是绝对定位的：引导自己不滚的话，字一长就把整页撑高，底下多出一截空白。 */
 .session-guide .guide-body { position:relative; }
-/* 画布关这一块右上角盖章，给它留了位置；这里没有章，字占满。 */
-.session-guide .guide-finished > p { margin-right:0; }
 @media (max-width:720px) {
   .session-body:has(> .session-guide) { grid-template-columns:minmax(0,1fr); }
+  .session-body:not(.on-canvas) { grid-template-rows:max(540px,70dvh); grid-auto-rows:minmax(360px, auto); }
+  .session-body:not(.on-canvas) > .guide-rail { max-height:80dvh; }
 }

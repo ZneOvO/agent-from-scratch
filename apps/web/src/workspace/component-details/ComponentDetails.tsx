@@ -149,7 +149,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
         <strong>{props.issues.some(issue => issue.run) ? '这次运行在这个组件上出了问题' : props.issues.every(issue => issue.judged) ? `这次没通过，这个组件有 ${props.issues.length} 处要改` : `这个组件有 ${props.issues.length} 处要改，改好才能运行`}</strong>
         <ul>{props.issues.map((issue, index) => <li key={index}>{issue.title && <b>{issue.title}。</b>}{issue.text}{issue.steps && issue.steps.length > 0 && <ol>{issue.steps.map(step => <li key={step}>{step}</li>)}</ol>}</li>)}</ul>
       </section>}
-      <div className="detail-tabs" role="tablist" aria-label="组件详情" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = tab === 'configuration' ? 'latest' : 'configuration'; chooseTab(next); (next === 'configuration' ? firstTab : secondTab).current?.focus(); } }}>
+      <div className="detail-tabs ui-tabs" role="tablist" aria-label="组件详情" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = tab === 'configuration' ? 'latest' : 'configuration'; chooseTab(next); (next === 'configuration' ? firstTab : secondTab).current?.focus(); } }}>
         <button ref={firstTab} id={`${id}-configuration-tab`} role="tab" tabIndex={tab === 'configuration' ? 0 : -1} aria-selected={tab === 'configuration'} aria-controls={`${id}-configuration`} onClick={() => chooseTab('configuration')}>配置</button>
         <button ref={secondTab} id={`${id}-latest-tab`} role="tab" tabIndex={tab === 'latest' ? 0 : -1} aria-selected={tab === 'latest'} aria-controls={`${id}-latest`} onClick={() => chooseTab('latest')}>本轮详情</button>
       </div>

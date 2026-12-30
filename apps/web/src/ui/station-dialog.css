@@ -1,0 +1,79 @@
+/* Shared by every modal, including the inert popover that plays its exit (ui/motion.ts).
+   The docked .component-panel isn't a modal and must not move relative to its canvas. */
+:is(.ui-dialog, .tutorial-player, .component-details:not(.component-panel)) {
+  --gutter: 26px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bg-surface);
+  border-radius: var(--radius-dialog);
+  background: var(--bg-surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+}
+:is(.ui-dialog, .tutorial-player, .component-details)[open] {
+  transition: var(--dur-dialog) var(--ease);
+  transition-property: opacity, translate, scale;
+}
+:is(.ui-dialog, .tutorial-player, .component-details)::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(5px);
+  transition: opacity var(--dur-dialog) var(--ease);
+}
+@starting-style {
+  :is(.ui-dialog, .tutorial-player, .component-details)[open] { opacity: 0; translate: 0 12px; scale: .98; }
+  :is(.ui-dialog, .tutorial-player, .component-details)[open]::backdrop { opacity: 0; }
+}
+
+/* A fixed heading and action row surround the only scrolling area. */
+.ui-dialog { max-width: calc(100vw - 24px); font: 14px/1.6 var(--font-ui); }
+.ui-dialog[open] { display: flex; flex-direction: column; }
+.ui-dialog > header { display: flex; align-items: center; gap: 12px; flex: none; padding: 22px var(--gutter) 18px; }
+.ui-dialog > header > div { min-width: 0; }
+.ui-dialog > header h2 { margin: 0; font-size: var(--text-xl); font-weight: 600; line-height: 1.4; letter-spacing: 0; overflow-wrap: anywhere; }
+.ui-dialog > header small { display: block; margin-bottom: 3px; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-muted); }
+.station-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-xl);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.station-symbol[data-tone=success] { background: var(--success-soft); color: var(--success-ink); }
+.station-symbol[data-tone=danger] { background: var(--danger-soft); color: var(--danger-ink); }
+.station-symbol[data-tone=warning] { background: var(--warning-soft); color: var(--warning-ink); }
+.ui-dialog > :is(header, footer) > button, .tutorial-heading .tutorial-close {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 500;
+}
+.ui-dialog > header > button, .tutorial-heading .tutorial-close {
+  flex: none; margin-left: auto; margin-right: -8px; padding: 7px 9px;
+  border-color: transparent; background: transparent; color: var(--ink-muted); font-size: var(--text-sm);
+}
+.ui-dialog > header > button:hover, .tutorial-heading .tutorial-close:hover { background: var(--bg-hover); color: var(--ink); }
+.ui-dialog > footer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; flex: none;
+  padding: 16px var(--gutter) 18px; border-top: 1px solid var(--line-soft); background: var(--bg-subtle);
+}
+.ui-dialog > footer > button { min-height: 42px; padding: 8px 16px; border-radius: var(--radius-lg); }
+.ui-dialog > footer > .primary { gap: 12px; padding-inline: 18px; font-weight: 600; }
+
+@media (max-width: 720px), (max-height: 640px) {
+  :is(.ui-dialog, .tutorial-player, .component-details:not(.component-panel)) { --gutter: 16px; border-radius: 16px; }
+  .ui-dialog > header { padding-block: 14px 12px; gap: 8px; }
+  .ui-dialog > header h2 { font-size: var(--text-lg); }
+  .station-symbol { width: 34px; height: 34px; border-radius: var(--radius-lg); }
+  .ui-dialog > footer { padding-block: 12px; }
+}
+@media (max-width: 560px) {
+  .ui-dialog > header > button { padding-inline: 6px; }
+  .ui-dialog > header > button .ui-icon { display: none; }
+  .ui-dialog > footer > button, .ui-dialog > footer > .primary { padding-inline: 12px; gap: 6px; }
+}
+@media (max-height: 520px) {
+  .ui-dialog { max-height: calc(100dvh - 12px); }
+  .ui-dialog > header, .ui-dialog > footer { padding-block: 8px; }
+  .ui-dialog > footer > button { min-height: 36px; padding-block: 6px; }
+}

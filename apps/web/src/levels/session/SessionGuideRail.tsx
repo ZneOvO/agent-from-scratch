@@ -86,7 +86,7 @@ export function SessionGuideRail(p: SessionGuideRailProps) {
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}<button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${view.name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button></>;
   return <aside className="guide-rail session-guide" aria-label="引导">{announce}<div className="guide-card">
-    <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={p.lookup} replayOpening={p.replayOpening} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>
+    <header className="guide-head"><h2><Icon name="compass" size={17} />引导</h2><div className="guide-head-tools"><LookupMenu entries={p.lookup} replayOpening={p.replayOpening} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>
     <div className="guide-staff"><EmployeeCard full model={p.model} reaction={p.reaction} /></div>
     <GuideBody {...p} />
   </div></aside>;
@@ -160,7 +160,7 @@ function StepNow({ step, hint, ready, trouble, ...p }: SessionGuideRailProps & {
     {(trouble || p.stuck) && <details><summary>卡住了</summary>{trouble && <p>{named(trouble)}</p>}{p.stuck && <Stuck {...p.stuck} />}</details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
     {(go || compare || finish || sight || p.help) && <div className="guide-step-actions">
-      {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}
+      {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}><Icon name="spark" size={15} />帮我做这一步</button>}
       {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>{p.level.finish ?? '收好信'}</button>}
       {compare && <button type="button" className="primary" onClick={p.compare}>对照</button>}
       {sight && <button type="button" className="primary" onClick={() => p.openView!(sight)}>{p.views![sight]}</button>}

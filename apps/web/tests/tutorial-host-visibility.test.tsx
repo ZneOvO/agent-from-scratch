@@ -27,8 +27,9 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
-  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) { fireEvent.playing(this); return Promise.resolve(); });
-  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { fireEvent.pause(this); });
+  // 播放状态事件异步到达，避免在播放器的 effect 里同步触发嵌套的 act。
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) { queueMicrotask(() => fireEvent.playing(this)); return Promise.resolve(); });
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { queueMicrotask(() => fireEvent.pause(this)); });
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
 // “减少动态效果”的勾选管整个页面，不随教学窗口关掉，所以每个用例之后要放回去。
