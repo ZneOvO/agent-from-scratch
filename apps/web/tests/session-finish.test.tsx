@@ -9,6 +9,7 @@ import { officialConnection } from '../src/credentials/connection-controller';
 import { helpText } from '../src/ui/help-text';
 import { rewire } from '../../../tests/fixtures/round/loop';
 import { gate } from '../../../tests/fixtures/level05/page';
+import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import type { WireOptions } from '../../../tests/fixtures/level05/page';
 import { connectionFixture } from './connection-fixture';
 
@@ -51,7 +52,7 @@ describe('通关以后', () => {
   const passed = (id: string) => ({ snapshot: { submissionId: id, createdAt: '2026-12-24T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5), works: submittedWorks(id) }, report: { status: 'passed', works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }] }, evaluationReport: { status: 'completed', conclusion: 'passed' } }) as unknown as SessionSubmissionResponse;
   const top = vi.fn(); beforeEach(() => { top.mockClear(); HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) { top(this.className, ...args); } as never; });
   it('“作品与评测”：进来先回到顶上，结果就在按钮下面、作品上面；翻以前的一份也回到顶上；说“任务 5”', async () => {
-    const { run, write, ended } = await open(at(5), 5, { steps: [{ text: '一份练习卷' }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();
+    const { run, write, ended } = await open(at(5), 5, { steps: [{ text: JSON.stringify(artifact('mailing')) }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();
     const tops = () => top.mock.calls.filter(call => String(call[0]).includes('session-tab-content')).map(call => call[1]); expect(tops()).toEqual([]);
     fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect(tops()).toEqual([{ top: 0 }]);
     const button = screen.getByRole('button', { name: '选择作品并评测' }), result = screen.getByRole('region', { name: '作品评测结果' }), work = document.querySelector('[id^=artifact-]')!;

@@ -60,7 +60,7 @@ export interface SessionComposerProps {
   /** 有就放“开始运行”。 */ readonly start?: { go(): void; readonly disabled: boolean; readonly why: ReactNode } | undefined;
   readonly startBlocked: boolean;
   readonly auto?: AutoSend | undefined;
-  /** 这个会话正在跑。 */ readonly running?: { readonly text: ComposerText | null; readonly label: string; readonly placeholder: string; readonly buttons: readonly { readonly kind: string; readonly label: string; readonly disabled: boolean; readonly why: string | null; send(): void }[]; readonly stop: { go(): void; readonly disabled: boolean } } | undefined;
+  /** 这个会话正在跑。 */ readonly running?: { readonly text: ComposerText | null; readonly label: string; readonly placeholder: string; readonly buttons: readonly { readonly kind: string; readonly label: string; readonly disabled: boolean; readonly why: string | null; send(): void }[]; readonly stop: { go(): void; readonly disabled: boolean; readonly label?: string } } | undefined;
 }
 const tooLong = (text: ComposerText) => [...text.value].length > LIMIT;
 export function SessionComposer(p: SessionComposerProps) {
@@ -73,7 +73,7 @@ export function SessionComposer(p: SessionComposerProps) {
       {running.text ? <TextBox text={running.text} formatOf={formatOf} label={running.label} placeholder={running.placeholder} disabled={p.locked} /> : <textarea aria-label="当前任务文本" rows={3} disabled value="" readOnly placeholder="她正在忙，等这次跑完" />}
       <div className="session-write-row">{running.text && <SampleLinks text={running.text} disabled={p.locked} name={running.label} />}<i />{running.buttons.find(button => button.why)?.why && <small>{running.buttons.find(button => button.why)!.why}</small>}
         {running.text && running.buttons.map(button => <button key={button.kind} type="button" disabled={p.blocked || p.locked || button.disabled || !running.text!.value.trim() || tooLong(running.text!)} onClick={button.send}>{button.label}</button>)}
-        <button type="button" className="session-stop" disabled={running.stop.disabled} onClick={running.stop.go}><Icon name="stop" size={14} />停止</button></div></div>
+        <button type="button" className="session-stop" disabled={running.stop.disabled} onClick={running.stop.go}><Icon name="stop" size={14} />{running.stop.label ?? '停止'}</button></div></div>
       : <div className="session-write"><TextBox text={task} formatOf={formatOf} label="当前任务文本" placeholder="写下要她做的事" disabled={p.locked} />
         <div className="session-write-row"><SampleLinks text={task} disabled={p.locked} name="当前任务" /><i />{p.start?.why}
           {p.keep && <button type="button" disabled={p.blocked || p.locked || !task.value.trim() || tooLong(task)} onClick={p.keep}><Icon name="folder" size={14} />先存着，不运行</button>}

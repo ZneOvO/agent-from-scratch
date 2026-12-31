@@ -50,6 +50,9 @@ test('第九关自己动手：README 一句平常的话，让她改了派件记�
   // 想清楚了的写成规则，剩下的让她照常改。
   await tab(page, /^权限/); await button(page, '加一条规则').click(); await page.getByLabel('第 2 条规则的文件').fill('data/**'); await page.getByRole('radio', { name: '自动编辑' }).check(); await rehearse(page, [['data/parcels.csv', '拒绝'], ['src/fees.py', '允许']]); await expect(step(page, '改、删 · data/** → 拒绝')).toHaveAttribute('data-state', 'done');
   await run(page, '账房的便条'); await expect(step(page, '不要改，开始运行')).toHaveAttribute('data-state', 'done'); await tab(page, /^项目/); await tab(page, /^改动/); await expect(page.locator('.project-change')).toHaveCount(1); await seen(page, '她动了哪几行');
+  await expect(step(page, '点“跑测试”')).not.toHaveAttribute('data-state', 'done');
+  await button(page, '跑测试').click(); await expect(page.getByRole('region', { name: '测试结果' })).toContainText('全过了', { timeout: 120_000 });
+  await expect(step(page, '点“跑测试”')).toHaveAttribute('data-state', 'done');
   await tab(page, /^作品与评测/); await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click(); await expect(step(page, '选择作品并评测')).toHaveAttribute('data-state', 'done', { timeout: 120_000 });
   expect(model.requests).toHaveLength(0);
 });

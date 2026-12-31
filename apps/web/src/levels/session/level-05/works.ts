@@ -4,17 +4,24 @@ import type { LimitSpec, RunReport, SessionArchive, SolutionSpec } from '@agent-
 import { withoutSpares } from '../../../../../../packages/authoring/src';
 import { evidenceConfiguration } from '../../../../../../packages/authoring/src/session-archive';
 import { stableJson } from '../../../../../../packages/capabilities/src';
-import { parseSessionArtifact } from '../../../../../../packages/levels/src';
+import type { SessionArtifact } from '../../../../../../packages/levels/src/session-artifact';
 import { sessionControlDefinition } from '../../../../../../packages/levels/src/session-control';
 import type { SessionGuideNow } from '../guide';
 import type { SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
 
-/** 认出每次运行做的是练习卷还是自测卷。格式不对、认不出来时，按它是当前任务还是排队的下一任务来分。 */
+/** 从实际输出认卷种。已经出了题的卷子即使答错、少了题，也要让人能选、能看到评测的解释。 */
+function paperKind(raw: string): SessionArtifact['kind'] | null {
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== 'object' || !('kind' in value) || !('questions' in value) || !Array.isArray(value.questions) || !value.questions.length) return null;
+  return value.kind === 'exercise' || value.kind === 'self-test' ? value.kind : null;
+}
+/** 选作品和判断两份卷子是否齐全，都以实际输出为准。笔记仍留在会话里。 */
 export function readArtifacts(archive: SessionArchive): SessionWork[] {
-  return sessionOutputs(archive).map(output => {
-    const artifact = parseSessionArtifact(output.raw), input = archive.inputs.find(item => item.consumedByRunId === output.runId);
-    return { ...output, role: artifact.ok ? artifact.value.kind : input?.kind === 'followUp' ? 'self-test' : 'exercise' };
+  return sessionOutputs(archive).flatMap(output => {
+    const role = paperKind(output.raw);
+    return role ? [{ ...output, role }] : [];
   });
 }
 const used = new WeakMap<RunReport, string | null>();

@@ -242,6 +242,8 @@ export interface SessionLevelPage {
   readonly rewards: readonly string[];
   /** 评测查了哪几样，照 packages/evaluation 里真的查的写。通过以后写在“通过”下面；“随手查”、任务说明里说到的也用这一句。第十一关另有一页，不写。 */
   readonly checked?: string;
+  /** 作品通过后显示的追问，不参与判分和进度。 */
+  readonly AfterPass?: ComponentType;
   /** 拿去评测的作品在哪个任务里做，例如“任务 5”。不写就照轮数说“第 N 轮”。 */
   readonly madeIn?: string;
 }

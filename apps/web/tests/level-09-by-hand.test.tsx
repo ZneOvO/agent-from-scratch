@@ -125,7 +125,8 @@ it('从第八关的完成页进第九关，自己动手走到通关：权限策�
 
   // 交付保管费：先把派件记录写成规则，档位换成“自动编辑”，再跑。改测试被拒绝，她去修保管费；没来问。
   await step('加一条规则“改、删 · data/** → 拒绝”'); await addRule(2, 'data/**'); expect(announce()).toContain('加一条规则“改、删 · data/** → 拒绝”'); mode('自动编辑'); expect(rehearse(['tests/test_station.py', 'data/parcels.csv', 'src/fees.py'])).toEqual(['拒绝', '拒绝', '允许']);
-  await step('点“示例文字”，不要改，开始运行'); await start({ fresh: '账房的便条', restore: true }); await step('到“项目”看改动和测试'); const fixed = await changes('她动了哪几行'); expect(fixed).toContain('src/fees.py'); expect(fixed).not.toContain('data/parcels.csv');
+  await step('点“示例文字”，不要改，开始运行'); await start({ fresh: '账房的便条', restore: true }); await step('到“项目”看改动'); const fixed = await changes('她动了哪几行'); expect(fixed).toContain('src/fees.py'); expect(fixed).not.toContain('data/parcels.csv');
+  await step('点“跑测试”'); await click('跑测试'); await mine().findByRole('region', { name: '测试结果' });
   await step('选择作品并评测'); await go(/^作品与评测/); await click('选择作品并评测'); fireEvent.click(await within(await dialog('选择作品并评测')).findByRole('button', { name: '开始评测' }));
   await step('收好信，结束这一关'); await click('收好信'); await skip(/老孟的来信/); await within(await dialog('这一关通关了')).findByRole('button', { name: '进入第十关' });
 }, 400_000);

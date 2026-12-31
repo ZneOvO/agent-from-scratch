@@ -48,6 +48,27 @@ describe('一段对一段', () => {
     expect(requestBlocks([summary])[0]).toMatchObject({ kind: 'summary', text: '目标：写公告' }); expect(show(value)).toEqual(['一样 1', '左：读了《值班日志》', '右：目标：写公告', '一样 1']);
     expect(comparisonSaid(compare([system], [system]))).toBe('两边一样。');
   });
+  it('告示和问答按任务对照，前一封问目录的来信和回复单列，读网页的先后不挤走手册', () => {
+    const skill = (name: string) => ask(name, 'read_skill', { name }, { body: name });
+    const before = requestBlocks([system, user('有什么手册'), said('两份'), user('写告示'), ...read('a', '办法'), ...skill('notice-card')]);
+    const after = requestBlocks([system, user('出问答'), ...skill('faq-card'), ...read('b', '办法')]);
+    const result = compareRows(before, after, 'skill-task');
+    expect(result.rows.map(row => row.kind)).toEqual(['same', 'left', 'left', 'both', 'left', 'both', 'right']);
+    expect(show(result)).toContain('两边：写告示／出问答');
+    expect(show(result)).toContain('两边：读了手册“notice-card”／读了手册“faq-card”');
+    expect(show(compareRows(before, after))).not.toContain('两边：写告示／出问答');
+    expect(result).toMatchObject({ left: 3, right: 1, changed: 2 });
+  });
+  it('同一段里各改一次同一文件，并排列不同改法。多次、不同文件和没改成的仍按原请求排', () => {
+    const edit = (id: string, path = 'CHANGELOG.md', ok = true) => ask(id, 'edit_file', { path, old_text: id, new_text: '新' + id }, ok ? { result: '已修改' } : { error: { code: 'USER_DENIED' } });
+    const rows = compare(edit('第 9 行'), edit('第 9 至 10 行'));
+    expect(rows).toMatchObject({ left: 0, right: 0, changed: 1, rows: [{ kind: 'both', left: { tool: { change: { before: '第 9 行' } } }, right: { tool: { change: { before: '第 9 至 10 行' } } } }] });
+    expect(compare([...edit('a'), ...edit('b')], edit('c'))).toMatchObject({ left: 2, right: 1, changed: 0 });
+    expect(compare(edit('a'), [...edit('b'), ...edit('c')])).toMatchObject({ left: 1, right: 2, changed: 0 });
+    expect(compare(edit('a'), edit('b', 'README.md')).changed).toBe(0);
+    expect(compare(edit('a'), edit('b', 'CHANGELOG.md', false)).changed).toBe(0);
+    expect(compare([...edit('a'), said('再改一次'), ...edit('b')], [...edit('c'), said('再改一次'), ...edit('d')]).changed).toBe(2);
+  });
   it('一轮里说了话又动了工具，是两段；照句子切开，字不少', () => {
     expect(requestBlocks([{ role: 'assistant', content: '我先读一下', tool_calls: [{ id: 'x', type: 'function', function: { name: 'list_files', arguments: '{}' } }] }]).map(blockText)).toEqual(['我先读一下', '看了文件列表']);
     const text = '第一句。第二句！\n\n第三行\n最后'; expect(sentences(text).join('')).toBe(text); expect(sentences(text)).toHaveLength(4);

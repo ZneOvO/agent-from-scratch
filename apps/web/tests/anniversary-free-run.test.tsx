@@ -133,13 +133,17 @@ describe('自由试运行', () => {
 
   it('选底稿换进自由试运行的项目；开对话用自由试运行的主题；没人在旁边能切换', async () => {
     const { value, open, services, workspaceId } = host();
+    const projects = services.projectStore!;
+    await projects.load(freeProject(workspaceId), DISPATCH_DRAFTS['draft-1']);
     render(<AnniversaryFreeRun host={value} />);
+    expect(screen.getByRole('heading', { name: '当前项目' })).toBeTruthy();
     const select = screen.getByRole('combobox', { name: '从哪份底稿开始' });
     expect([...select.querySelectorAll('option')].map(option => option.textContent)).toEqual(FREE_SOURCES.map(source => source.label));
     expect(FREE_SOURCES.map(source => source.id)).toEqual(['library', 'draft-1', 'draft-2', 'delivery', 'draft-3', 'delivery-10', 'home', 'old-street']);
+    expect(screen.getByText('点“换成这份”后才载入。')).toBeTruthy();
     fireEvent.change(select, { target: { value: 'draft-3' } });
+    expect((await projects.read(freeProject(workspaceId))).files).toEqual(DISPATCH_DRAFTS['draft-1']);
     fireEvent.click(screen.getByRole('button', { name: '换成这份' }));
-    const projects = services.projectStore!;
     await waitFor(async () => expect((await projects.read(freeProject(workspaceId))).files).toEqual(DISPATCH_DRAFTS['draft-3']));
     fireEvent.click(screen.getByRole('button', { name: '开一个自由试运行的对话' }));
     expect(open).toHaveBeenCalledWith('自由试运行 1', INTEGRATED_TOPICS.free);

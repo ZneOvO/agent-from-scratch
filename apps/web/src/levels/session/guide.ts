@@ -48,6 +48,7 @@ export type SessionHelp =
   // 从组件箱拿出来，接好这一步。已经拿出来、还闲着的先用。
   | { readonly does: 'connect'; readonly connect: SessionConnect }
   | { readonly does: 'look'; readonly sight: SessionSight }
+  | { readonly does: 'test' }
   /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
   | ModuleHelp
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
@@ -79,7 +80,7 @@ export interface SessionGuideNow {
   readonly limits?: LimitSpec;
   /** 这个任务里打开过的地方（模块进去过、出来过也记在一起）。 */
   readonly looked: readonly SessionSeen[];
-  /** 这个任务里预演过的几件，写法见 previewKey。 */
+  /** 这个任务里预演过的几件、亲手跑过测试的项目版本。 */
   readonly tried?: readonly string[];
   /** 先照现在的样子跑过的那几次，按记在谁名下。见 ../guide/trials.ts。 */
   readonly trials: Readonly<Record<string, Trial>>;
@@ -188,6 +189,8 @@ export interface SessionCompare {
   readonly beforeView?: SessionSight;
   /** 不用通用的那个窗口，用页面给的这一个（见 page.ts 的 compareWindows）。hands 是第十关任务 1 的“她手里的东西”。 */
   readonly window?: 'hands';
+  /** 对照两份手册时，先对齐这次派活的来信，再对齐各自读的手册。 */
+  readonly align?: 'skill-task';
   runs(now: SessionGuideNow): { readonly before: SessionRunRef | null; readonly after: SessionRunRef | null };
 }
 export interface SessionGuideTask {
@@ -296,7 +299,7 @@ export interface SessionGuideProgress {
   /** 第几个任务，从 1 数，导入也算。 */
   readonly task: number;
   readonly looked: readonly SessionSeen[];
-  /** 这个任务里预演过的几件。 */
+  /** 这个任务里预演过的几件、亲手跑过测试的项目版本。 */
   readonly tried?: readonly string[];
   /** 这个任务做完过了。做完就记下来：以后再动一根线、切到别的会话，都不退回。 */
   readonly did?: true;

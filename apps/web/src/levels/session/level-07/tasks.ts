@@ -70,7 +70,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
     },
     {
       title: '交问答', stamp: '各用各的', round: 3, opens: [], page: 'sessions',
-      compare: { before: '任务 2 那次', after: '这次', runs: now => ({ before: noticeRun(now), after: faqReadRun(now) ?? lastRun(now, faqRun) }) },
+      compare: { before: '任务 2 那次', after: '这次', align: 'skill-task', runs: now => ({ before: noticeRun(now), after: faqReadRun(now) ?? lastRun(now, faqRun) }) },
       teach: '同样的目录、同样的工具，这次周老师要的是问答。\n要开一个新会话：旧会话里还留着告示的正文，看不出她会不会自己去找。\n用给定的原文，一个字都不能改。格式写在 Skill 里，不在任务里。',
       learned: '目录一直带着，正文用到才读。换一件事，她自己换一份手册。',
       complete: now => now.passed && now.finished,

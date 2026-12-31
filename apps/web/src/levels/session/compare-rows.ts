@@ -44,6 +44,17 @@ export interface Comparison { readonly rows: readonly CompareRow[]; readonly lef
 const whole = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}|${block.tool.failed ? block.tool.line : block.tool.raw.result ?? ''}` : `${block.kind}|${block.text}|${block.format}`;
 /** 不一样的两段算不算一对：同一个请求，或者同一种话。 */
 const pairKey = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}` : block.kind;
+/** 改同一路径不止一次时，单凭文件名认不出哪两次是一对。 */
+function singleEdits(blocks: readonly RequestBlock[]) {
+  const edits = new Map<string, number>();
+  blocks.forEach((block, index) => {
+    if (block.kind !== 'tool' || block.tool.tool !== 'edit_file' || !block.tool.title || block.tool.failed || block.tool.raw.result === null) return;
+    const path = block.tool.title;
+    edits.set(path, edits.has(path) ? -1 : index);
+  });
+  return edits;
+}
+
 /** 配对后单独认出 unittest 的用时。只认标准汇总行，其他输出和结果字段都得完全一样。 */
 function onlyTestTime(left: RequestBlock, right: RequestBlock): boolean {
   if (left.kind !== 'tool' || right.kind !== 'tool' || left.tool.tool !== 'run_tests' || left.tool.failed || right.tool.failed) return false;
@@ -81,8 +92,27 @@ function oneSided(kind: 'left' | 'right', blocks: readonly RequestBlock[]): Comp
   return rows;
 }
 
-/** 两叠消息排成一行一行。 */
-export function compareRows(before: readonly RequestBlock[], after: readonly RequestBlock[]): Comparison {
+/** 最后一封派活的信以前可能还有问目录的对话。只在各自读了一份手册时把两次读手册也对齐。 */
+function taskStart(blocks: readonly RequestBlock[]) {
+  const letter = blocks.findLastIndex(block => block.kind === 'user');
+  const reads = blocks.flatMap((block, index) => index > letter && block.kind === 'tool' && block.tool.tool === 'read_skill' ? [index] : []);
+  return { letter, skill: reads.length === 1 ? reads[0] : undefined };
+}
+
+/** 只改变分段的位置，两栏都按原来的先后读。 */
+export function compareRows(before: readonly RequestBlock[], after: readonly RequestBlock[], align?: 'skill-task'): Comparison {
+  if (!align) return comparePart(before, after);
+  const a = taskStart(before), b = taskStart(after);
+  if (a.letter < 0 || b.letter < 0) return comparePart(before, after);
+  const parts = [comparePart(before.slice(0, a.letter), after.slice(0, b.letter))];
+  if (a.skill !== undefined && b.skill !== undefined) {
+    parts.push(comparePart(before.slice(a.letter, a.skill), after.slice(b.letter, b.skill)));
+    parts.push(comparePart(before.slice(a.skill), after.slice(b.skill), true));
+  } else parts.push(comparePart(before.slice(a.letter), after.slice(b.letter)));
+  return parts.reduce((x, y) => ({ rows: [...x.rows, ...y.rows], left: x.left + y.left, right: x.right + y.right, changed: x.changed + y.changed }));
+}
+
+function comparePart(before: readonly RequestBlock[], after: readonly RequestBlock[], alignSkill = false): Comparison {
   const changes = diffArrays(before.map(whole), after.map(whole)), rows: CompareRow[] = [];
   let l = 0, r = 0, left = 0, right = 0, changed = 0;
   for (let index = 0; index < changes.length; index += 1) {
@@ -94,10 +124,15 @@ export function compareRows(before: readonly RequestBlock[], after: readonly Req
     if (both) index += 1;
     const lefts = before.slice(l, l + mine), rights = after.slice(r, r + theirs);
     l += mine; r += theirs;
+    const leftEdits = singleEdits(lefts), rightEdits = singleEdits(rights);
     let at = 0, from = 0;
     const alone = (to: number, next: number) => { const only = lefts.slice(from, to), extra = rights.slice(at, next); left += only.length; right += extra.length; rows.push(...oneSided('left', only), ...oneSided('right', extra)); };
     for (const [place, block] of lefts.entries()) {
-      const found = rights.findIndex((item, i) => i >= at && pairKey(item) === pairKey(block));
+      const path = block.kind === 'tool' && block.tool.title;
+      const edit = path && leftEdits.get(path) === place ? rightEdits.get(path) : undefined;
+      const found = rights.findIndex((item, i) => i >= at && (
+        pairKey(item) === pairKey(block) || i === edit || (alignSkill && block === before[0] && item === after[0])
+      ));
       if (found < 0) continue;
       alone(place, found);
       const pair = rights[found]!, parts = sentenceDiff(blockText(block), blockText(pair));

@@ -152,6 +152,28 @@ describe('会话和方案', () => {
     const revision = page.archive().session.revision; expect((await page.stored()).session.revision).toBe(revision); await page.runTask(await page.configure(), '改名以后还能运行');
     await page.control.delete(a.agentSessionId, true); expect(page.control.getSnapshot()).toMatchObject({ sessions: [], run: null, canStart: true }); await expect(page.store.read(page.workspaceId, a.agentSessionId)).rejects.toThrow('SESSION_SCOPE');
   });
+  it('交付只列做出来的两份卷子，之前的笔记还在原会话', async () => {
+    const steps = ['寄信笔记：信封写清邮编。', JSON.stringify(artifact('mailing', 'self-test')), JSON.stringify(artifact('mailing'))];
+    const page = await open({ wire: sessionWire({ steps: steps.map(text => ({ text })) }) });
+    await page.control.create('A', 'mailing');
+    const config = await page.configure();
+    const note = await page.runTask(config, '整理笔记');
+    const self = await page.runTask(config, '给我一份自测卷');
+    const exercise = await page.runTask(config, '给我一份练习卷');
+    const archive = await page.stored();
+    expect(readArtifacts(archive).map(({ runId, role }) => [runId, role])).toEqual([[self, 'self-test'], [exercise, 'exercise']]);
+    expect(archive.reports.some(report => report.runId === note)).toBe(true);
+    expect(JSON.stringify(archive.history)).toContain('寄信笔记：信封写清邮编。');
+  });
+  it('答错了固定题的卷子也能交给评测，不能把要纠错的作品过滤掉', async () => {
+    const paper = artifact('mailing');
+    paper.answers[0]!.optionKey = 'A';
+    const raw = JSON.stringify(paper);
+    const page = await open({ wire: sessionWire({ steps: [{ text: raw }] }) });
+    await page.control.create('A', 'mailing');
+    const runId = await page.runTask(await page.configure(), '做练习卷');
+    expect(readArtifacts(page.archive())).toMatchObject([{ runId, role: 'exercise', raw }]);
+  });
   it('作品从存档里读：来源、会话和原文都对得上', async () => {
     const page = await open({ wire: sessionWire({ steps: [{ text: JSON.stringify(artifact('mailing')) }] }) }); const a = await page.control.create('A', 'mailing');
     const runId = await page.runTask(await page.configure(), '做练习卷'), [work] = readArtifacts(page.archive());

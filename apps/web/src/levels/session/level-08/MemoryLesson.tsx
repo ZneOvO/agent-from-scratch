@@ -1,6 +1,7 @@
-// 第八关页面上的两样东西：课程页上的对照、作品里的回信。加记忆工具的那一块在 ../ToolOffers.tsx。
+// 第八关页面上的对照、作品里的回信和交付后的追问。加记忆工具的那一块在 ../ToolOffers.tsx。
 // 记忆页本身在 MemoryPanel.tsx。
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { STATION_CABINET } from '../../../../../../packages/levels/src/station-cabinet';
 import type { SessionArchive } from '@agent-learning/contracts';
 import { checkLetter } from '../../../../../../packages/levels/src/memory-letter';
 import { MEMORY_INPUTS, MEMORY_PROMPT, notesOfRun } from '../../../../../../packages/levels/src/memory-level';
@@ -8,6 +9,26 @@ import { RawText } from '../../../components/ReadContent';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { LETTER_FORMAT } from './copy';
+
+const { lostAndFound } = STATION_CABINET;
+const evidence = [
+  [lostAndFound.facts[0].sentence, '这句说的是保管期限。要知道这把伞有没有人交来，还得看哪份记录？'],
+  ['在驿站里捡到别人的东西，请交到登记台。', '这句说的是捡到后该怎么做。能从中看出有人已经照做了吗？'],
+  ['没有这样的句子。', '对。办法里没有这把蓝伞的登记记录。回信时可以请李阿姨先到登记台问问有没有人交来她的伞。'],
+] as const;
+
+export function UmbrellaQuestion() {
+  const name = useId(), [answer, choose] = useState('');
+  return <fieldset className="memory-question" aria-labelledby={name}>
+    <legend>想一想（不计分）</legend>
+    <strong id={name}>《{lostAndFound.name}》里，哪句话能证明李阿姨的蓝伞已经交到登记台了？</strong>
+    {evidence.map(([line, feedback]) => <label key={line}>
+      <input type="radio" name={name} checked={answer === feedback} onChange={() => choose(feedback)} />{line}
+    </label>)}
+    <p role="status">{answer}</p>
+  </fieldset>;
+}
+
 // 对比表的样式在 ../skill-panel.css，会话页（SessionWorkspace 里的 SkillPanel）已经加载。这里不能再引入：端到端测试要在 Node 里读这个页面。
 
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);

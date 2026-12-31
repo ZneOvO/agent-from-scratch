@@ -56,7 +56,8 @@ describe('项目页', () => {
   });
   it('跑测试：拿现在的程序跑，写条数和测试里那句话；程序再变了提示结果旧了', async () => {
     const { store, workspaceId } = fresh(), runTests = vi.fn(async (_files: ProjectFiles) => FAILING), onTested = vi.fn();
-    const view = render(<ProjectPanel store={store} workspaceId={workspaceId} locked={false} draft="draft-1" runTests={runTests} onTested={onTested} refreshKey={0} />);
+    const onTesting = vi.fn();
+    const view = render(<ProjectPanel store={store} workspaceId={workspaceId} locked={false} draft="draft-1" runTests={runTests} onTesting={onTesting} onTested={onTested} refreshKey={0} />);
     expect(await screen.findByText('跑测试最多等 10 秒。第一次要先加载 Python，会慢一些。')).toBeTruthy();
     await loaded();
     fireEvent.click(screen.getByRole('button', { name: '跑测试' }));
@@ -67,6 +68,7 @@ describe('项目页', () => {
     expect(runTests).toHaveBeenCalledTimes(1);
     expect(runTests.mock.calls[0]![0]).toEqual(DISPATCH_DRAFTS['draft-1']);
     expect(onTested).toHaveBeenCalledWith(FAILING);
+    expect(onTesting.mock.calls.flat()).toEqual([true, false]);
     await store.apply(workspaceId, SUNDAY);
     view.rerender(<ProjectPanel store={store} workspaceId={workspaceId} locked={false} draft="draft-1" runTests={runTests} onTested={onTested} refreshKey={1} />);
     expect(await screen.findByText('程序改过了，这是改之前跑的结果。')).toBeTruthy();

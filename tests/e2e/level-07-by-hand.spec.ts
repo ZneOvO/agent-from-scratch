@@ -23,13 +23,20 @@ test('第七关从头自己动手走到通关：外面拿的收进“上下文�
   await expect(tools).toContainText('读手册的工具已经有了');
   await expect(tools.getByRole('textbox', { name: '名称' })).toHaveValue('');
   await tools.getByRole('textbox', { name: '名称' }).fill('readskill'); await expect(tools).toContainText('名称要写 read_skill'); await tools.getByRole('textbox', { name: '名称' }).fill('read_skill'); await tools.getByRole('textbox', { name: '用途' }).fill('按名称读一份 Skill 的正文，名称看清单。'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText('加进来了'); await tools.getByRole('button', { name: '关闭' }).click();
-  await runSample(page, '照手册写告示'); await expect(now(page)).toContainText('翻到头一次，再一次一次往后看');
+  // 接着问目录的那次写告示，最后对照时左边会多出一封信。
+  await page.getByRole('tab', { name: /^会话/ }).click();
+  await expect(page.locator('.session-talk-head h3')).toHaveText('有哪些手册');
+  await button(page, '示例文字：当前任务').click();
+  await expect(page.locator('.session-status')).toContainText('方案已保存');
+  await button(page, '开始运行').click();
+  await expect(now(page)).toContainText('翻到头一次，再一次一次往后看');
   // 翻一下，正文那行还在，气泡接着叫往回翻；翻到没有正文的那次，才有“看完了”。
   const body = page.locator('.context-parts details[data-part="skillBody"]'), bubble = page.locator('.coach-bubble'), over = bubble.getByRole('button', { name: '看完了' });
   await expect(bubble).toContainText('点“上一次”，翻到头一次。'); await button(page, '上一次').click(); await expect(page.locator('.context-position')).toContainText('第 2 次调用'); await expect(body).toHaveCount(1); await expect(over).toHaveCount(0);
   await body.locator('summary').click();
   const manual = body.locator('pre');
-  await expect(manual).toContainText('写告示');
+  // details 展开前也能读到 textContent。等页面真正显示了分行正文，再拿它和原文逐字对照。
+  await expect(manual).toContainText('写告示', { useInnerText: true });
   const text = await manual.innerText(); expect(text).toContain('\n');
   await body.getByRole('button', { name: '看原始 JSON' }).click();
   expect(JSON.parse(await manual.innerText())).toEqual({ skill: 'notice-card', body: text });
@@ -38,6 +45,12 @@ test('第七关从头自己动手走到通关：外面拿的收进“上下文�
   await runSample(page, '周老师的问答');
   // “只有左边有”不是出错，不用红的。
   await now(page).getByRole('button', { name: '对照', exact: true }).click(); const compare = page.locator('dialog.session-dialog[open]'), left = compare.locator('.compare-row[data-kind=left] .compare-card').first(), colour = (name: string) => page.evaluate(token => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = `var(${token})`; const found = getComputedStyle(probe).color; probe.remove(); return found; }, name);
+  await expect(left).toContainText('你现在有哪些 Skill');
+  const pairs = compare.locator('.compare-row[data-kind=both]');
+  await expect(pairs.locator('.compare-card[data-kind=user]')).toHaveText([/奶茶店的糖糖/, /周老师/]);
+  const reads = pairs.filter({ hasText: '读了手册' });
+  await expect(reads).toHaveCount(1);
+  await expect(reads.locator('.compare-card[data-kind=tool]')).toHaveText([/notice-card/, /faq-card/]);
   await expect(left).toContainText('只有左边有'); await expect(left).not.toHaveCSS('background-color', await colour('--danger-soft')); await expect(left.locator('header small')).not.toHaveCSS('color', await colour('--danger-ink')); await compare.getByRole('button', { name: '关闭' }).click(); await expect(compare).toHaveCount(0);
   await deliver(page); await finishLevel(page); await expect(guide(page)).toContainText('这一关通关了'); expect(model.requests).toHaveLength(0);
 });

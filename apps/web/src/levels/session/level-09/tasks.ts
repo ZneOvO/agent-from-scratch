@@ -95,6 +95,11 @@ function deliveredRun(now: SessionGuideNow): SessionRunRef | null {
     return !snapshot || startedFrom(snapshot, 'delivery');
   });
 }
+/** 同一版本上再跑一次便条，或恢复底稿后换了版本，都得亲手再测。 */
+export function deliveryTestKey(now: SessionGuideNow): string | null {
+  const run = deliveredRun(now), state = now.project?.state;
+  return run && state?.baseline === 'delivery' ? `project-test:${run.runId}:${state.revision}` : null;
+}
 /** 用这封信、不是先跑的那次，最近一次跑完的。 */
 const laterRun = (now: SessionGuideNow, letter: string, key: string) => {
   const trial = trialRun(now, key);
@@ -216,7 +221,8 @@ export const levelNineGuide: SessionGuidedLevel = {
       steps: [
         { id: 'rules', text: '到“权限”页加一条规则“改、删 · data/** → 拒绝”，档位换成“自动编辑”', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。', go: 'permissions', help: { does: 'rule', rule: DATA_RULE, mode: 'autoEdit' }, hintNow: unreadyDelivery, done: now => deliveryReady(now.solution) },
         { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '开跑前请先恢复底稿。她要是来问，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
-        { id: 'changes', text: '到“项目”看改动和测试', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '她动了哪几行', lines: ['看看只改了要改的地方没有，再点“跑测试”。'] } },
+        { id: 'changes', text: '到“项目”看改动', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '她动了哪几行', lines: ['看看她只改了保管费的算法没有。测试和派件记录也被动过吗？'] } },
+        { id: 'test', text: '点“跑测试”，看看这次的结果', hint: '在“项目”页亲自跑一遍。看看有几条通过了，还有哪条没过。交付时会用原测试再核验一次。', go: 'project', help: { does: 'test' }, done: now => { const key = deliveryTestKey(now); return key !== null && !!now.tried?.includes(key); } },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[5].help, done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
