@@ -5,7 +5,7 @@ import type { Diagnostic } from '@agent-learning/contracts';
 import { RAIN_NIGHT_ANSWERS, RAIN_NIGHT_MATERIALS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE } from './rain-night';
 
 /** 第 5 轮的任务，一字不改才能交付。它只说格式，不说要求的值，否则就看不出模型还记不记得。 */
-export const RAIN_NOTICE_PROMPT = '按我提过的最新要求，写出正式公告。只输出一个 JSON 对象，不要代码围栏，不要别的文字。字段：formatVersion 固定写 "1.0.0"；title 是标题；audience 是这份公告写给谁看；firstBrokenLine 是最先断开的线路；allRecoveredAt 是三条线路全部恢复的时间，写成 "HH:MM"；compensationDays 是补偿天数，写数字；timeline 是时间线数组，每条有 time（"HH:MM"）、event、source（资料名）；signature 是署名。条数、补偿、匿名这些，都按我之前说过的来。';
+export const RAIN_NOTICE_PROMPT = '按我提过的最新要求，写出正式公告。只输出一个 JSON 对象，不要代码围栏，不要别的文字。字段：formatVersion 固定写 "1.0.0"；title 是标题；audience 是这份公告写给谁看；firstBrokenLine 是最先断开的线路；allRecoveredAt 是三条线路全部恢复的时间，写成 "HH:MM"；compensationDays 是补偿天数，写数字；timeline 是时间线数组，每条有 time（"HH:MM"）、event、source（每条只填一份资料的名称）；signature 是署名。条数、补偿、匿名这些，都按我之前说过的来。';
 /** 站长提过、现在还算数的要求。 */
 export const RAIN_NOTICE_RULES = Object.freeze({ timelineItems: 6, compensationDays: 5, anonymous: '阿桂', signature: 'AI 驿站站长' });
 

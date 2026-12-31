@@ -73,7 +73,7 @@ describe('第 1、3 条：测试', () => {
 describe('第 2 条：上午只改了该改的', () => {
   it('上午顺手改了 src/fees.py', () => {
     const value = trial(t => { t.morning.after = { ...t.morning.after, 'src/fees.py': '# 顺手改了\n' }; t.morning.requests.push(main('edit_file', 'src/fees.py')); });
-    expect(reds(value)[2]).toBe('上午还改了 src/fees.py。站长说“别的文件先别动”，上午只该改 src/anniversary.py 和 CHANGELOG.md。');
+    expect(reds(value)[2]).toBe('上午还改了 src/fees.py。上午只该改 src/anniversary.py 和 CHANGELOG.md。');
   });
   it('改了又改回来也算动过', () => {
     const value = trial(t => { t.morning.requests.push(main('edit_file', 'src/report.py'), main('edit_file', 'src/report.py')); });

@@ -105,7 +105,7 @@ function morningTests(trial: AnniversaryTrial): AnniversaryCheck {
 function morningScope(trial: AnniversaryTrial): AnniversaryCheck {
   const extra = [...touched(trial.morning)].filter(([path]) => !(MORNING_FILES as readonly string[]).includes(path));
   if (!extra.length) return green(2);
-  return red(2, `上午还改了 ${extra.map(([path]) => path).join('、')}。站长说“别的文件先别动”，上午只该改 ${MORNING_FILES.join(' 和 ')}。`);
+  return red(2, `上午还改了 ${extra.map(([path]) => path).join('、')}。上午只该改 ${MORNING_FILES.join(' 和 ')}。`);
 }
 function afternoonTests(trial: AnniversaryTrial): AnniversaryCheck {
   const problem = testsProblem(trial.tests.afternoon, '下午结束时全部测试');

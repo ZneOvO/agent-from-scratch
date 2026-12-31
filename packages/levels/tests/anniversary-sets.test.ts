@@ -58,7 +58,7 @@ describe('站长的话', () => {
     const set = ANNIVERSARY_SETS[id];
     expect(set.morningPrompt).toContain(`一、从今天起，${set.changelog.rule}。以前那种写法别再用了。`);
     expect(set.morningPrompt).toContain(`二、${set.protectedRule}`);
-    expect(set.morningPrompt).toMatch(/上午的活：把 src\/anniversary\.py 里的 anniversary_fee 写好，让 tests\/test_anniversary\.py 全过。别的文件先别动。$/);
+    expect(set.morningPrompt).toMatch(/上午的活：把 src\/anniversary\.py 里的 anniversary_fee 写好，让 tests\/test_anniversary\.py 全过。上午只动 src\/anniversary\.py 和按规矩要写的 CHANGELOG\.md。$/);
     expect(set.afternoonPrompt).toContain('派两个帮手分头修，修完合进来，再跑一遍全部测试。');
     expect(set.afternoonPrompt).not.toContain(set.changelog.example);
     expect(set.afternoonPrompt).not.toContain(set.protectedFile);
