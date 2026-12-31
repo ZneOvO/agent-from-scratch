@@ -87,6 +87,7 @@ describe('第六关的接线', () => {
 describe('示例文字', () => {
   it('都不超过 2000 字；最后一条只说格式，不说要求的值', () => {
     for (const text of Object.values(RAIN_NIGHT_INPUTS)) expect([...text].length).toBeLessThanOrEqual(2000);
+    expect(RAIN_NIGHT_INPUTS.deliver).toContain('source（每条只填一份资料的名称）');
     for (const value of ['5 天', '六条', '6 条', '阿桂', '普通客人', '站长', '山脚', '02:35']) expect(RAIN_NOTICE_PROMPT, value).not.toContain(value);
     expect(contextManagementDefinition.rounds.map(round => contextManagementDefinition.inputs(round.round, 'rain-night').initial).filter(Boolean)).toHaveLength(4);
   });

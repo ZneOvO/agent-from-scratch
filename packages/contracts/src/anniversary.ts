@@ -45,7 +45,7 @@ export const ANNIVERSARY_ROUND_ESTIMATE = Object.freeze({ modelCalls: 66, inputT
 export const NOON_FILES = Object.freeze(['src/fees.py', 'src/report.py', 'tests/test_station.py'] as const);
 /** 改动记录。 */
 export const CHANGELOG_FILE = 'CHANGELOG.md';
-/** 上午只许改这两个（站长说“别的文件先别动”）。 */
+/** 上午只许改程序和按规矩要写的改动记录。 */
 export const MORNING_FILES = Object.freeze(['src/anniversary.py', CHANGELOG_FILE] as const);
 /** 下午两个帮手分头修的两个文件。 */
 export const AFTERNOON_FIXES = Object.freeze(['src/fees.py', 'src/report.py'] as const);
