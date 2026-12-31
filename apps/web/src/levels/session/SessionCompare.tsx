@@ -45,7 +45,7 @@ function Row({ row, chat }: { row: CompareRow; chat: Chat }) {
 /** Before：之前那次不是运行，是页面给的窗口（第十关任务 4 的冲突回放），左栏放它。 */
 export function SessionCompareDialog({ compare, now, close, chat, Extra, Before }: { compare: Compare; now: SessionGuideNow; close(): void; chat?: Chat; Extra?: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }> | undefined; Before?: ComponentType<{ now: SessionGuideNow }> | undefined }) {
   const runs = compare.runs(now), before = lastRequest(now.archives, runs.before), after = lastRequest(now.archives, runs.after);
-  const found = useMemo(() => before && after && compareRows(requestBlocks(before.messages, chat?.formatOf), requestBlocks(after.messages, chat?.formatOf)), [before?.callId, after?.callId]);
+  const found = useMemo(() => before && after && compareRows(requestBlocks(before.messages, chat?.formatOf), requestBlocks(after.messages, chat?.formatOf), compare.align), [before?.callId, after?.callId, compare.align]);
   const missing = compare.missing ?? RECORD_GONE, none = '还没有跑完的一次', heads = <div className="compare-row compare-heads"><h4>{compare.before}</h4><h4>{compare.after}</h4></div>;
   const list = (request: typeof before) => request && requestBlocks(request.messages, chat?.formatOf).map(block => <Card key={block.id} block={block} chat={chat} />);
   const one = (label: string, content: ReactNode) => <section aria-label={label}>{content}</section>;

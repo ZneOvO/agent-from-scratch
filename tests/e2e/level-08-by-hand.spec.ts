@@ -29,5 +29,10 @@ test('第八关从头自己动手走到通关：进“上下文组装”拿“�
   await expect(now(page)).toContainText('在“上下文”里翻到第 1 次调用');
   await openCompare(page); await nextTask(page, '改主意');
   await add('都加进来'); await runSample(page, '改两条'); await expect(page.locator('.session-talk')).toContainText('划掉了 m4，就是您说的“钱的那条不用了”'); await memory('划掉的还留着'); await nextTask(page, '交付回信');
-  await runSample(page, '李阿姨的伞'); await openCompare(page); await deliver(page); await finishLevel(page); await expect(guide(page)).toContainText('这一关通关了'); expect(model.requests).toHaveLength(0);
+  await runSample(page, '李阿姨的伞'); await openCompare(page);
+  await expect(page.getByRole('group', { name: /蓝伞.*登记台/ })).toHaveCount(0);
+  await deliver(page);
+  await expect(page.getByRole('group', { name: /蓝伞.*登记台/ })).toContainText('不计分');
+  // 不答也能收信。
+  await finishLevel(page); await expect(guide(page)).toContainText('这一关通关了'); expect(model.requests).toHaveLength(0);
 });

@@ -17,3 +17,9 @@
 .memory-editor { display:grid; gap:8px; }
 .memory-editor textarea { width:100%; resize:vertical; }
 .memory-void summary { cursor:pointer; }
+.memory-question { margin:12px 0 0; padding:8px 14px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-inset); min-width:0; }
+.memory-question legend { padding:0 6px; font-weight:600; }
+.memory-question label { display:flex; align-items:baseline; gap:8px; padding:4px 0; cursor:pointer; }
+.memory-question input { flex:none; margin:0; }
+.memory-question p { margin:6px 0 0; padding:8px 12px; border-radius:var(--radius-md); background:var(--bg-surface); }
+.memory-question p:empty { margin:0; padding:0; }

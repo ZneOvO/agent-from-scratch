@@ -23,7 +23,7 @@ import { CodingCompareExtra, CodingWorkView, readCodingWorks } from '../src/leve
 import { reaction } from '../src/levels/session/level-09/progress';
 import { askRunSaid, readmeTrialSeen } from '../src/levels/session/level-09/records';
 import { levelNinePage } from '../src/levels/session/level-09/page';
-import { levelNineGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-09/tasks';
+import { deliveryTestKey, levelNineGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-09/tasks';
 import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
@@ -79,8 +79,8 @@ describe('第九关的页面', () => {
     fireEvent.click(region(1).getByRole('button', { name: '去掉这 2 个工具' })); expect([ready('read_file'), ready('edit_file'), ready('delete_file')]).toEqual([true, false, false]);
   });
 
-  it('引导一共 25 步：2、3、4、6、5、5；要先跑一次的两个任务，跑就是第 1 步，“恢复底稿”不单独占一步', () => {
-    expect(levelNineGuide.tasks.map(task => task.steps.length)).toEqual([2, 3, 4, 6, 5, 5]);
+  it('引导一共 26 步：2、3、4、6、5、6；要先跑一次的两个任务，跑就是第 1 步，“恢复底稿”不单独占一步', () => {
+    expect(levelNineGuide.tasks.map(task => task.steps.length)).toEqual([2, 3, 4, 6, 5, 6]);
     for (const task of levelNineGuide.tasks.slice(3, 5)) { expect(task.steps[0]!.trial, task.title).toBeTruthy(); expect(task.steps[0]!.hint).toMatch(/恢复/); }
     expect(levelNineGuide.tasks.flatMap(task => task.steps).filter(step => step.text.includes('恢复底稿'))).toEqual([]);
   });
@@ -176,7 +176,7 @@ describe('第九关的页面', () => {
 
   it('交付保管费：规则加好、档位换好才轮到跑，评测过了也不替他打勾；演示替他加的就是参考方案那一条', () => {
     const task = levelNineGuide.tasks[5]!, rules = task.steps.find(step => step.id === 'rules')!, now = (value: SolutionSpec, passed = false): SessionGuideNow => ({ definition: codingDefinition, round: 5, archive: null, archives: [], solution: value, looked: [], trials: {}, passed, finished: false });
-    expect(task.steps.map(step => step.id)).toEqual(['rules', 'run', 'changes', 'deliver', 'finish']);
+    expect(task.steps.map(step => step.id)).toEqual(['rules', 'run', 'changes', 'test', 'deliver', 'finish']);
     const fourth = solution(4), settings = permissionPlacement(fourth).settings, change = (next: Partial<PermissionSettings>) => rules.done!(now(withPermissionSettings(fourth, { ...settings, ...next })));
     const [tests, data] = permissionPlacement(solution(5)).settings.rules as [PermissionSettings['rules'][number], PermissionSettings['rules'][number]];
     expect([rules.done!(now(fourth)), change({ mode: 'autoEdit' }), change({ rules: [tests, data] }), change({ mode: 'autoEdit', rules: [tests, { ...data, kinds: ['delete'] }] }), change({ mode: 'autoEdit', rules: [tests, data] }), rules.done!(now(fourth, true))]).toEqual([false, false, false, false, true, false]);
@@ -215,9 +215,15 @@ describe('第九关的页面', () => {
     const at = async () => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(5), looked: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }; const shown = sessionGuideView(levelNineGuide, { task: 6, looked: [], finished: false }, now); return shown.steps[shown.at]!.step.id; };
     await projects.restore(workspaceId, 'delivery'); await run(solution(4), CODING_PROMPT, '先跑'); expect(await at()).toBe('run');
     await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await at()).toBe('changes');
+    const project = { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) };
+    const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(5), looked: ['changes'], trials: {}, passed: false, finished: false, project };
+    const test = levelNineGuide.tasks[5]!.steps.find(step => step.id === 'test')!, tried = [deliveryTestKey(now)!];
+    expect(test.done!(now)).toBe(false);
+    expect(test.done!({ ...now, tried })).toBe(true);
+    expect(test.done!({ ...now, tried, project: { ...project, state: { ...project.state, revision: project.state.revision + 1 } } })).toBe(false);
   }, 60_000);
 
-  it('交付保管费，没改权限就跑了便条：评测照样能过，第 1 步不打勾，评测前引导和作品上都先说一句；改好了就能收信。照着做的人看不到这句', async () => {
+  it('交付保管费，没改权限就跑了便条：评测照样能过，第 1 步不打勾，评测前引导和作品上都先说一句；评测通过也不替他勾上亲手测试。照着做的人看不到这句', async () => {
     const { page, projects, workspaceId, run } = await open([say('修好了。'), say('又修了一遍。')]);
     const see = async (value: SolutionSpec, passed = false) => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, looked: ['changes'], trials: {}, passed, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }, shown = sessionGuideView(levelNineGuide, { task: 6, looked: ['changes'], finished: false }, now); return { at: shown.steps[shown.at]?.step.id, hint: shown.steps[0]!.hint, ticks: shown.steps.map(item => item.done) }; };
     const card = () => { cleanup(); render(<CodingWorkView value={readCodingWorks(page.archive())[0]!} />); return document.querySelector('.session-readonly')?.textContent ?? null; };
@@ -227,11 +233,11 @@ describe('第九关的页面', () => {
     await projects.restore(workspaceId, 'delivery'); await run(solution(4), CODING_PROMPT, '没改权限就跑');
     expect(await see(solution(4))).toMatchObject({ at: 'rules', hint: `便条跑过了，权限还没改好：${gap}。照样能评测，可第十关带走的就是这份权限。改好以后新建会话再跑一次，拿那一次去评测。` });
     expect(card()).toBe(`这次跑的时候，权限${gap}。照样能评测，可第十关带走的就是这份权限。想带改好的去，先到“权限”页改好，新建会话再跑一次。`);
-    // 就这样评测通过了：第 1 步还是没打勾；改好了，接着就是收信。
-    expect(await see(solution(4), true)).toEqual({ at: 'rules', hint: `评测过了，这一步还没做：${gap}。改好了再收信。想让第十关也带上改好的，再跑一次、评一次。`, ticks: [false, true, true, true, false] });
-    expect(await see(solution(5), true)).toMatchObject({ at: 'finish', ticks: [true, true, true, true, false] });
+    // 就这样评测通过了：第 1 步还是没打勾。权限改好了，还要亲手测试。
+    expect(await see(solution(4), true)).toEqual({ at: 'rules', hint: `评测过了，这一步还没做：${gap}。改好了再收信。想让第十关也带上改好的，再跑一次、评一次。`, ticks: [false, true, true, false, true, false] });
+    expect(await see(solution(5), true)).toMatchObject({ at: 'test', ticks: [true, true, true, false, true, false] });
     // 照着做的：先改好再跑，没有多出来的话，也没有多出来的一步。
-    await projects.restore(workspaceId, 'delivery'); await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await see(solution(5))).toMatchObject({ at: 'deliver', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。' }); expect(card()).toBeNull();
+    await projects.restore(workspaceId, 'delivery'); await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await see(solution(5))).toMatchObject({ at: 'test', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。' }); expect(card()).toBeNull();
   }, 60_000);
 
   it('交付保管费，只换了“自动编辑”、没加 data 规则就跑了便条：评测的体检过不了，引导和作品上都直说差哪一件，不说“照样能评测”', async () => {

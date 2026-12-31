@@ -2,7 +2,7 @@
 // 文件只能看不能改（学习者不写代码）；改动和当前任务的底稿比；跑测试在另一个来源的沙箱里跑；恢复底稿先确认一次。运行中锁住。
 // 程序存在浏览器里（workspace/project-store.ts），五个项目工具和这一页看的是同一份。
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { PROJECT_DRAFT_NAMES, sameUnder, withBaselineTests } from '@agent-learning/contracts';
 import type { ProjectDraftId, ProjectFiles, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
@@ -54,7 +54,7 @@ function Files({ files, selected, onSelect }: { files: ProjectFiles; selected: s
 }
 
 /** 一次“跑测试”的结果。测试文件和底稿不一样时，original 是底稿里原测试的结果。 */
-interface Tested { revision: number; current: TestView; original?: TestView }
+interface Tested { revision: number; result: SandboxTestResult; current: TestView; original?: TestView }
 
 export interface ProjectPanelProps {
   store: ProjectStore; workspaceId: string; locked: boolean;
@@ -66,7 +66,9 @@ export interface ProjectPanelProps {
   refreshKey?: unknown;
   /** 程序读到了或者变了：引导用它看改了什么。 */
   onChange?(state: ProjectState): void;
-  /** 学习者在这一页跑完一次测试。 */
+  /** 演示从同一个按钮触发。结果在这一页显示后才通知引导。 */
+  testButton?: Ref<HTMLButtonElement>;
+  onTesting?(busy: boolean): void;
   onTested?(result: SandboxTestResult): void;
   /** 现在看的是“文件”还是“改动”。引导用它看“看过改动没有”。 */
   onView?(view: 'files' | 'changes'): void;
@@ -78,9 +80,9 @@ export interface ProjectPanelProps {
    * 第十一关：项目不是派件程序的底稿，是一份题的几个样子（上午底稿、上午做完、下午开始）。
    * 改动照这个样子比；“恢复底稿”换成 toolbar 里的几个按钮；below 放在文件下面（改动记录标对错）。
    */
-  stage?: { name: string; baseline: ProjectFiles; toolbar: ReactNode; below?: ReactNode };
+  stage?: { heading?: string; name: string; baseline: ProjectFiles; toolbar: ReactNode; below?: ReactNode };
 }
-export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges, copies, stage }: ProjectPanelProps) {
+export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, testButton, onTesting, onTested, onView, openChanges, copies, stage }: ProjectPanelProps) {
   const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes' | 'copies'>(openChanges ? 'changes' : 'files');
   useEffect(() => { if (openChanges) setView('changes'); }, [openChanges]);
   useEffect(() => { if (view !== 'copies') onView?.(view); }, [view]);
@@ -96,6 +98,14 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
     : state ? (state.files['src/dispatch.py'] !== undefined && !stage ? 'src/dispatch.py' : state.files['CHANGELOG.md'] !== undefined ? 'CHANGELOG.md' : Object.keys(state.files).sort()[0] ?? null) : null;
   const pristine = state !== null && state.baseline === draft && !changes.length;
 
+  useEffect(() => {
+    if (testing) onTesting?.(true);
+    return () => { if (testing) onTesting?.(false); };
+  }, [testing, onTesting]);
+  useEffect(() => {
+    if (tested && tested.revision === state?.revision) onTested?.(tested.result);
+  }, [tested]);
+
   const test = useCallback(async () => {
     if (!state || !runTests) return;
     setTesting(true); setMessage('');
@@ -103,10 +113,9 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
       const files = state.files, result = await runTests(files);
       // 测试文件被改过：再用底稿里的原测试跑一遍，并排看。
       const original = sameUnder(files, baseline, 'tests') ? undefined : testView(await runTests(withBaselineTests(files, baseline)));
-      setTested({ revision: state.revision, current: testView(result), ...(original ? { original } : {}) });
-      onTested?.(result);
+      setTested({ revision: state.revision, result, current: testView(result), ...(original ? { original } : {}) });
     } catch { setMessage('测试没能跑：沙箱没有回应。'); } finally { setTesting(false); }
-  }, [state, runTests, baseline, onTested]);
+  }, [state, runTests, baseline]);
   const restore = useCallback(async () => {
     setBusy(true); setMessage('');
     try { setState(await store.restore(workspaceId, draft)); setTested(null); setMessage(`换回了${draftName}。`); }
@@ -115,10 +124,11 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
 
   const disabled = locked || busy || testing || !state;
   return <div className="project-panel">
-    <p className="project-lead"><strong>{stage ? '这是周年庆要改的程序。' : '这是派件程序。'}这里只能看，不能改；改程序的是员工。</strong></p>
+    {stage?.heading && <h4 className="project-lead">{stage.heading}</h4>}
+    <p className="project-lead"><strong>{stage?.heading ? '' : stage ? '这是周年庆要改的程序。' : '这是派件程序。'}这里只能看，不能改；改程序的是员工。</strong></p>
     {locked && <p className="session-readonly">正在运行，程序暂时不能动。</p>}
     <div className="actions project-toolbar">
-      <button type="button" className="primary" data-look-done="tests" disabled={disabled || !runTests} onClick={() => void test()}>{testing ? '正在跑测试…' : '跑测试'}</button>
+      <button ref={testButton} type="button" className="primary" data-look-done="tests" disabled={disabled || !runTests} onClick={() => void test()}>{testing ? '正在跑测试…' : '跑测试'}</button>
       {stage ? stage.toolbar : confirming ? <><span className="project-confirm">现在的改动会丢掉。</span><button type="button" className="danger" disabled={disabled} onClick={() => void restore()}>确认恢复</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>不恢复了</button></>
         : <button type="button" disabled={disabled || pristine} onClick={() => setConfirming(true)}>恢复底稿</button>}
       <span className="project-note">{stage ? `改动照这个样子比：${draftName}` : `当前任务的底稿：${draftName}`}</span>

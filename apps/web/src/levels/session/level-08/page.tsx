@@ -6,7 +6,7 @@ import type { SessionLevelPage, SessionWork } from '../page';
 import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { sessionOutputs } from '../presentation';
 import { CHECKED, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
-import { LetterView, MemoryComparison } from './MemoryLesson';
+import { LetterView, MemoryComparison, UmbrellaQuestion } from './MemoryLesson';
 import { nextStep, reaction } from './progress';
 
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
@@ -35,5 +35,5 @@ export const levelEightPage: SessionLevelPage = {
   memory: { Compare: MemoryComparison },
   story: { opening: 'level-08/opening', closing: 'level-08/closing', reaction },
   nextStep,
-  rewards: ['长期记忆'], madeIn: '任务 5', checked: CHECKED,
+  rewards: ['长期记忆'], madeIn: '任务 5', checked: CHECKED, AfterPass: UmbrellaQuestion,
 };

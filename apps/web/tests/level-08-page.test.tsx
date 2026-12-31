@@ -29,6 +29,19 @@ async function open(steps: WireStep[]) {
 const progress = (page: SessionPage, round: number, value: SolutionSpec = solution(round)) => ({ round, archive: page.archive(), archives: page.control.getSnapshot().archives, state: page.control.getSnapshot(), status: null, wiringDone: true, report: null, solution: value });
 
 describe('第八关的页面', () => {
+  it('交付后自问蓝伞的依据，保管办法不能证明这一把收到了，改选能看到回信的说法', () => {
+    const Question = levelEightPage.AfterPass;
+    expect(Question).toBeDefined();
+    render(Question ? <Question /> : null);
+    const group = within(screen.getByRole('group', { name: /蓝伞.*登记台/ }));
+    expect(group.getByRole('status').textContent).toBe('');
+    fireEvent.click(group.getByRole('radio', { name: /保管 30 天/ }));
+    expect(group.getByRole('status').textContent).toContain('保管期限');
+    fireEvent.click(group.getByRole('radio', { name: /请交到登记台/ }));
+    expect(group.getByRole('status').textContent).toContain('捡到后该怎么做');
+    fireEvent.click(group.getByRole('radio', { name: /没有这样的句子/ }));
+    expect(group.getByRole('status').textContent).toContain('先到登记台问问');
+  });
   it('登记好了：第 8 关、四轮，每轮有说明；第 2 轮加 remember，第 4 轮再加 revise 和 forget', () => {
     expect(getSessionPage('long-term-memory')).toBe(levelEightPage);
     expect(levelEightPage.number).toBe(8); expect(Object.keys(levelEightPage.rounds)).toEqual(['1', '2', '3', '4']);

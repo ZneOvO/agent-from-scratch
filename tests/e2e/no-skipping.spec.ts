@@ -49,7 +49,8 @@ test('第十一关彩排到一半点“停下彩排”：不算，再点一次�
   await openDemo(page, 'integrated'); await noSkip(page); await page.locator('.coach-bubble').getByRole('button', { name: '看完了' }).click(); await expect(at(page)).toContainText('点“彩排”'); await expect(now(page)).toContainText('大约叫 22 次模型。');
   await button(page, '帮我做这一步').click();
   const practice = page.locator('.anniversary-more');
-  await expect(button(page, '停下彩排')).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, '停下彩排')).toHaveCount(2, { timeout: 60_000 });
+  await expect(page.locator('.session-stop')).toHaveText('停下彩排');
   await practice.locator('summary').click();
   await expect(practice).toContainText('彩排和评测时始终没人在旁边');
   const status = page.locator('.session-status');
@@ -57,7 +58,16 @@ test('第十一关彩排到一半点“停下彩排”：不算，再点一次�
   await expect(status).not.toContainText('正在彩排 · 正在运行');
   await expect(practice.getByRole('checkbox')).toBeDisabled();
   await practice.locator('summary').click();
-  await button(page, '停下彩排').click({ timeout: 60_000 });
+  await page.locator('.session-stop').click({ timeout: 60_000 });
+  // 顶部和输入框都能停下整次彩排。自己点的取消不应报错、叫人刷新。
+  await expect(button(page, '彩排')).toBeEnabled({ timeout: 60_000 });
+  await expect(status).toContainText('已停止');
+  await expect(page.getByText('操作没完成。', { exact: false })).toHaveCount(0);
+  await button(page, '彩排').click();
+  await expect(page.locator('.session-stop')).toHaveText('停下彩排', { timeout: 60_000 });
+  await page.locator('.anniversary-bar').getByRole('button', { name: '停下彩排' }).click();
+  await expect(button(page, '彩排')).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByText('操作没完成。', { exact: false })).toHaveCount(0);
   // 自己停下的彩排不留记录：这一步没打勾，还是叫他点“彩排”。
   await expect(button(page, '彩排')).toBeVisible({ timeout: 60_000 }); await expect(at(page)).toContainText('点“彩排”'); await expect(step(page, '点“彩排”')).toHaveAttribute('data-state', 'now'); await noSkip(page); await shot(page, '11-导入-1-停下彩排');
   await page.getByRole('tab', { name: /^会话/ }).click(); await button(page, '彩排').click(); await expect(step(page, '点“彩排”')).toHaveAttribute('data-state', 'done', { timeout: 240_000 }); await expect(at(page)).toContainText('看看判了哪几条'); await shot(page, '11-导入-2-接着走'); expect(model.requests).toHaveLength(0);

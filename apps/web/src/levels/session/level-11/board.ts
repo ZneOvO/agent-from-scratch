@@ -197,19 +197,24 @@ export class AnniversaryBoard {
   /** 清空这份题的小本子（练习用的那本）。 */
   async clearNotebook(setId: AnniversarySetId): Promise<void> { await this.options.memory.clear(anniversaryBook(this.options.workspaceId, setId)); await this.refreshBooks(); }
 
-  /** 彩排一份题：一本新的空小本子，没人在旁边。跑完记下来。一次只彩排一份。 */
-  async rehearse(setId: AnniversarySetId, driver: (signal: AbortSignal) => AnniversaryTrialDriver): Promise<RehearsalRecord> {
+  /** 彩排一份题：一本新的空小本子，没人在旁边。跑完记下来。自己点了停下，返回 null。 */
+  async rehearse(setId: AnniversarySetId, driver: (signal: AbortSignal) => AnniversaryTrialDriver): Promise<RehearsalRecord | null> {
     if (this.rehearsal || this.state.round?.status === 'running') throw new Error('正在彩排或评测，一次只跑一份。');
     const abort = new AbortController(), rehearsalId = this.newId(), at = this.now();
     this.rehearsal = abort; this.set({ rehearsing: setId });
     try {
       const result = await rehearseAnniversary(ANNIVERSARY_SETS[setId], driver(abort.signal), { freshNotebook: async set => trialBook(this.options.workspaceId, set.id, 'rehearsal', rehearsalId) });
+      abort.signal.throwIfAborted();
       const record: RehearsalRecord = result.status === 'judged'
         ? { rehearsalId, setId, at, status: 'judged', trial: result.outcome.trial, verdict: result.outcome.verdict }
         : { rehearsalId, setId, at, status: 'incomplete', half: result.half, reason: result.reason, runs: result.runs };
       this.ledger(await this.options.ledger.addRehearsal(this.options.workspaceId, record));
       await this.refreshBooks();
       return record;
+    } catch (error) {
+      // 只接住这一场主动停下时抛出的原因。服务、存档等真正的错误仍交给页面说明。
+      if (abort.signal.aborted && error === abort.signal.reason) return null;
+      throw error;
     } finally { this.rehearsal = null; this.set({ rehearsing: null }); }
   }
   /** 停下彩排：正在跑的那次跟着停，这次彩排不记。 */

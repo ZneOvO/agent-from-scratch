@@ -1,6 +1,7 @@
 // 第五关的学习流程：五轮接线和运行、A/B 交付、刷新页面、两个标签页。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
+import { artifact } from '../fixtures/level05/session-artifact';
 import { connectModels, create, deliver, draft, finished, jumpToLastRound, queue, running, select, tab, useExample, waiting, wireCanvasRound } from './session-page';
 import { button, doneDialog, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, takeDoneDialog, test } from './support';
 
@@ -62,9 +63,12 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');
   expect(completion?.evaluationSnapshot.sessionSubmission?.works.map(work => work.runs.length)).toEqual([2, 2]);
 
+  // 笔记和纯文本不再出现在选卷框里。交一份答错固定题的卷子，确实要评到这份错误。
+  const wrong = artifact('mailing');
+  wrong.answers[0]!.optionKey = 'A';
   for (const broken of [true, false]) {
-    await select(page, 'A 寄信小测'); // 坏的那次：资料照常读，读完以后练习卷交的不是 JSON。
-    model.answer = broken ? request => request.messages.at(-1)?.role === 'tool' ? { text: '这不是 JSON' } : undefined : undefined;
+    await select(page, 'A 寄信小测');
+    model.answer = broken ? request => request.messages.at(-1)?.role === 'tool' ? { text: JSON.stringify(wrong) } : undefined : undefined;
     await useExample(page, '当前任务'); await useExample(page, '自动排队'); await page.getByRole('checkbox', { name: '自动排队', exact: true }).setChecked(false); model.hold(); const count = model.requests.length;
     await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
     await queue(page); model.release(); await finished(page);

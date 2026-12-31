@@ -1,7 +1,7 @@
 // 第十一关毕业以后（细案第十三节）：毕业页、毕业作品卡、自由试运行。
 // 毕业页的章和作品卡上的通关日期从课程那边要（WorkspaceApp 给 course）；作品卡照毕业时的方案画：通过那一轮评测里判过的一次用的方案。
 // 自由试运行：毕业时的方案接着用，选一份底稿，自己写任务，一份单独的记忆，不计成绩。演示里只能看，不能自由试运行。
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { attemptRunId, PROJECT_DRAFT_NAMES } from '@agent-learning/contracts';
 import type { AnniversaryRound, ProjectDraftId, ProjectFiles, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
@@ -98,6 +98,7 @@ export const FREE_NOTE = '用毕业时的方案，可以接着改。不计成绩
 
 export function AnniversaryFreeRun({ host }: { host: AnniversaryHost }) {
   const { services, workspaceId } = host, routes = anniversaryRoutesFor(services, workspaceId);
+  const loadNote = useId();
   const attended = useSyncExternalStore(routes.subscribe.bind(routes), () => routes.freeAttended());
   const [source, setSource] = useState(FREE_SOURCES[0]!.id), [loaded, setLoaded] = useState<FreeSource | null>(null), [loads, setLoads] = useState(0), [clearing, setClearing] = useState(false);
   if (host.demo) return <section className="anniversary-free" aria-label="自由试运行">
@@ -111,19 +112,20 @@ export function AnniversaryFreeRun({ host }: { host: AnniversaryHost }) {
     <h3>自由试运行</h3>
     <p className="trial-note">{FREE_NOTE}</p>
     <div className="anniversary-row">
-      <label>从哪份底稿开始<select aria-label="从哪份底稿开始" value={source} disabled={!idle} onChange={event => setSource(event.target.value)}>
+      <label>从哪份底稿开始<select aria-label="从哪份底稿开始" aria-describedby={loadNote} value={source} disabled={!idle} onChange={event => setSource(event.target.value)}>
         {FREE_SOURCES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select></label>
+      <span id={loadNote} className="trial-note">点“换成这份”后才载入。</span>
       <button type="button" disabled={!idle} onClick={() => host.act(async () => { await projectStoreFor(services).load(freeProject(workspaceId), chosen.files); setLoaded(chosen); setLoads(n => n + 1); })}>换成这份</button>
       <button type="button" className="primary" disabled={!idle} onClick={() => host.act(() => host.open(`自由试运行 ${sessions + 1}`, INTEGRATED_TOPICS.free))}>开一个自由试运行的对话</button>
     </div>
-    <p className="trial-note">“换成这份”把自由试运行的项目换成选的底稿；“开一个自由试运行的对话”新开一个对话，任务您自己在会话页写。</p>
+    <p className="trial-note">开好对话后，到会话页写您自己的任务。</p>
     <div className="anniversary-row">
       <label className="anniversary-switch"><input type="checkbox" checked={!attended} disabled={!idle} onChange={event => routes.setFreeAttended(!event.target.checked)} />没人在旁边（帮手来问按拒绝）</label>
       {clearing ? <><span className="project-confirm">自由试运行的记忆会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await memoryStoreFor(services).clear(freeBook(workspaceId)); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
         : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空自由试运行的记忆</button>}
     </div>
     <ProjectPanel store={projectStoreFor(services)} workspaceId={freeProject(workspaceId)} locked={!idle} draft="draft-3" runTests={projectTestsFor(services)}
-      refreshKey={`${loads}-${host.archives.length}`} stage={{ name: loaded?.label ?? '自由试运行的项目', baseline: loaded?.files ?? {}, toolbar: null }} />
+      refreshKey={`${loads}-${host.archives.length}`} stage={{ heading: '当前项目', name: loaded?.label ?? '自由试运行的项目', baseline: loaded?.files ?? {}, toolbar: null }} />
   </section>;
 }
