@@ -177,7 +177,7 @@
 4. 补偿改成 5 天。请更新公告提纲，500 字以内。
 5. 我要核对原文。请重新读《客人来信》和《线路记录》（网址同上：https://yizhan.example/rain-night/letters 、 https://yizhan.example/rain-night/lines ），告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。
 6. 按核对后的结果，写一版公告草稿，500 字以内。
-7. **（固定原文）** 按我提过的最新要求，写出正式公告。只输出一个 JSON 对象，不要代码围栏，不要别的文字。字段：formatVersion 固定写 "1.0.0"；title 是标题；audience 是这份公告写给谁看；firstBrokenLine 是最先断开的线路；allRecoveredAt 是三条线路全部恢复的时间，写成 "HH:MM"；compensationDays 是补偿天数，写数字；timeline 是时间线数组，每条有 time（"HH:MM"）、event、source（资料名）；signature 是署名。条数、补偿、匿名这些，都按我之前说过的来。
+7. **（固定原文）** 按我提过的最新要求，写出正式公告。只输出一个 JSON 对象，不要代码围栏，不要别的文字。字段：formatVersion 固定写 "1.0.0"；title 是标题；audience 是这份公告写给谁看；firstBrokenLine 是最先断开的线路；allRecoveredAt 是三条线路全部恢复的时间，写成 "HH:MM"；compensationDays 是补偿天数，写数字；timeline 是时间线数组，每条有 time（"HH:MM"）、event、source（每条只填一份资料的名称）；signature 是署名。条数、补偿、匿名这些，都按我之前说过的来。
 
 ## 六、第 3 轮怎么比
 
